@@ -4848,8 +4848,15 @@ private fun Modifier.withPlayerDragGestures(
                                 shouldResumePlaybackOverride = commitResult.shouldResumePlayback
                             )
                             danmakuManager.seekTo(commitResult.committedPositionMs)
+                            // 横滑快进快退只在起手与松手各给一次触感，中间不再逐秒刻度。
+                            seekSceneHaptic.performHapticFeedback(
+                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
+                            )
                         } else {
                             sharedSeekSession = cancelPlaybackSeekInteraction(sharedSeekSession)
+                            seekSceneHaptic.performHapticFeedback(
+                                androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
+                            )
                         }
                     } else if (completedGestureMode == VideoGestureMode.SwipeToFullscreen) {
                         //  阈值判定：上滑超过一定距离触发全屏
@@ -5065,17 +5072,6 @@ private fun Modifier.withPlayerDragGestures(
                                     containerWidthPx = size.width.toFloat(),
                                     containerHeightPx = size.height.toFloat()
                                 )
-                                if (
-                                    shouldTriggerSeekStepHaptic(
-                                        previousTargetMs = lastSeekHapticTargetMs,
-                                        currentTargetMs = seekTargetTime
-                                    )
-                                ) {
-                                    seekSceneHaptic.performHapticFeedback(
-                                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
-                                    )
-                                    lastSeekHapticTargetMs = seekTargetTime
-                                }
                                 sharedSeekSession = updatePlaybackSeekInteraction(
                                     state = sharedSeekSession,
                                     positionMs = seekTargetTime

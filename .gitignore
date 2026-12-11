@@ -110,6 +110,7 @@ report.md
 !miuix-navigation/UPGRADE_REVIEW.md
 !docs/
 docs/*
+!docs/CUSTOMIZATION_REQUIREMENTS.md
 !docs/GOOGLE_CAST_PLUGIN.md
 !docs/DLNA_CAST_PLUGIN.md
 !docs/android17-verification.md

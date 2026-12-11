@@ -1,0 +1,47 @@
+# 定制需求记录（CUSTOMIZATION_REQUIREMENTS）
+
+本文件记录本仓库所有「用户提出过的定制要求」，按提出顺序编号，供后续会话、其它 agent 与合入上游时逐条核对。
+修改任何一条需求前，先读本文件对应条目与 `AGENTS.md` 的规则（先查原版是否已有设置 → 改默认值 → 底层原生 → 不留技术债）。
+
+状态图例：`已完成`（代码已落地+编译通过）、`已上线验证`（真机确认）、`进行中`、`待办`、`已废弃`（被后续需求取代）。
+
+| 编号 | 需求原文（摘要） | 实现方式（落点） | 状态 |
+| --- | --- | --- | --- |
+| R01 | 首页推荐视频封面圆角调小 | `HomeFeedCardStylePolicy.HOME_FEED_CARD_CORNER_DP`，网格卡统一圆角 | 已上线验证（8dp） |
+| R02 | 把播放量、评论量、视频时间移到封面上 | 内置默认配置开启 `compact_video_stats_on_cover` + `home_duration_style=1`；`VideoCardCoverBadges` 按 `VideoCardSecondaryStatKind` 选评论/弹幕图标 | 已上线验证 |
+| R03 | 圆角改为 6dp | `HOME_FEED_CARD_CORNER_DP = 6` | 已完成 |
+| R04 | 首页推荐卡片移除发布日期 | 原版键 `home_publish_time_visible` 默认值 `true → false`（SettingsManager getter + 内置默认配置） | 已完成 |
+| R05 | 底部栏移除「听视频」 | `SettingsManager.DEFAULT_BOTTOM_BAR_ORDER/VISIBLE_TABS`、`AppNavigationSettings` 默认值、`NavigationSettingsStore` 默认值全部改为 4 项；删除会自动插回 `LISTEN_VIDEO` 的 `resolveListenVideoBottomTabMigration` 及其调用、测试 | 已完成 |
+| R06 | 全屏长按加速：松手时「倍速播放」浮层直接消失，不显示 1 倍速 | `LongPressSlideSpeedSessionState.pendingRestoredSpeed` 识别「松手恢复原倍速」，`BindLongPressSlideSpeedEffects` 吞掉这次手动切换浮层 | 已完成 |
+| R07 | 松手时补一次线性马达震动 | 横屏 `VideoPlayerSection.finishLongPressSpeedGesture` 补 `GestureEnd`；竖屏 `PortraitVideoPager` 松手补一次轻触 | 已完成 |
+| R08 | 全屏播放时底部上滑「待播列表/推荐」抽屉整个删除 | 先改默认关；后整条删除：`FullscreenSwipeUpDrawerHint`、`FullscreenSwipeUpRelatedDrawer`、`FullscreenRelatedVisibility.kt`、设置键 `fullscreen_swipe_up_more_enabled` 及三语文案、手势说明 | 已完成 |
+| R09 | 播放页点赞/点踩/投币/分享旁的「稍后看」「缓存」入口删掉（不删功能） | `VideoActionSection.ActionButtonsRow` 移除两按钮并清理参数/调用点；功能入口保留在其它位置 | 已完成 |
+| R10 | 发送评论、回复做成可关闭项，入口全部关闭（只看不发） | 新设置 `comment_posting_enabled`（默认 false）：DataStore 键 → getter/setter → 分享注册 → 内置默认 → 设置页开关 → 三语字符串；`CommentInputDialog`/`ReplyComponents`/`BottomInputBar`/`VideoCommentSheetHost`/`CommentSearchSheet`/动态/文章/BGM 等入口统一收口 | 已完成 |
+| R11 | 播放页评论/简介滑动震动有很长延迟 | 根因：`VerticalPriorityPagerGesture` 在翻页动画落定后才补边界触感 | 已被 R12 修正 |
+| R12 | 要移除的是「延迟」而不是震动：怀疑动画拖沓导致震动在动画结束才触发 | 改为翻页落点确定（抬手瞬间）即触发 `ScrollBoundaryFeedback.notifyPageCommitted()`，不再等 settle 动画 | 已完成 |
+| R13 | 删除全屏上滑抽屉后仍有残留文本、说明 | 清理首次全屏手势提示、手势速查表、`tips_13` 首次使用提示、设置页条目与描述、`baseline-prof.txt` 残留 | 已完成 |
+| R14 | 压缩首页卡片间距、放大卡片 | `HomeFeedCardStylePolicy` 网格间距 6/8dp → 4dp（外边距与卡间距同源） | 已完成 |
+| R15 | 首页下滑时顶部搜索部分随手指/卡片滑动幅度连续收放（可停中间态），上拉展开 | `HomeHeaderScrollState.searchOffsetPx` 逐帧累加嵌套滚动位移，1:1 映射到搜索行高度/间距/内容位移；不再走「反向滚动才恢复/回顶恢复」判定 | 已完成 |
+| R16 | 顶部栏做成不透明 | `HomeHeader` 改为单层实色底，去掉渐进模糊/渐变/半透明遮罩；液态玻璃、磨砂、原生三条路径降级为实色；首页顶栏不再传 haze/backdrop | 已完成 |
+| R17 | 底部栏听视频还是没删 | 见 R05（本条目是 R05 的复述与验收） | 已完成 |
+| R18 | 我提出的所有要求都要记录 | 本文件 + `AGENTS.md` 索引 | 已完成 |
+| R19 | 视频左右滑快进/快退只要「开始」与「松手」两次震动，不要中间刻度震动 | 横屏：删除 `shouldTriggerSeekStepHaptic` 逐段刻度，起手保留一次、提交/取消时补一次；竖屏：删除 `seekGestureHapticPolicy.update` 中间刻度，起手一次、松手一次 | 已完成 |
+| R20 | 进入 UP 主主页后下拉会出现 4 次震动，删除 | 删除 `resolveSpaceBannerZoomHapticStep` 阶梯触感（4 级）及其 `LaunchedEffect`、常量与单测 | 已完成 |
+| R21 | 删除所有遥测代码、更新检查 | 删除 Firebase Analytics/Crashlytics、`AnalyticsHelper`/`CrashReporter`/`StartupTelemetryBuffer`/`TelemetryRateLimiter`/`PlaybackTelemetryPolicy`/`DownloadTelemetry`/`UserAgreementTelemetryPolicy`/`TelemetryDisclosurePolicy` 及对应设置项与文案；删除 `feature/settings/update/**` 更新检查与下载 | 进行中 |
+| R22 | 同步上游 `jay3-yy/BiliPai`（方案 A：merge 保血统），并保持以上全部要求 | 见「上游同步」章节 | 待办 |
+
+## 上游同步
+
+- 本地基线：`e60a028`（`0.12.8` / versionCode 660，浅克隆 depth=1）。
+- 上游：`https://github.com/jay3-yy/BiliPai`，`main` = `6f9dd99`（`0.12.9` / 662），本地基线是其祖先。
+- 方案 A（已选）：加 `upstream` 远端 → `git fetch --depth=100 upstream main`（走代理）→ `git merge upstream/main` → 逐条解冲突并复验 R01~R21。
+- 冲突高发文件：`HomeScreen.kt`、`HomeHeader.kt`、`VideoPlayerSection.kt`、`PlayerUpNextAndDrawerOverlays.kt`、`SettingsManager.kt`（上游 661/662 分别重构了首页/列表/导航与播放器渲染）。
+- 每次同步后：`./gradlew :app:assembleDebug` + 真机逐条验收，再更新本文件状态列。
+
+## 长期约束（来自用户指示）
+
+1. 任何改动前先查原版是否已有设置；有则改默认值，不新增开关。
+2. 实现尽量底层、原生，沿用仓库既有机制（`core-*`、`settings-core`、`design-system`）。
+3. 不留技术债：无临时补丁、无死代码、无被注释的旧实现、无吞异常。
+4. 行为改动必须同步 `CHANGELOG.md`。
+5. 凭证不进仓库；Git 写操作需显式授权。

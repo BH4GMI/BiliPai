@@ -138,7 +138,6 @@ internal const val SPACE_BANNER_MAX_PULL_BLUR_DP = 24f
 internal const val SPACE_BANNER_SCROLL_EFFECT_RANGE_DP = 110f
 internal const val SPACE_BANNER_PULL_EFFECT_RANGE_DP = 96f
 internal const val SPACE_BANNER_MAX_PULL_OFFSET_DP = 116f
-internal const val SPACE_BANNER_ZOOM_HAPTIC_STEPS = 4
 
 private fun resolveSpaceBannerRawProgress(
     offsetPx: Float,
@@ -147,24 +146,6 @@ private fun resolveSpaceBannerRawProgress(
     rangePx <= 0f || offsetPx <= 0f -> 0f
     !offsetPx.isFinite() -> 1f
     else -> (offsetPx / rangePx).coerceIn(0f, 1f)
-}
-
-/**
- * Quantizes the banner zoom progress into discrete steps so haptic ticks only fire on step crossings.
- */
-internal fun resolveSpaceBannerZoomHapticStep(
-    scrollOffsetPx: Float,
-    scrollRangePx: Float,
-    pullDownPx: Float = 0f,
-    pullRangePx: Float = 0f,
-    steps: Int = SPACE_BANNER_ZOOM_HAPTIC_STEPS,
-): Int {
-    if (steps <= 0) return 0
-    val rawProgress = maxOf(
-        resolveSpaceBannerRawProgress(scrollOffsetPx, scrollRangePx),
-        resolveSpaceBannerRawProgress(pullDownPx, pullRangePx),
-    )
-    return (rawProgress * steps).toInt().coerceIn(0, steps)
 }
 
 /**

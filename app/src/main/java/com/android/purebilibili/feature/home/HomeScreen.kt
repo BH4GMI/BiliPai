@@ -1009,10 +1009,6 @@ internal fun HomeScreen(
         pageOnScreen = pageOnScreen,
         isReturningFromVideoDetail = isReturningFromVideoDetail,
         returnAnimationSuppressionDurationMs = returnAnimationSuppressionDurationMs,
-        cardTransitionEnabled = cardTransitionEnabled,
-        isQuickReturningFromVideoDetail = isQuickReturningFromVideoDetail,
-        isTabletLayout = windowSizeClass.isTablet,
-        cardAnimationEnabled = cardAnimationEnabled,
         onReturnAnimationConsumed = onVideoDetailReturnAnimationConsumed,
     )
 
@@ -3214,18 +3210,6 @@ private fun HomeFeedFeedbackEffects(
                 }
             }
         }
-    }
-    //  [埋点] 页面浏览追踪
-    LaunchedEffect(Unit) {
-        com.android.purebilibili.core.util.AnalyticsHelper.logScreenView("HomeScreen")
-    }
-
-    //  [埋点] 分类切换追踪
-    LaunchedEffect(currentCategory) {
-        com.android.purebilibili.core.util.AnalyticsHelper.logCategoryView(
-            categoryName = currentCategory.label,
-            categoryId = currentCategory.tid
-        )
     }
 }
 

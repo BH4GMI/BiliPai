@@ -2463,12 +2463,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             if (navData.isLogin) {
                 val isVip = navData.vip.status == 1
                 com.android.purebilibili.core.store.TokenManager.isVipCache = isVip
-                com.android.purebilibili.core.util.AnalyticsHelper.syncUserContext(
-                    mid = navData.mid,
-                    isVip = isVip,
-                    privacyModeEnabled = com.android.purebilibili.core.store.SettingsManager
-                        .isPrivacyModeEnabledSync(getApplication())
-                )
                 val resolvedUserState = UserState(
                     isLogin = true,
                     face = navData.face,
@@ -2495,12 +2489,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
                 messageUnreadRefreshJob?.cancel()
                 messageUnreadRefreshJob = null
                 com.android.purebilibili.core.store.TokenManager.isVipCache = false
-                com.android.purebilibili.core.util.AnalyticsHelper.syncUserContext(
-                    mid = null,
-                    isVip = false,
-                    privacyModeEnabled = com.android.purebilibili.core.store.SettingsManager
-                        .isPrivacyModeEnabledSync(getApplication())
-                )
                 val loggedOutUser = UserState(isLogin = false)
                 val emptyFollowing = emptySet<Long>().toImmutableSet()
                 _uiState.update {

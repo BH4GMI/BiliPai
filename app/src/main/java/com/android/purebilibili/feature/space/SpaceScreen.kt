@@ -3968,33 +3968,6 @@ private fun SpaceHeader(
         }
         val bannerPullEffectRangePx = with(density) { SPACE_BANNER_PULL_EFFECT_RANGE_DP.dp.toPx() }
         val heroHeightPx = with(density) { heroHeight.toPx() }
-        val bannerHaptic = com.android.purebilibili.core.ui.rememberAppHapticFeedback(
-            com.android.purebilibili.core.ui.AppHapticScene.ADJUSTMENT
-        )
-        LaunchedEffect(bannerScrollState, bannerEffectScrollRangePx, bannerPullEffectRangePx, bannerMotionEnabled) {
-            if (!bannerMotionEnabled || bannerEffectScrollRangePx <= 0f) return@LaunchedEffect
-            var lastStep = resolveSpaceBannerZoomHapticStep(
-                scrollOffsetPx = bannerScrollOffsetPxProvider(),
-                scrollRangePx = bannerEffectScrollRangePx,
-                pullDownPx = bannerPullDownPxProvider(),
-                pullRangePx = bannerPullEffectRangePx,
-            )
-            snapshotFlow {
-                val pullDownPx = bannerPullDownPxProvider()
-                val interacting = bannerScrollState.isScrollInProgress || pullDownPx > 0f
-                interacting to resolveSpaceBannerZoomHapticStep(
-                    scrollOffsetPx = bannerScrollOffsetPxProvider(),
-                    scrollRangePx = bannerEffectScrollRangePx,
-                    pullDownPx = pullDownPx,
-                    pullRangePx = bannerPullEffectRangePx,
-                )
-            }.collect { (interacting, step) ->
-                if (interacting && step > lastStep) {
-                    bannerHaptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                }
-                lastStep = step
-            }
-        }
         Box(
             modifier = Modifier.fillMaxWidth()
         ) {

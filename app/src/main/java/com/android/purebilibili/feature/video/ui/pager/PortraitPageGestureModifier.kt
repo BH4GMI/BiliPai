@@ -261,6 +261,8 @@ internal fun Modifier.portraitPageGestures(
                             val targetPos = callbacks.getSeekTargetPosition()
                             seekPlayerFromUserAction(exoPlayer, targetPos)
                             danmakuManager.seekTo(targetPos)
+                            // 横滑快进快退只在起手与松手各给一次触感，中间不再逐秒刻度。
+                            callbacks.triggerSeekHaptic(HapticType.LIGHT)
                         }
                     } finally {
                         callbacks.setSeekGestureActive(false)
@@ -289,9 +291,6 @@ internal fun Modifier.portraitPageGestures(
                         if (seekDelta != null) {
                             val targetPos = (callbacks.getSeekStartPosition() + seekDelta).coerceIn(0L, duration)
                             callbacks.setSeekTargetPosition(targetPos)
-                        }
-                        if (seekGestureHapticPolicy.update(callbacks.getSeekTargetPosition(), SystemClock.uptimeMillis())) {
-                            callbacks.triggerSeekHaptic(HapticType.GESTURE_STEP)
                         }
                     }
                 },
