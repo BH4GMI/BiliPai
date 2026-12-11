@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import androidx.room.withTransaction
 import com.android.purebilibili.core.database.AppDatabase
 import com.android.purebilibili.core.database.entity.SearchHistory
+import com.android.purebilibili.core.lifecycle.BackgroundManager
+import com.android.purebilibili.core.lifecycle.DEEP_BACKGROUND_TRIM_DELAY_MS
 import com.android.purebilibili.data.model.response.SearchArticleItem
 import com.android.purebilibili.data.model.response.SearchLiveUserItem
 import com.android.purebilibili.data.model.response.SearchPhotoItem
@@ -223,6 +225,26 @@ internal fun SearchUiState.withSearchResultPageMirrored(
     )
 }
 
+/** 分页任务只持有请求条件，避免通过旧界面快照保留整批搜索结果。 */
+private class SearchPageRequest(state: SearchUiState) {
+    val submittedQuery = state.submittedQuery
+    val searchSessionId = state.searchSessionId
+    val searchType = state.searchType
+    val searchOrder = state.searchOrder
+    val searchDurations = state.searchDurations
+    val videoTid = state.videoTid
+    val pubBegin = state.pubBegin
+    val pubEnd = state.pubEnd
+    val upOrder = state.upOrder
+    val upOrderSort = state.upOrderSort
+    val upUserType = state.upUserType
+    val liveOrder = state.liveOrder
+    val articleOrder = state.articleOrder
+    val articleCategory = state.articleCategory
+    val photoOrder = state.photoOrder
+    val photoCategory = state.photoCategory
+}
+
 class SearchViewModel(application: Application) : AndroidViewModel(application) {
     private val _uiState = MutableStateFlow(SearchUiState(
         recordSearchHistory = com.android.purebilibili.core.store.SettingsManager
@@ -247,9 +269,35 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
     private val pagingJobs = mutableMapOf<SearchType, Job>()
     private var activeSearchSessionId: Long = 0L
     private var landingBootstrapStarted = false
+    private var backgroundTrimJob: Job? = null
+    private val backgroundListener = object : BackgroundManager.BackgroundStateListener {
+        override fun onEnterBackground() {
+            backgroundTrimJob?.cancel()
+            backgroundTrimJob = viewModelScope.launch {
+                delay(DEEP_BACKGROUND_TRIM_DELAY_MS)
+                if (!BackgroundManager.isInBackground) return@launch
 
+                val activeType = _uiState.value.searchType
+                val retainedTypes = setOf(activeType)
+                pagingGenerations.keys.retainAll(retainedTypes)
+                pagingSessions.keys.retainAll(retainedTypes)
+                for (type in pagingJobs.keys - activeType) {
+                    pagingJobs.remove(type)?.cancel()
+                }
+                _uiState.update { state ->
+                    state.copy(resultPages = state.resultPages.filterKeys { it == activeType })
+                }
+            }
+        }
+
+        override fun onEnterForeground() {
+            backgroundTrimJob?.cancel()
+            backgroundTrimJob = null
+        }
+    }
 
     init {
+        BackgroundManager.addListener(backgroundListener)
         loadHistory()
         viewModelScope.launch {
             combine(
@@ -611,7 +659,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
         if (updateDraft) saveHistory(normalizedKeyword)
         com.android.purebilibili.core.util.AnalyticsHelper.logSearch(normalizedKeyword)
 
-        val filters = _uiState.value
+        val filters = SearchPageRequest(_uiState.value)
         val session = SearchPagingSession(
             loadPage = { pageKey ->
                 loadSearchChunk(
@@ -658,7 +706,7 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
 
 
     private suspend fun loadSearchChunk(
-        filters: SearchUiState,
+        filters: SearchPageRequest,
         pageKey: SearchPageKey,
         isOrgQuery: Boolean = false,
     ): SearchPageChunk {
@@ -820,6 +868,11 @@ class SearchViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(defaultSearchHint = hint.hint, defaultSearchKeyword = hint.keyword)
                 }
             }
+    }
+
+    override fun onCleared() {
+        BackgroundManager.removeListener(backgroundListener)
+        super.onCleared()
     }
 
     fun refreshHotSearch() {

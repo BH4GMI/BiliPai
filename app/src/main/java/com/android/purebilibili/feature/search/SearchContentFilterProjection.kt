@@ -17,6 +17,12 @@ internal fun StateFlow<SearchUiState>.filteredSearchContent(scope: CoroutineScop
     val roomsCache = mutableMapOf<SearchType, ContentListProjection<LiveRoomSearchItem>>()
     val liveUsersCache = mutableMapOf<SearchType, ContentListProjection<SearchLiveUserItem>>()
     return contentFiltered(scope) { state, rules ->
+        val displayedTypes = state.resultPages.keys + state.searchType
+        videos.keys.retainAll(displayedTypes)
+        usersCache.keys.retainAll(displayedTypes)
+        roomsCache.keys.retainAll(displayedTypes)
+        liveUsersCache.keys.retainAll(displayedTypes)
+
         fun filter(type: SearchType, page: SearchResultPageUiState): SearchResultPageUiState {
             val filtered = videos.getOrPut(type) { ContentListProjection() }.filter(page.searchResults, rules) {
                 rules.keepsVideo(it, com.android.purebilibili.plugin.sdk.FeedKind.SEARCH)

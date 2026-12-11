@@ -111,7 +111,7 @@ class SettingsShareService(private val context: Context) : SettingsShareServiceC
 
     internal suspend fun upgradeCustomizedDefaults() {
         SettingsManager.upgradePortraitCollapseDefault(context)
-        val previousDefault = com.android.purebilibili.core.store.DEFAULT_APP_ICON_KEY
+        val previousDefault = "icon_blue_snow_maid"
         val cachedIcon = SettingsManager.getAppIconSync(context)
         val savedIcon = context.settingsDataStore.data.first()[SettingsManager.KEY_APP_ICON]
         val upgradedIcon = savedIcon ?: ("icon_bilipai_white".takeIf { cachedIcon == previousDefault } ?: cachedIcon)

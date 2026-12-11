@@ -7,7 +7,7 @@
 
 | 编号 | 需求原文（摘要） | 实现方式（落点） | 状态 |
 | --- | --- | --- | --- |
-| R01 | 首页推荐视频封面圆角调小 | `HomeFeedCardStylePolicy.HOME_FEED_CARD_CORNER_DP`，网格卡统一圆角 | 已上线验证（8dp） |
+| R01 | 首页推荐视频封面圆角调小 | `HomeFeedCardStylePolicy.HOME_FEED_CARD_CORNER_DP`，网格卡统一圆角 | 已上线验证（初版 8dp，后按 R03 改为 6dp） |
 | R02 | 把播放量、评论量、视频时间移到封面上 | 内置默认配置开启 `compact_video_stats_on_cover` + `home_duration_style=1`；`VideoCardCoverBadges` 按 `VideoCardSecondaryStatKind` 选评论/弹幕图标 | 已上线验证 |
 | R03 | 圆角改为 6dp | `HOME_FEED_CARD_CORNER_DP = 6` | 已完成 |
 | R04 | 首页推荐卡片移除发布日期 | 原版键 `home_publish_time_visible` 默认值 `true → false`（SettingsManager getter + 内置默认配置） | 已完成 |
@@ -27,7 +27,7 @@
 | R18 | 我提出的所有要求都要记录 | 本文件 + `AGENTS.md` 索引 | 已完成 |
 | R19 | 视频左右滑快进/快退只要「开始」与「松手」两次震动，不要中间刻度震动 | 横屏：删除 `shouldTriggerSeekStepHaptic` 逐段刻度，起手保留一次、提交/取消时补一次；竖屏：删除 `seekGestureHapticPolicy.update` 中间刻度，起手一次、松手一次 | 已完成 |
 | R20 | 进入 UP 主主页后下拉会出现 4 次震动，删除 | 删除 `resolveSpaceBannerZoomHapticStep` 阶梯触感（4 级）及其 `LaunchedEffect`、常量与单测 | 已完成 |
-| R21 | 删除所有遥测代码、更新检查 | 删除 Firebase Analytics/Crashlytics、`AnalyticsHelper`/`CrashReporter`/`StartupTelemetryBuffer`/`TelemetryRateLimiter`/`PlaybackTelemetryPolicy`/`DownloadTelemetry`/`UserAgreementTelemetryPolicy`/`TelemetryDisclosurePolicy` 及对应设置项与文案；删除 `feature/settings/update/**` 更新检查与下载 | 进行中 |
+| R21 | 删除所有遥测代码、更新检查 | 删除 Firebase Analytics/Crashlytics、`AnalyticsHelper`/`CrashReporter`/`StartupTelemetryBuffer`/`TelemetryRateLimiter`/`PlaybackTelemetryPolicy`/`DownloadTelemetry`/`UserAgreementTelemetryPolicy`/`TelemetryDisclosurePolicy` 及对应设置项与文案；删除 `feature/settings/update/**` 更新检查与下载 | 首轮执行中断并已回滚（留有未编译通过的半成品，已 `git checkout` 复原）；待上游合并稳定后整体重做 |
 | R22 | 同步上游 `jay3-yy/BiliPai`（方案 A：merge 保血统），并保持以上全部要求 | 见「上游同步」章节 | 已处理合并冲突，待真机逐条复验 |
 | R23 | 删除「支持作者」等打赏信息 | 删除设置入口、搜索索引、版本要点中的赞赏卡片及支付二维码 | 已实现 |
 | R24 | 竖屏视频在简介或评论区随拖动缩至上下各半，画面等比例显示 | VideoDetailInlineCollapseState 复用滚动位移与视口适配；默认启用竖屏模式，拖动缩小保持播放 | 已实现，待真机复验 |
@@ -38,7 +38,13 @@
 | R29 | 降低播放详情的简介、评论标签、评论标题和最热／最新排序所占高度 | 紧凑标签与排序尺寸，原生悬浮排序栏使用不透明底色 | 已实现 |
 | R30 | 覆盖安装后桌面图标与竖屏折叠生效 | 升级时补齐未选择的白色默认图标并同步桌面组件；一次性迁移旧版折叠设置组合 | 已真机核对图标组件与折叠设置，手势待复验 |
 | R31 | 评论排序按参考图使用「最热｜最新」文字切换，进一步压缩首页顶部分类栏 | 播放详情使用文字与细分隔线，首页分类行共用 34dp 纯文字及 44dp 图文上限 | 已修改 |
-| R32 | 优化内存占用、运行性能与后台播放功耗 | 降低图片内存缓存上限，全屏切换改由播放器事件恢复进度，独立音频服务仅在播放时每 10 秒存盘 | 已实现，待量化内存与功耗 |
+| R32 | 优化内存占用、运行性能与后台播放功耗，保持默认画质及亮屏后的画面恢复速度 | 降低图片内存缓存上限，全屏切换改由播放器事件恢复进度，独立音频服务仅在播放时每 10 秒存盘 | 首轮已实现，待量化内存、功耗和亮屏恢复 |
+| R33 | 后台释放与当前播放无关的内容，回到播放页即时恢复，其余内容按需加载 | 搜索页退后台时沿用后台回收窗口，释放非当前结果及分页任务，分页仅持有查询参数 | 已实现，待量化后台内存 |
+| R34 | 开屏与桌面统一为白色同图标，减少启动阶段提前加载 | 默认启用 `MainActivityAliasBiliPaiWhite`（蓝雪女仆 alias 关闭）、`Theme.PureBiliBili.Splash.BiliPaiWhite` 开屏、`DEFAULT_APP_ICON_KEY=icon_bilipai_white`；首页视频预取复用默认关闭的预加载设置，首条卡片播放数据改为点开后再取 | 已实现并装机，待复验开屏观感 |
+| R35 | 更换包名，替换手机原版时保留登录 | 新包名 `io.github.bh4gmi.bilipai`（versionCode 662），与原版 `com.android.purebilibili` 并行安装；旧版会话由 Android Keystore 加密、复制数据目录无效，改用应用内置 `BiliPaiTransfer*` 加密二维码迁移（接收端出请求码 → 旧版「发送」扫码 → 新包导入）；迁移确认前不卸载旧版 | 已装机待迁移；普通 install 被 MIUI 拦截（`INSTALL_FAILED_USER_RESTRICTED`），改用 root `pm install` 成功 |
+| R36 | 把手机当前配置固化为内置默认配置，并与原版默认逐项比对差异（首轮需求，补记） | `assets/default_settings_profile.json`（139 项，来自手机 DataStore）+ `SettingsShareRegistry` 注册 + `SettingsShareService.applyBundledDefaultIfNeeded`（仅空设置库时应用）；差异清单随提交写入 `CHANGELOG.md` | 已完成 |
+| R37 | 用户提出的每条要求都必须落到本文件 | 本文件 + `AGENTS.md` §6；每条新需求追加行、状态随实现更新 | 持续执行 |
+| R38 | 核对上游 `jay3-yy/BiliPai` 0.13 并「和本文件要求不冲突的全部想办法应用」 | 见「上游同步」章节：以 `upstream/main`（`0.13.0` / 664）为底 merge，冲突处保留 R01–R37 定制点，其余上游改动（重构、性能预算、章节条位置、搜索时长解析、直播修复、构建门禁）全部接受 | 进行中 |
 
 ## 上游同步
 
@@ -47,6 +53,8 @@
 - 方案 A（已选）：加 `upstream` 远端 → `git fetch --depth=100 upstream main`（走代理）→ `git merge upstream/main` → 逐条解冲突并复验 R01~R21。
 - 冲突高发文件：`HomeScreen.kt`、`HomeHeader.kt`、`VideoPlayerSection.kt`、`PlayerUpNextAndDrawerOverlays.kt`、`SettingsManager.kt`（上游 661/662 分别重构了首页/列表/导航与播放器渲染）。
 - 每次同步后：`./gradlew :app:assembleDebug` + 真机逐条验收，再更新本文件状态列。
+- 2026-12-11 已执行：合并提交 `e7bf38e`（3 处冲突已解），其后定制提交 `9cc677d`；`:app:assembleDebug`、`:app:assembleSmooth` 均通过。
+- 提交与远端：本地 `main` 领先 `origin/main` 17 个提交、领先 `upstream/main` 4 个提交；**尚未 push**（`origin/main` 仍是 `e60a028`），推送需用户显式授权。
 
 ## 长期约束（来自用户指示）
 

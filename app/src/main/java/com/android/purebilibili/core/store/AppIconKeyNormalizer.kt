@@ -3,7 +3,7 @@ package com.android.purebilibili.core.store
 const val APP_ICON_COMPONENT_PACKAGE_NAME = "com.android.purebilibili"
 const val APP_ICON_COMPAT_ALIAS_CLASS_NAME = "$APP_ICON_COMPONENT_PACKAGE_NAME.MainActivityAlias3D"
 
-const val DEFAULT_APP_ICON_KEY = "icon_blue_snow_maid"
+const val DEFAULT_APP_ICON_KEY = "icon_bilipai_white"
 
 private val APPEARANCE_APP_ICON_KEYS = setOf(
     "icon_blue_snow_maid",

@@ -152,7 +152,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.android.purebilibili"
+        applicationId = "io.github.bh4gmi.bilipai"
         minSdk = 26
         targetSdk = 37
         // 版本名按发行计划确定；versionCode 每次发布单调 +1
@@ -242,13 +242,14 @@ android {
         create("smooth") {
             // Smooth 用于本地快速验证正式版运行语义：保留非 debug 行为，但跳过 R8/资源压缩。
             initWith(getByName("release"))
-            applicationIdSuffix = ".dev"
+            val localSigning = signingConfigs.findByName("officialRelease")
+            applicationIdSuffix = if (localSigning == null) ".dev" else null
             versionNameSuffix = "-smooth"
-            resValue("string", "app_name", "BiliPai Smooth")
+            if (localSigning == null) resValue("string", "app_name", "BiliPai Smooth")
             buildConfigField("boolean", "ALLOW_HARDCODED_DNS_FALLBACK", "true")
             buildConfigField("boolean", "ENABLE_VERBOSE_DEBUG_LOGS", "false")
             buildConfigField("boolean", "ENABLE_VERBOSE_RUNTIME_LOG_PERSISTENCE", "false")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = localSigning ?: signingConfigs.getByName("debug")
             isDebuggable = false
             isMinifyEnabled = false
             isShrinkResources = false

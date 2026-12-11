@@ -1542,8 +1542,10 @@ internal fun HomeScreen(
         ) == VideoDetailPresentationMode.COMPANION_PANE
     )
     val latestOnCompanionVideoClick by rememberUpdatedState(onCompanionVideoClick)
-    val prewarmStartupVideo: suspend (VideoItem) -> Unit = remember(viewModel) {
-        viewModel::prewarmFirstVisibleVideo
+    val prefetchVideoEnabled by remember(context) { SettingsManager.getPrefetchVideo(context) }
+        .collectAsStateWithLifecycle(initialValue = false)
+    val prewarmStartupVideo: (suspend (VideoItem) -> Unit)? = remember(viewModel, prefetchVideoEnabled) {
+        if (prefetchVideoEnabled) viewModel::prewarmFirstVisibleVideo else null
     }
     //  包装 onVideoClick：点击视频时先隐藏底栏再导航
     val wrappedOnVideoClick: (HomeVideoClickRequest) -> Unit = remember(
@@ -2817,7 +2819,7 @@ private fun HomeScreenCategoryPageHost(
     homeCoverRequestSpec: HomeCoverRequestSpec,
     homeCoverPreloadAllowed: Boolean,
     preloadAheadCount: Int,
-    prewarmStartupVideo: suspend (VideoItem) -> Unit,
+    prewarmStartupVideo: (suspend (VideoItem) -> Unit)?,
     wrappedOnVideoClick: (HomeVideoClickRequest) -> Unit,
     onHomeFeedUpClick: (Long) -> Unit,
     onLiveClickCallback: (Long, String, String) -> Unit,
