@@ -1585,9 +1585,9 @@
     <string name="settings_about_custom_bg_summary">Adjust About page gradients and glow</string>
     <string name="settings_about_custom_card_shape_title">Custom card shape</string>
     <string name="settings_about_custom_card_shape_summary">Adjust corner style of About page cards</string>
-    <string name="settings_official_channels_header">Official channels: GitHub · Channel · Group</string>
-    <string name="settings_official_channels_warning">Only download packages from official channels for safety.</string>
-    <string name="settings_channel_label">Channel</string>
+    <string name="settings_official_channels_header">Releases and upstream community</string>
+    <string name="settings_official_channels_warning">This edition is distributed through GitHub Releases. Telegram links are for the upstream community.</string>
+    <string name="settings_channel_label">Upstream channel</string>
     <string name="settings_group_label">Group</string>
     <string name="settings_full_disclaimer">Full notice</string>
     <string name="feed_incremental_timeline_summary">Pull-to-refresh only prepends new posts without reordering seen items</string>

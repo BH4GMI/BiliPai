@@ -963,7 +963,7 @@
     <string name="w16a_hl_primary_text_fmt">%1$s · Primary text</string>
     <string name="w16a_hl_sub_text">Secondary text</string>
     <string name="w16a_disclaimer_title">Disclaimer</string>
-    <string name="w16a_disclaimer_body">This app is for learning and study purposes only.\n\nOfficial channels: GitHub, Telegram channel &amp; community group.\nNo other official distribution channels exist.\n\nDo not install APK packages from unverified sources to protect your account and device security.</string>
+    <string name="w16a_disclaimer_body">Downloads and release notes for this edition are on GitHub Releases for BH4GMI/BiliPai. Telegram links are for the upstream community.</string>
     <string name="w16a_shr_export_file">Export to File</string>
     <string name="w16a_shr_share_file">Share Exported File</string>
     <string name="w16a_shr_save_profile">Save Current Profile</string>

@@ -1586,9 +1586,9 @@
     <string name="settings_about_custom_bg_summary">调整关于页渐变与柔光</string>
     <string name="settings_about_custom_card_shape_title">自定义卡片形状</string>
     <string name="settings_about_custom_card_shape_summary">调整关于页卡片的四角形状</string>
-    <string name="settings_official_channels_header">官方渠道：GitHub · 频道 · 群组</string>
-    <string name="settings_official_channels_warning">请从官方渠道获取安装包，注意来源安全。</string>
-    <string name="settings_channel_label">频道</string>
+    <string name="settings_official_channels_header">发布与上游社区</string>
+    <string name="settings_official_channels_warning">本版从 GitHub Releases 发布，Telegram 为上游社区。</string>
+    <string name="settings_channel_label">上游频道</string>
     <string name="settings_group_label">群组</string>
     <string name="settings_full_disclaimer">完整声明</string>
     <string name="feed_incremental_timeline_summary">动态流下拉刷新只把新动态加到顶部，不重新排列已看到的内容</string>

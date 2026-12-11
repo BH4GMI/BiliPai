@@ -1542,9 +1542,9 @@
     <string name="settings_about_custom_bg_summary">調整關於頁漸層與柔光</string>
     <string name="settings_about_custom_card_shape_title">自訂卡片形狀</string>
     <string name="settings_about_custom_card_shape_summary">調整關於頁卡片的四角形狀</string>
-    <string name="settings_official_channels_header">官方管道：GitHub · 頻道 · 群組</string>
-    <string name="settings_official_channels_warning">請從官方管道取得安裝包，注意來源安全。</string>
-    <string name="settings_channel_label">頻道</string>
+    <string name="settings_official_channels_header">發布與上游社群</string>
+    <string name="settings_official_channels_warning">本版從 GitHub Releases 發布，Telegram 為上游社群。</string>
+    <string name="settings_channel_label">上游頻道</string>
     <string name="settings_group_label">群組</string>
     <string name="settings_full_disclaimer">完整聲明</string>
     <string name="feed_incremental_timeline_summary">動態流下拉重新整理僅將新動態加至頂部，不重新排列已看過的內容</string>

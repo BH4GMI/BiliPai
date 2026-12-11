@@ -963,7 +963,7 @@
     <string name="w16a_hl_primary_text_fmt">%1$s · 主要文字</string>
     <string name="w16a_hl_sub_text">說明文字</string>
     <string name="w16a_disclaimer_title">免責聲明</string>
-    <string name="w16a_disclaimer_body">本應用程式僅供學習與交流使用。\n\n官方管道：GitHub、Telegram 頻道與交流群。\n除上述管道外，不存在任何其他官方發佈途徑。\n\n請勿安裝來源不明的安裝檔，以免造成帳號與裝置安全風險。</string>
+    <string name="w16a_disclaimer_body">本版的安裝檔與更新說明發布於 BH4GMI/BiliPai 的 GitHub Releases。Telegram 連結指向上游社群。</string>
     <string name="w16a_shr_export_file">匯出至檔案</string>
     <string name="w16a_shr_share_file">分享匯出檔案</string>
     <string name="w16a_shr_save_profile">儲存目前設定</string>
