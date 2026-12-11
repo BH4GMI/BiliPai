@@ -360,7 +360,7 @@ class AppUpdateCheckerTest {
               "gitCommitSha": "abcdef1234567890",
               "gitRef": "refs/tags/v7.3.3",
               "workflowRunId": "123456789",
-              "workflowRunUrl": "https://github.com/jay3-yy/BiliPai/actions/runs/123456789",
+              "workflowRunUrl": "https://github.com/BH4GMI/BiliPai/actions/runs/123456789",
               "releaseTag": "v7.3.3",
               "generatedAt": "2026-04-03T10:00:00Z",
               "artifacts": [
@@ -385,14 +385,14 @@ class AppUpdateCheckerTest {
         val metadata = AppUpdateChecker.parseVerificationMetadata(
             """
             {
-              "attestationUrl": "https://github.com/jay3-yy/BiliPai/attestations/123",
+              "attestationUrl": "https://github.com/BH4GMI/BiliPai/attestations/123",
               "bundleFileName": "build-provenance.intoto.jsonl",
               "predicateType": "https://slsa.dev/provenance/v1"
             }
             """.trimIndent()
         )
 
-        assertEquals("https://github.com/jay3-yy/BiliPai/attestations/123", metadata?.attestationUrl)
+        assertEquals("https://github.com/BH4GMI/BiliPai/attestations/123", metadata?.attestationUrl)
         assertEquals("build-provenance.intoto.jsonl", metadata?.bundleFileName)
         assertEquals("https://slsa.dev/provenance/v1", metadata?.predicateType)
     }

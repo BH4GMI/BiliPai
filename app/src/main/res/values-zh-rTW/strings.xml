@@ -239,7 +239,7 @@
     <string name="user_agreement_agree_continue">同意並繼續</string>
     <string name="user_agreement_decline_exit">不同意並退出</string>
     <string name="user_agreement_section_open_source">一、軟體性質與開源條款</string>
-    <string name="user_agreement_open_source_1">BiliPai 是一款基於 GNU GPL v3 條款開源的第三方嗶哩嗶哩用戶端，原始碼可在項目倉庫（https://github.com/jay3-yy/BiliPai）公開獲取。本應用程式與上海幻電資訊科技有限公司（嗶哩嗶哩）無任何隸屬、合作或授權關係，嗶哩嗶哩及相關名稱、標誌的權利歸其各自權利人所有。本應用程式按“現狀”提供，適用 GPL v3 的全部條款：在遵守 GPL v3 的前提下，您可自由使用、修改和再分發本應用程式；除 GPL v3 明文規定外，本應用程式不提供任何明示或默示的擔保。您繼續使用即表示同時接受本條款與 GPL v3 開源條款。</string>
+    <string name="user_agreement_open_source_1">BiliPai 是一款基於 GNU GPL v3 條款開源的第三方嗶哩嗶哩用戶端，原始碼可在項目倉庫（https://github.com/BH4GMI/BiliPai）公開獲取。本應用程式與上海幻電資訊科技有限公司（嗶哩嗶哩）無任何隸屬、合作或授權關係，嗶哩嗶哩及相關名稱、標誌的權利歸其各自權利人所有。本應用程式按“現狀”提供，適用 GPL v3 的全部條款：在遵守 GPL v3 的前提下，您可自由使用、修改和再分發本應用程式；除 GPL v3 明文規定外，本應用程式不提供任何明示或默示的擔保。您繼續使用即表示同時接受本條款與 GPL v3 開源條款。</string>
     <string name="user_agreement_open_source_2">本應用程式是完全免費的軟體：任何管道均不得單獨出售、付費下載、搭售收費或以營利為目的進行分發。任何個人或組織均有權依據 GPL v3 從項目倉庫免費獲取完整原始碼；如您是透過付費途徑獲得本應用程式的，您已遭受轉賣行為，請勿相信此類商業宣傳，並可向項目倉庫舉報相關售賣管道。</string>
     <string name="user_agreement_section_privacy">二、隱私與資料處理</string>
     <string name="user_agreement_privacy_1">1. 本應用程式不設任何開發者伺服器，不收集、不上傳您的個人身分資訊、瀏覽紀錄或登入憑證。</string>

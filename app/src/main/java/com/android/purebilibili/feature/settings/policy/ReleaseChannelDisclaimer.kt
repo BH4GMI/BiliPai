@@ -18,7 +18,7 @@ import com.android.purebilibili.R
 import com.android.purebilibili.core.util.localizedString
 import androidx.compose.ui.res.stringResource
 
-const val OFFICIAL_GITHUB_URL = "https://github.com/jay3-yy/BiliPai/"
+const val OFFICIAL_GITHUB_URL = "https://github.com/BH4GMI/BiliPai/"
 /** 官方 Telegram 频道（公告 / 发布） */
 const val OFFICIAL_TELEGRAM_CHANNEL_URL = "https://t.me/bilipai666"
 /** 官方 Telegram 交流群（话题入口） */
