@@ -8,7 +8,7 @@
 | 编号 | 需求原文（摘要） | 实现方式（落点） | 状态 |
 | --- | --- | --- | --- |
 | R01 | 首页推荐视频封面圆角调小 | `HomeFeedCardStylePolicy.HOME_FEED_CARD_CORNER_DP`，网格卡统一圆角 | 已上线验证（初版 8dp，后按 R03 改为 6dp） |
-| R02 | 把播放量、评论量、视频时间移到封面上 | 内置默认配置开启 `compact_video_stats_on_cover` + `home_duration_style=1`；`VideoCardCoverBadges` 按 `VideoCardSecondaryStatKind` 选评论/弹幕图标 | 已上线验证 |
+| R02 | 把播放量、评论量、视频时间移到封面上 | 内置默认配置开启 `compact_video_stats_on_cover` + `home_duration_style=1`；`VideoCardCoverBadges` 按 `VideoCardSecondaryStatKind` 选评论/弹幕图标；0.13 合并后主统计沿用上游 `resolvePlaybackCounts()`，次统计仍由本仓库策略决定「评论数优先、其次弹幕数」 | 已上线验证 |
 | R03 | 圆角改为 6dp | `HOME_FEED_CARD_CORNER_DP = 6` | 已完成 |
 | R04 | 首页推荐卡片移除发布日期 | 原版键 `home_publish_time_visible` 默认值 `true → false`（SettingsManager getter + 内置默认配置） | 已完成 |
 | R05 | 底部栏移除「听视频」 | `SettingsManager.DEFAULT_BOTTOM_BAR_ORDER/VISIBLE_TABS`、`AppNavigationSettings` 默认值、`NavigationSettingsStore` 默认值全部改为 4 项；删除会自动插回 `LISTEN_VIDEO` 的 `resolveListenVideoBottomTabMigration` 及其调用、测试 | 已完成 |
@@ -21,14 +21,14 @@
 | R12 | 要移除的是「延迟」而不是震动：怀疑动画拖沓导致震动在动画结束才触发 | 改为翻页落点确定（抬手瞬间）即触发 `ScrollBoundaryFeedback.notifyPageCommitted()`，不再等 settle 动画 | 已完成 |
 | R13 | 删除全屏上滑抽屉后仍有残留文本、说明 | 清理首次全屏手势提示、手势速查表、`tips_13` 首次使用提示、设置页条目与描述、`baseline-prof.txt` 残留 | 已完成 |
 | R14 | 压缩首页卡片间距、放大卡片 | `HomeFeedCardStylePolicy` 网格间距 6/8dp → 4dp（外边距与卡间距同源） | 已完成 |
-| R15 | 首页下滑时顶部搜索部分随手指/卡片滑动幅度连续收放（可停中间态），上拉展开 | 内置配置默认使用「仅搜索」；首页顶栏读取独立搜索偏移，只跟随手指拖动，松手保留当前位置 | 已修正，待真机复验 |
+| R15 | 首页下滑时顶部搜索部分随手指/卡片滑动幅度连续收放（可停中间态），上拉展开 | 内置配置默认使用「仅搜索」；首页顶栏读取独立搜索偏移，只跟随手指拖动，松手保留当前位置；0.13 合并后该逻辑移入上游抽出的 `rememberHomeTopChromeMetricsState`，「搜索行偏移」与「标签行偏移」仍相互独立 | 已修正，待真机复验 |
 | R16 | 顶部栏做成不透明 | `HomeHeader` 改为单层实色底，去掉渐进模糊/渐变/半透明遮罩；液态玻璃、磨砂、原生三条路径降级为实色；首页顶栏不再传 haze/backdrop | 已完成 |
 | R17 | 底部栏听视频还是没删 | 见 R05（本条目是 R05 的复述与验收） | 已完成 |
 | R18 | 我提出的所有要求都要记录 | 本文件 + `AGENTS.md` 索引 | 已完成 |
 | R19 | 视频左右滑快进/快退只要「开始」与「松手」两次震动，不要中间刻度震动 | 横屏：删除 `shouldTriggerSeekStepHaptic` 逐段刻度，起手保留一次、提交/取消时补一次；竖屏：删除 `seekGestureHapticPolicy.update` 中间刻度，起手一次、松手一次 | 已完成 |
 | R20 | 进入 UP 主主页后下拉会出现 4 次震动，删除 | 删除 `resolveSpaceBannerZoomHapticStep` 阶梯触感（4 级）及其 `LaunchedEffect`、常量与单测 | 已完成 |
 | R21 | 删除所有遥测代码、更新检查 | 删除 Firebase Analytics/Crashlytics、`AnalyticsHelper`/`CrashReporter`/`StartupTelemetryBuffer`/`TelemetryRateLimiter`/`PlaybackTelemetryPolicy`/`DownloadTelemetry`/`UserAgreementTelemetryPolicy`/`TelemetryDisclosurePolicy` 及对应设置项与文案；删除 `feature/settings/update/**` 更新检查与下载 | 首轮执行中断并已回滚（留有未编译通过的半成品，已 `git checkout` 复原）；待上游合并稳定后整体重做 |
-| R22 | 同步上游 `jay3-yy/BiliPai`（方案 A：merge 保血统），并保持以上全部要求 | 见「上游同步」章节 | 已处理合并冲突，待真机逐条复验 |
+| R22 | 同步上游 `jay3-yy/BiliPai`（方案 A：merge 保血统），并保持以上全部要求 | 见「上游同步」章节；0.13.0 已合并，冲突全部按定制点解决 | 已合并 0.13，待真机逐条复验 |
 | R23 | 删除「支持作者」等打赏信息 | 删除设置入口、搜索索引、版本要点中的赞赏卡片及支付二维码 | 已实现 |
 | R24 | 竖屏视频在简介或评论区随拖动缩至上下各半，画面等比例显示 | VideoDetailInlineCollapseState 复用滚动位移与视口适配；默认启用竖屏模式，拖动缩小保持播放 | 已实现，待真机复验 |
 | R25 | 首页卡片封面默认 4:3 | 内置配置使用原有 home_feed_card_style 的 4:3 档 | 已实现 |
@@ -44,7 +44,12 @@
 | R35 | 更换包名，替换手机原版时保留登录 | 新包名 `io.github.bh4gmi.bilipai`（versionCode 662），与原版 `com.android.purebilibili` 并行安装；旧版会话由 Android Keystore 加密、复制数据目录无效，改用应用内置 `BiliPaiTransfer*` 加密二维码迁移（接收端出请求码 → 旧版「发送」扫码 → 新包导入）；迁移确认前不卸载旧版 | 已装机待迁移；普通 install 被 MIUI 拦截（`INSTALL_FAILED_USER_RESTRICTED`），改用 root `pm install` 成功 |
 | R36 | 把手机当前配置固化为内置默认配置，并与原版默认逐项比对差异（首轮需求，补记） | `assets/default_settings_profile.json`（139 项，来自手机 DataStore）+ `SettingsShareRegistry` 注册 + `SettingsShareService.applyBundledDefaultIfNeeded`（仅空设置库时应用）；差异清单随提交写入 `CHANGELOG.md` | 已完成 |
 | R37 | 用户提出的每条要求都必须落到本文件 | 本文件 + `AGENTS.md` §6；每条新需求追加行、状态随实现更新 | 持续执行 |
-| R38 | 核对上游 `jay3-yy/BiliPai` 0.13 并「和本文件要求不冲突的全部想办法应用」 | 见「上游同步」章节：以 `upstream/main`（`0.13.0` / 664）为底 merge，冲突处保留 R01–R37 定制点，其余上游改动（重构、性能预算、章节条位置、搜索时长解析、直播修复、构建门禁）全部接受 | 进行中 |
+| R38 | 核对上游 `jay3-yy/BiliPai` 0.13 并「和本文件要求不冲突的全部想办法应用」 | 见「上游同步」章节：以 `upstream/main`（`0.13.0` / 664）为底 merge，冲突处保留 R01–R37 定制点，其余上游改动（重构、性能预算、章节条位置、搜索时长解析、直播修复、构建门禁）全部接受 | 已合并并编译通过，待真机复验 |
+| R39 | 删除全屏播放时的字幕（CC）按钮；删除竖屏详情页底栏的「竖屏」入口与「影院模式（网页全屏）」按钮 | 原生播放器控制栏：CC 仅在非全屏显示；移除 onPortraitFullscreen 入口与 player_theater_toggle，液态玻璃控制栏同步移除 | 已实现，待真机复验 |
+| R40 | 竖屏详情页「简介 / 评论」气泡框在 y 轴缩小 | VideoContentSection 分段标签高度 36dp→32dp、指示条 30dp→27dp | 已实现，待真机复验 |
+| R41 | 横屏全屏切到竖屏不应自动暂停 | 根因：进入竖屏全屏会暂停主播放器（shouldPauseMainPlayerOnPortraitEnter，等待竖屏播放器接管），非共享播放器时竖屏播放器以暂停态初始化，表现为「转竖屏即暂停」；已移除竖屏入口（R39），该路径不可达 | 已随 R39 消除入口，待真机复验 |
+| R42 | 切到后台几秒后断音、音量下降，回前台画面闪一下；限制额外资源开销 | 后台停用视频轨时保留当前音频输出参数，前台正常绑定输出，首帧已到时跳过视频输出重绑；保留后台视频解码回收 | 已上线验证（用户确认通过），功耗待量化 |
+| R43 | 项目 README 介绍本仓库定制版 | 中英文 README 记录本版变更、构建方式、包名与上游署名 | 已完成 |
 
 ## 上游同步
 
@@ -55,6 +60,8 @@
 - 每次同步后：`./gradlew :app:assembleDebug` + 真机逐条验收，再更新本文件状态列。
 - 2026-12-11 已执行：合并提交 `e7bf38e`（3 处冲突已解），其后定制提交 `9cc677d`；`:app:assembleDebug`、`:app:assembleSmooth` 均通过。
 - 提交与远端：本地 `main` 领先 `origin/main` 17 个提交、领先 `upstream/main` 4 个提交；**尚未 push**（`origin/main` 仍是 `e60a028`），推送需用户显式授权。
+
+- 2026-12-12 同步上游 0.13.0（664），合入来源为 `6d18af3`。调试包与装机包构建通过，R42 已由用户在真机验收。单测编译受仓库现有测试引用阻塞。
 
 ## 长期约束（来自用户指示）
 

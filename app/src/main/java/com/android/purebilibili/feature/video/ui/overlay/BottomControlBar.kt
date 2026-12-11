@@ -185,7 +185,6 @@ fun BottomControlBar(
     currentRatio: VideoAspectRatio = VideoAspectRatio.FIT,
     currentQualityLabel: String = "",
     onSpeedClick: () -> Unit = {},
-    onPortraitFullscreen: (() -> Unit)? = null,
     onRatioClick: () -> Unit = {},
     onQualityClick: () -> Unit = {},
     hasEpisodeEntry: Boolean = false,
@@ -521,7 +520,7 @@ fun BottomControlBar(
                                 modifier = anchor(PlayerControlAnchor.TRANSLATION, "player_translation_action"),
                             )
                         }
-                        if ((!simplifiedPortrait || !isFullscreen) && subtitleControlState.trackAvailable) {
+                        if (!isFullscreen && subtitleControlState.trackAvailable) {
                             PlayerControlIconAction(
                                 icon = if (subtitleControlState.enabled) Icons.Filled.ClosedCaption else Icons.Outlined.ClosedCaptionOff,
                                 description = stringResource(R.string.w9v_entry_subtitles), width = slotWidth, height = 30.dp,
@@ -540,13 +539,6 @@ fun BottomControlBar(
                         }
                         // 竖屏详情入口共用同一动作，玻璃与原生只由按钮材质决定外观。
                         if (!isFullscreen && LocalConfiguration.current.orientation == Configuration.ORIENTATION_PORTRAIT) {
-                            onPortraitFullscreen?.let { enterPortrait ->
-                                PlayerControlTextAction(
-                                    height = controlContentHeight,
-                                    text = stringResource(R.string.w9v_entry_portrait), description = stringResource(R.string.w9v_entry_portrait_play), onClick = enterPortrait,
-                                    modifier = Modifier.testTag("player_portrait_fullscreen"),
-                                )
-                            }
                         }
                         if (!showInlineQuality && showFullscreenQualityAction &&
                             (simplifiedPortrait || showExtendedOptions) && currentQualityLabel.isNotEmpty()
@@ -556,16 +548,6 @@ fun BottomControlBar(
                                 text = currentQualityLabel, description = stringResource(R.string.w9v_quality_short), onClick = onQualityClick,
                                 modifier = anchor(PlayerControlAnchor.QUALITY, "player_quality_action")
                                     .layoutId(PlayerControlAnchor.QUALITY),
-                            )
-                        }
-                        val theaterController = LocalTabletTheaterModeController.current
-                        if (!isFullscreen && theaterController != null) {
-                            PlayerControlIconAction(
-                                icon = if (theaterController.isActive) Icons.Outlined.ViewSidebar else Icons.Outlined.AspectRatio,
-                                description = stringResource(if (theaterController.isActive) R.string.w9v_theater_exit else R.string.w9v_theater_enter),
-                                width = slotWidth, height = 30.dp, iconSize = 22.dp,
-                                onClick = theaterController.toggle,
-                                modifier = Modifier.testTag("player_theater_toggle"),
                             )
                         }
                         if (!isFullscreen || viewportIsLandscape) {

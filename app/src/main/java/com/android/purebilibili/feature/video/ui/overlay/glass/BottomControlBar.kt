@@ -1293,11 +1293,6 @@ fun BottomControlBar(
                                         },
                                     )
                                 }
-                                LandscapeDockTextAction(
-                                    text = stringResource(R.string.w9v_entry_portrait),
-                                    fontSp = layoutPolicy.actionTextFontSp,
-                                    onClick = onPortraitFullscreen,
-                                )
                             }
 
                             if (showMoreActionsButton || sponsorContributionAvailable || isFullscreen) {
@@ -1396,12 +1391,6 @@ fun BottomControlBar(
                                                     onAudioQualityClick()
                                                 }
                                             ) else null,
-                                            if (showPortraitSwitchButton && !showDirectTools) {
-                                                AppWindowAction(label = stringResource(R.string.w9v_entry_portrait), onClick = {
-                                                        showMoreActionsPanel = false
-                                                        onPortraitFullscreen()
-                                                    })
-                                            } else null,
                                             if (anime4kAvailable && !showDirectTools) {
                                                 AppWindowAction(label = stringResource(R.string.w9v_entry_enhancement), selected = anime4kEnabled, onClick = {
                                                         showMoreActionsPanel = false
@@ -1449,32 +1438,6 @@ fun BottomControlBar(
                                 }
                             }
 
-                            // 📱 [修复] 竖屏全屏按钮 - 仅在非全屏且有需要时显示，避免挤压平板控制栏
-                            if (showPortraitSwitchButtonInline) {
-                                PlayerGlassActionShell(enabled = liquidGlassEnabled) {
-                                    AppText(
-                                        text = stringResource(R.string.w9v_entry_portrait),
-                                        color = Color.White,
-                                        fontSize = layoutPolicy.actionTextFontSp.sp,
-                                        lineHeight = (layoutPolicy.actionTextFontSp + 2).sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier
-                                            .then(if (isFullscreen) Modifier.heightIn(min = PlayerChromeLayout.CircularButtonSizeDp.dp) else Modifier)
-                                            .appActionClickable(onClick = onPortraitFullscreen)
-                                            .testTag("player_portrait_fullscreen")
-                                            .then(
-                                                if (liquidGlassEnabled) Modifier
-                                                    .heightIn(min = 40.dp)
-                                                    .padding(horizontal = 10.dp)
-                                                    .wrapContentSize(Alignment.Center)
-                                                else Modifier
-                                            )
-                                            .then(if (isFullscreen) Modifier.wrapContentSize(Alignment.Center) else Modifier)
-                                    )
-                                }
-                            }
                         }
                     }
                 }
@@ -1892,12 +1855,6 @@ fun BottomControlBar(
                                                         onAudioQualityClick()
                                                     }
                                                 ) else null,
-                                                if (showPortraitSwitchButton && !showDirectTools) {
-                                                    AppWindowAction(label = stringResource(R.string.w9v_entry_portrait), onClick = {
-                                                            showMoreActionsPanel = false
-                                                            onPortraitFullscreen()
-                                                        })
-                                                } else null,
                                                 if (anime4kAvailable && !showDirectTools) {
                                                     AppWindowAction(label = stringResource(R.string.w9v_entry_enhancement), selected = anime4kEnabled, onClick = {
                                                             showMoreActionsPanel = false
@@ -1942,51 +1899,7 @@ fun BottomControlBar(
                                 }
                             }
 
-                            // 📱 [修复] 竖屏全屏按钮 - 仅在非全屏且有需要时显示，避免挤压平板控制栏
-                            if (showPortraitSwitchButtonInline) {
-                                PlayerGlassActionShell(enabled = liquidGlassEnabled) {
-                                    AppText(
-                                        text = stringResource(R.string.w9v_entry_portrait),
-                                        color = Color.White,
-                                        fontSize = layoutPolicy.actionTextFontSp.sp,
-                                        lineHeight = (layoutPolicy.actionTextFontSp + 2).sp,
-                                        fontWeight = FontWeight.Medium,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        modifier = Modifier
-                                            .appActionClickable(onClick = onPortraitFullscreen)
-                                            .testTag("player_portrait_fullscreen")
-                                            .then(
-                                                if (liquidGlassEnabled) Modifier
-                                                    .heightIn(min = 40.dp)
-                                                    .padding(horizontal = 10.dp)
-                                                    .wrapContentSize(Alignment.Center)
-                                                else Modifier
-                                            )
-                                    )
-                                }
-                            }
                         }
-                    }
-                }
-            }
-            val theaterController = LocalTabletTheaterModeController.current
-            if (!isFullscreen && theaterController != null) {
-                Spacer(modifier = Modifier.width(layoutPolicy.rightActionSpacingDp.dp))
-                PlayerControlGlassDock(enabled = true, shape = androidx.compose.foundation.shape.CircleShape) {
-                    Box(
-                        modifier = Modifier
-                            .size(resolveFullscreenToggleTouchTargetDp(layoutPolicy.fullscreenIconSizeDp).dp)
-                            .testTag("player_theater_toggle")
-                            .consumeTap(theaterController.toggle),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        AppIcon(
-                            imageVector = if (theaterController.isActive) Icons.Outlined.ViewSidebar else Icons.Outlined.AspectRatio,
-                            contentDescription = stringResource(if (theaterController.isActive) R.string.w9v_theater_exit else R.string.w9v_theater_enter),
-                            tint = Color.White,
-                            modifier = Modifier.size((layoutPolicy.fullscreenIconSizeDp - 2).coerceAtLeast(18).dp)
-                        )
                     }
                 }
             }

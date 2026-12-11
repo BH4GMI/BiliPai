@@ -157,8 +157,8 @@ android {
         targetSdk = 37
         // 版本名按发行计划确定；versionCode 每次发布单调 +1
         // 规范：docs/wiki/VERSIONING.md · 更新日志：CHANGELOG.md
-        versionCode = 662
-        versionName = "0.12.9"
+        versionCode = 664
+        versionName = "0.13.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -241,15 +241,13 @@ android {
         }
         create("smooth") {
             // Smooth 用于本地快速验证正式版运行语义：保留非 debug 行为，但跳过 R8/资源压缩。
+            // 包名与应用名与正式版一致，避免依赖构建环境变量；产物构建后用 apk-sign.ps1 重新签名。
             initWith(getByName("release"))
-            val localSigning = signingConfigs.findByName("officialRelease")
-            applicationIdSuffix = if (localSigning == null) ".dev" else null
             versionNameSuffix = "-smooth"
-            if (localSigning == null) resValue("string", "app_name", "BiliPai Smooth")
             buildConfigField("boolean", "ALLOW_HARDCODED_DNS_FALLBACK", "true")
             buildConfigField("boolean", "ENABLE_VERBOSE_DEBUG_LOGS", "false")
             buildConfigField("boolean", "ENABLE_VERBOSE_RUNTIME_LOG_PERSISTENCE", "false")
-            signingConfig = localSigning ?: signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("debug")
             isDebuggable = false
             isMinifyEnabled = false
             isShrinkResources = false

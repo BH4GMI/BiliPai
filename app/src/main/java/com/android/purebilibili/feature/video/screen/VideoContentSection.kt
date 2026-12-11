@@ -263,8 +263,8 @@ internal fun resolveVideoContentTabBarLayoutSpec(widthDp: Int): VideoContentTabB
             selectedTabFontSizeSp = 16,
             unselectedTabFontSizeSp = 15,
             indicatorWidthDp = 28,
-            segmentedControlHeightDp = 36,
-            segmentedControlIndicatorHeightDp = 30
+            segmentedControlHeightDp = 32,
+            segmentedControlIndicatorHeightDp = 27
         )
     } else {
         VideoContentTabBarLayoutSpec(
@@ -277,8 +277,8 @@ internal fun resolveVideoContentTabBarLayoutSpec(widthDp: Int): VideoContentTabB
             selectedTabFontSizeSp = 17,
             unselectedTabFontSizeSp = 16,
             indicatorWidthDp = 32,
-            segmentedControlHeightDp = 36,
-            segmentedControlIndicatorHeightDp = 30
+            segmentedControlHeightDp = 32,
+            segmentedControlIndicatorHeightDp = 27
         )
     }
 }

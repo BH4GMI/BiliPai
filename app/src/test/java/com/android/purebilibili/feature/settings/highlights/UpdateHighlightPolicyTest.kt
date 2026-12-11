@@ -267,8 +267,8 @@ class UpdateHighlightPolicyTest {
     }
 
     @Test
-    fun builds661And662ShowLatestHighlightsEvenAfterPreviousHighlightsWereRead() {
-        for (versionCode in listOf(661, 662)) {
+    fun recentBuildsShowLatestHighlightsEvenAfterPreviousHighlightsWereRead() {
+        for (versionCode in listOf(661, 662, 663, 664)) {
             val highlights = latestReleaseHighlights(versionCode)
             assertTrue(highlights.isNotEmpty())
             assertTrue(highlights.all { it.introducedVersionCode == versionCode })

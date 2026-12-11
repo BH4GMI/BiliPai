@@ -701,11 +701,6 @@ internal fun VideoDetailScreenStateHolder(
         }
     }
     val favoriteFolderMenuAnchor = com.android.purebilibili.feature.video.ui.components.rememberFavoriteFolderMenuAnchor()
-    androidx.compose.runtime.CompositionLocalProvider(
-        com.android.purebilibili.feature.video.ui.components.LocalRelatedVideoNavigationAllowed provides relatedVideoNavigationAllowedProvider,
-        com.android.purebilibili.feature.video.ui.components.LocalFavoriteFolderMenuAnchor provides favoriteFolderMenuAnchor,
-        com.android.purebilibili.feature.share.LocalReplyShareContext provides replyShareContext,
-    ) {
     val detailState by viewModel.detailState.collectAsStateWithLifecycle()
     // Keep the handle here; only the mounted info/content scopes read the progress value.
     // Download ticks must not invalidate the transition/player state-holder scope.
@@ -1179,99 +1174,19 @@ internal fun VideoDetailScreenStateHolder(
 
     // 进场以动画为主：导航/shell morph 期间不挂载手机正文等重型内容。
     // loadVideo 立即发起按需网络请求，媒体 prepare 才等待 entryTransitionFinished。
-    val navigationOwnsContentEntrance =
-        com.android.purebilibili.core.ui.animation.LocalNavigationOwnsContentEntrance.current
-    val localEntryMotionEnabled = transitionEnabled && !navigationOwnsContentEntrance
-    val entryVisualEnabled = localEntryMotionEnabled && !deferVideoDetailEntryContent
-    val navigationOwnsEntryMotion = !localEntryMotionEnabled && entryNavigationTransitionScope != null
-    // entry 生命周期内只允许完成一次；返回标志或 defer 变化不能重建状态并隐藏已加载正文。
-    var legacyEntryVisualFinished by remember {
-        mutableStateOf(
-            when {
-                deferVideoDetailEntryContent -> false
-                !localEntryMotionEnabled -> true
-                else -> false
-            }
-        )
-    }
-    // 关闭卡片过渡的普通导航直接消费 entry 完成锁存，避免 effect 转发延后一帧。
-    // 卡片形变及无导航宿主的入口继续使用原有本地视觉完成状态。
-    val isTransitionFinished = if (navigationOwnsEntryMotion) {
-        entryTransitionFinished
-    } else {
-        legacyEntryVisualFinished
-    }
-    val entryVisualProgress = remember(entryVisualEnabled) {
-        Animatable(if (entryVisualEnabled) 0f else 1f)
-    }
-    val detailInfoRevealProgress = remember(localEntryMotionEnabled) {
-        Animatable(if (localEntryMotionEnabled) 0f else 1f)
-    }
-
-    LaunchedEffect(localEntryMotionEnabled, motionSpec.entryPhaseDurationMillis, entryHeroDriver) {
-        if (!localEntryMotionEnabled || entryHeroDriver != null) {
-            detailInfoRevealProgress.snapTo(1f)
-        } else {
-            detailInfoRevealProgress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = motionSpec.entryPhaseDurationMillis.coerceAtLeast(1),
-                    delayMillis = 48,
-                    easing = AppMotionEasing.M1Standard,
-                ),
-            )
-        }
-    }
-
-    LaunchedEffect(
-        deferVideoDetailEntryContent,
-        entryTransitionFinished,
-        entryVisualEnabled,
-        motionSpec.entryPhaseDurationMillis,
-        entryHeroDriver,
-        localEntryMotionEnabled,
-        navigationOwnsEntryMotion,
-    ) {
-        if (navigationOwnsEntryMotion) return@LaunchedEffect
-        when {
-            entryHeroDriver != null -> {
-                if (entryTransitionFinished) {
-                    entryVisualProgress.snapTo(1f)
-                    legacyEntryVisualFinished = true
-                }
-            }
-            deferVideoDetailEntryContent -> {
-                // 只允许 true 锁存：相关推荐返回的二次 morph 不得把内容区重新藏起来。
-                if (entryTransitionFinished) {
-                    entryVisualProgress.snapTo(1f)
-                    legacyEntryVisualFinished = true
-                } else if (!isTransitionFinished) {
-                    entryVisualProgress.snapTo(0f)
-                }
-            }
-
-            !localEntryMotionEnabled -> {
-                entryVisualProgress.snapTo(1f)
-                legacyEntryVisualFinished = true
-            }
-
-            else -> {
-                if (isTransitionFinished) {
-                    entryVisualProgress.snapTo(1f)
-                    return@LaunchedEffect
-                }
-                entryVisualProgress.snapTo(0f)
-                entryVisualProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(
-                        durationMillis = motionSpec.entryPhaseDurationMillis,
-                        easing = AppMotionEasing.M1Standard
-                    )
-                )
-                legacyEntryVisualFinished = true
-            }
-        }
-    }
+    val entryMotionState = rememberVideoDetailEntryMotionState(
+        transitionEnabled = transitionEnabled,
+        deferVideoDetailEntryContent = deferVideoDetailEntryContent,
+        entryNavigationTransitionScope = entryNavigationTransitionScope,
+        entryTransitionFinished = entryTransitionFinished,
+        entryPhaseDurationMillis = motionSpec.entryPhaseDurationMillis,
+        entryHeroDriver = entryHeroDriver,
+    )
+    val navigationOwnsContentEntrance = entryMotionState.navigationOwnsContentEntrance
+    val localEntryMotionEnabled = entryMotionState.localEntryMotionEnabled
+    val navigationOwnsEntryMotion = entryMotionState.navigationOwnsEntryMotion
+    val isTransitionFinished = entryMotionState.isTransitionFinished
+    val entryVisualProgress = entryMotionState.entryVisualProgress
 
     //  监听评论状态
     val commentStateHandle = commentViewModel.commentState.collectAsStateWithLifecycle()
@@ -1300,67 +1215,18 @@ internal fun VideoDetailScreenStateHolder(
         onOpenReplyFromRoute = commentViewModel::openSubReplyFromRoute,
         onHandled = { hasHandledCommentRootFromRoute = true },
     )
-    val commentDefaultSortMode by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getCommentDefaultSortMode(context)
-    }.collectAsStateWithLifecycle(
-            initialValue = remember(context) { com.android.purebilibili.core.store.SettingsManager.getCommentDefaultSortModeSync(context) },
-            lifecycle = lifecycleOwner.lifecycle
-        )
-    val commentMemberDecorationsEnabled by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getCommentMemberDecorationsEnabled(context)
-    }.collectAsStateWithLifecycle(
-            initialValue = false,
-            lifecycle = lifecycleOwner.lifecycle
-        )
-    val homeSettings by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getHomeSettings(context)
-    }.collectAsStateWithLifecycle(
-            initialValue = remember {
-                com.android.purebilibili.core.store.SettingsManager.getInitialHomeSettings()
-            },
-            lifecycle = lifecycleOwner.lifecycle
-        )
-    val videoAiSummaryEntryEnabled by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getVideoAiSummaryEntryEnabled(context)
-    }.collectAsStateWithLifecycle(initialValue = true, lifecycle = lifecycleOwner.lifecycle)
-    val videoNoteEnabled by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getVideoNoteEnabled(context)
-    }.collectAsStateWithLifecycle(initialValue = true, lifecycle = lifecycleOwner.lifecycle)
-    val videoNoteDefaultCollapsed by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getVideoNoteDefaultCollapsed(context)
-    }.collectAsStateWithLifecycle(initialValue = true, lifecycle = lifecycleOwner.lifecycle)
-    val preferredCommentSortMode = remember(commentDefaultSortMode) {
-        CommentSortMode.fromApiMode(commentDefaultSortMode)
-    }
-    VideoDetailCommentFraudOverlayAdapter(
-        playbackViewModel = viewModel,
+    val detailSettingsState = rememberVideoDetailSettingsAndOverlayState(
+        context = context,
+        lifecycle = lifecycleOwner.lifecycle,
+        viewModel = viewModel,
         commentViewModel = commentViewModel,
         aid = detailContentState?.info?.aid,
     )
-    val sortPreferenceScope = rememberCoroutineScope()
-    val entryDanmakuEnabled by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getDanmakuEnabled(
-            context,
-            com.android.purebilibili.core.store.DanmakuSettingsScope.PORTRAIT
-        )
-    }.collectAsStateWithLifecycle(
-            initialValue = null,
-            lifecycle = lifecycleOwner.lifecycle
-        )
-    val danmakuEnabledForDetail = entryDanmakuEnabled == true
-    val showFavoriteFolderDialog by viewModel.favoriteFolderDialogVisible.collectAsStateWithLifecycle()
-    val showCommentInput by viewModel.showCommentDialog.collectAsStateWithLifecycle()
-    // [Blur] Haze State
-    val hazeState = rememberRecoverableHazeState()
-
-    val sponsorSegmentHandle = viewModel.currentSponsorSegment.collectAsStateWithLifecycle()
-    val showSponsorSkipButtonHandle = viewModel.showSkipButton.collectAsStateWithLifecycle()
-    val sponsorContributionStateHandle = viewModel.sponsorContributionUiState.collectAsStateWithLifecycle()
 
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val isFullscreenPlayerLocked = AppScreenshotGestureBlockState.fullscreenPlayerLocked
 
-    val interactiveChoicePanel by viewModel.interactiveChoicePanel.collectAsStateWithLifecycle()
+    val interactiveChoicePanelHandle = viewModel.interactiveChoicePanel.collectAsStateWithLifecycle()
 
     // 📐 大屏与分离式折叠姿态使用分栏；紧凑高度强制回退单栏。
     val windowSizeClass = com.android.purebilibili.core.util.LocalWindowSizeClass.current
@@ -1567,49 +1433,19 @@ internal fun VideoDetailScreenStateHolder(
         }
     }
 
-    //  [新增] 监听定时关闭状态
-    val sleepTimerMinutesHandle = viewModel.sleepTimerMinutes.collectAsStateWithLifecycle()
-
-    // 📖 [新增] 监听视频章节数据
-    // 📖 [新增] 监听视频章节数据
-    val viewPoints by viewModel.viewPoints.collectAsStateWithLifecycle()
-    val pbpProgressData by viewModel.pbpProgressData.collectAsStateWithLifecycle()
-    val progressPeakDanmakuEnabled by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getProgressPeakDanmakuEnabled(context)
-    }.collectAsStateWithLifecycle(initialValue = false)
-    val visiblePbpProgressData = pbpProgressData.takeIf { progressPeakDanmakuEnabled }
-    val sponsorProgressMarkers by viewModel.sponsorProgressMarkers.collectAsStateWithLifecycle()
-    val sponsorSegmentInfo by viewModel.sponsorSegmentInfo.collectAsStateWithLifecycle()
-
-    // [New] Codec & Audio Preferences
-    val codecPreference by viewModel.videoCodecPreference.collectAsStateWithLifecycle()
-    val secondCodecPreference by viewModel.videoSecondCodecPreference.collectAsStateWithLifecycle()
-    val audioQualityPreference by viewModel.audioQualityPreference.collectAsStateWithLifecycle()
-
-    //  [PiP修复] 记录视频播放器在屏幕上的位置，用于PiP窗口只显示视频区域
-    val videoPlayerBounds = remember { mutableStateOf<android.graphics.Rect?>(null) }
-    val videoPlayerRootBottomPx = remember { mutableIntStateOf(0) }
-    val showPipPermissionDialog = rememberSaveable { mutableStateOf(false) }
-    val returnMediaGeometry = remember(currentBvid) { VideoDetailReturnMediaGeometry() }
-
-    // 📱 [优化] isPortraitFullscreen 和 isVerticalVideo 现在从 playerState 获取（见 playerState 定义后）
-
-    // 🔁 [优化] 合并播放队列状态订阅，减少同帧多次重组
-    val playlistUiState by PlaylistManager.uiState.collectAsStateWithLifecycle(
-        initialValue = PlaylistUiState(),
-        lifecycle = lifecycleOwner.lifecycle
+    val playerHandlesAndQueue = rememberVideoDetailPlayerHandlesAndQueueState(
+        context = context,
+        lifecycle = lifecycleOwner.lifecycle,
+        viewModel = viewModel,
+        currentBvid = currentBvid,
     )
-    val currentPlayMode = playlistUiState.playMode
-    val playlistItems = playlistUiState.playlist
-    val playlistCurrentIndex = playlistUiState.currentIndex
-    val isExternalPlaylist = playlistUiState.isExternalPlaylist
-    val externalPlaylistSource = playlistUiState.externalPlaylistSource
-    val shouldShowExternalPlaylistQueueBar = shouldShowExternalPlaylistQueueBarByPolicy(
-        isExternalPlaylist = isExternalPlaylist,
-        externalPlaylistSource = externalPlaylistSource,
-        playlistSize = playlistItems.size
-    )
-    val externalPlaylistQueueTitle = resolveExternalPlaylistQueueTitle(externalPlaylistSource)
+    val videoPlayerBounds = playerHandlesAndQueue.videoPlayerBounds
+    val playlistItems = playerHandlesAndQueue.playlistItems
+    val playlistCurrentIndex = playerHandlesAndQueue.playlistCurrentIndex
+    val isExternalPlaylist = playerHandlesAndQueue.isExternalPlaylist
+    val externalPlaylistSource = playerHandlesAndQueue.externalPlaylistSource
+    val shouldShowExternalPlaylistQueueBar = playerHandlesAndQueue.shouldShowExternalPlaylistQueueBar
+    val externalPlaylistQueueTitle = playerHandlesAndQueue.externalPlaylistQueueTitle
     // 平板队列放在有高度约束的侧栏页中，避免被播放器和简介挤到屏幕外。
     val tabletExternalQueueContent: (@Composable () -> Unit)? =
         if (shouldShowExternalPlaylistQueueBar) {
@@ -1765,8 +1601,6 @@ internal fun VideoDetailScreenStateHolder(
     val entryOwnsMiuixCardTransition = transitionState.entryOwnsMiuixCardTransition
     val isExitTransitionInProgress = transitionState.isExitTransitionInProgress
     val detailShellSharedBoundsEnabled = transitionState.detailShellSharedBoundsEnabled
-    val suppressEnterFadeAfterBackPreview = transitionState.suppressEnterFadeAfterBackPreview
-    val detailTransitionProgress = transitionState.progress
     val detailChildTransitionEnabled = transitionState.detailChildTransitionEnabled &&
         !navigationOwnsContentEntrance
     val coverSharedBoundsActive = transitionState.coverSharedBoundsActive
@@ -2080,83 +1914,25 @@ internal fun VideoDetailScreenStateHolder(
         appOrientationPolicy = appOrientationPolicy,
     )
 
-    DisposableEffect(Unit) {
-        //  [沉浸式] 启用边到边显示，让内容延伸到状态栏下方
-        if (window != null) {
-            AppWindowSystemUiController.ensureEdgeToEdge(window)
-        }
-
-        onDispose {
+    VideoDetailDisposeCleanupEffect(
+        context = context,
+        activity = activity,
+        window = window,
+        miniPlayerManager = miniPlayerManager,
+        entryRequestedOrientation = entryRequestedOrientation,
+        restoreStatusBar = restoreStatusBar,
+        isNavigatingToAudioModeProvider = { isNavigatingToAudioMode },
+        isNavigatingToMiniModeProvider = { isNavigatingToMiniMode },
+        isNavigatingToVideoProvider = { isNavigatingToVideo },
+        preserveLandscapeOnNavigationBackProvider = { preserveLandscapeOnNavigationBack },
+        onClearPendingTopBarAction = {
             pendingTopBarActionRunnable?.let(topBarActionHandler::removeCallbacks)
             pendingTopBarActionRunnable = null
-            //  [关键] 标记页面正在退出，防止 SideEffect 覆盖
             isScreenActive = false
-
-            // ⚡ [性能优化] Phase 1: 同步执行 — 仅保留影响视觉的关键操作
-            val layoutParams = window?.attributes
-            layoutParams?.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
-            window?.attributes = layoutParams
-            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            restoreStatusBar()
-
-            // ⚡ [性能优化] Phase 1b: CardPositionManager 状态（影响首页卡片动画，必须同步）
-            val shouldHandleAsNavigationExit = shouldHandleVideoDetailDisposeAsNavigationExit(
-                isNavigatingToAudioMode = isNavigatingToAudioMode,
-                isNavigatingToMiniMode = isNavigatingToMiniMode,
-                isMiniModeActive = miniPlayerManager?.isMiniMode == true,
-                isChangingConfigurations = activity?.isChangingConfigurations == true,
-                isNavigatingToVideo = resolveIsNavigatingToVideoDuringDispose(
-                    localNavigatingToVideo = isNavigatingToVideo,
-                    managerNavigatingToVideo = miniPlayerManager?.isNavigatingToVideo == true
-                )
-            )
-            if (shouldMarkReturningStateOnVideoDetailDispose(shouldHandleAsNavigationExit)) {
-                onMarkReturningFromDetail()
-            } else {
-                onClearReturningFromDetail()
-            }
-
-            // 通知清理、Service 停止与方向恢复退出当前 dispose 调用栈后执行。
-            // Handler.post 不保证下一帧已经绘制，也不保证导航转场已经结束。
-            val deferredActivity = activity
-            val deferredContext = context
-            val deferredShouldHandleAsNavExit = shouldHandleAsNavigationExit
-            // 普通退出恢复方向；显式横屏返回保留方向，听视频与新详情仍自行接管。
-            val deferredShouldRestoreOrientation = !preserveLandscapeOnNavigationBack && shouldRestoreVideoDetailOrientationOnDispose(
-                isNavigatingToAudioMode = isNavigatingToAudioMode,
-                isChangingConfigurations = activity?.isChangingConfigurations == true,
-                isNavigatingToVideo = resolveIsNavigatingToVideoDuringDispose(
-                    localNavigatingToVideo = isNavigatingToVideo,
-                    managerNavigatingToVideo = miniPlayerManager?.isNavigatingToVideo == true,
-                ),
-            )
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                // 🔕 通知清理 + Service 停止
-                if (deferredShouldHandleAsNavExit && miniPlayerManager?.isActive != true) {
-                    val notificationManager = deferredContext.getSystemService(android.content.Context.NOTIFICATION_SERVICE)
-                        as android.app.NotificationManager
-                    notificationManager.cancel(1001)
-                    notificationManager.cancel(PlaybackService.NOTIFICATION_ID)
-                    try {
-                        deferredContext.startService(
-                            android.content.Intent(deferredContext, PlaybackService::class.java).apply {
-                                action = PlaybackService.ACTION_STOP_FOREGROUND
-                            }
-                        )
-                    } catch (_: Exception) {}
-                }
-
-                // 恢复方向与是否结束播放无关；相关推荐接管时仍不得覆盖新详情的方向。
-                if (deferredShouldRestoreOrientation) {
-                    deferredActivity?.applyPlayerRequestedOrientation(
-                        resolveVideoDetailExitRequestedOrientation(
-                            originalRequestedOrientation = entryRequestedOrientation
-                        )
-                    )
-                }
-            }
-        }
-    }
+        },
+        onMarkReturningFromDetail = onMarkReturningFromDetail,
+        onClearReturningFromDetail = onClearReturningFromDetail,
+    )
 
     val playbackEventState = rememberVideoDetailPlaybackEventState(currentBvid)
     VideoDetailPlaybackEventEffects(
@@ -2234,6 +2010,13 @@ internal fun VideoDetailScreenStateHolder(
         sharedBoundsActive = sharedBoundsActive,
         isExitTransitionInProgress = isExitTransitionInProgress,
     )
+    // 详情页内容共享这些状态对象，Compose 生成的内容方法只捕获对象，
+    // 避免把每个设置、播放器句柄和转场字段展开为独立的 DEX 参数。
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.android.purebilibili.feature.video.ui.components.LocalRelatedVideoNavigationAllowed provides relatedVideoNavigationAllowedProvider,
+        com.android.purebilibili.feature.video.ui.components.LocalFavoriteFolderMenuAnchor provides favoriteFolderMenuAnchor,
+        com.android.purebilibili.feature.share.LocalReplyShareContext provides replyShareContext,
+    ) {
     // 初始化播放器状态
     val playerState = rememberVideoPlayerState(
         takePreparedPlayer = takePreparedPlayer,
@@ -2324,7 +2107,7 @@ internal fun VideoDetailScreenStateHolder(
     }
     val candidateReturnCoverOwnership = resolveVideoDetailReturnCoverOwnership(
         transitionEnabled = transitionEnabled,
-        sharedBoundsActive = sharedBoundsActive,
+        sharedBoundsActive = transitionState.sharedBoundsActive,
         keepLoadedContentForBackPreview = keepLoadedContentForBackPreview,
         playbackIntent = returnPlaybackIntent,
         detailContentReady = detailContentReadyForLiveReturnMorph,
@@ -2349,7 +2132,7 @@ internal fun VideoDetailScreenStateHolder(
         if (lockedReturnCoverOwnership != nextLockedReturnCoverOwnership) {
             lockedReturnCoverOwnership = nextLockedReturnCoverOwnership
         }
-        if (entryOwnsMiuixCardTransition) {
+        if (transitionState.entryOwnsMiuixCardTransition) {
             com.android.purebilibili.core.ui.transition.VideoCardTransitionDiagnostics
                 .onOwnershipChanged(returnCoverOwnership, liveSurfaceCardTransitionEnabled)
         }
@@ -2359,7 +2142,7 @@ internal fun VideoDetailScreenStateHolder(
     // Keep the existing surface type (including HDR); only the upper cover fades.
     val progressiveResidentCoverReturn = shouldUseProgressiveResidentCoverReturn(
         sdkInt = android.os.Build.VERSION.SDK_INT,
-        ownsInlineCardTransition = entryOwnsMiuixCardTransition && !useTabletLayout &&
+        ownsInlineCardTransition = transitionState.entryOwnsMiuixCardTransition && !useTabletLayout &&
             !isFullscreenMode && !isPortraitFullscreen,
         hasRenderedFirstFrame = hasRenderedFirstFrameForReturn,
         hasDecodedResidentCover = hasDecodedResidentReturnCover,
@@ -2385,13 +2168,13 @@ internal fun VideoDetailScreenStateHolder(
     val videoCardTransitionDensity = LocalDensity.current
     val videoCardDetailChromeAlphaProvider = remember(
         videoCardDepthBackgroundState,
-        entryOwnsMiuixCardTransition,
+        transitionState.entryOwnsMiuixCardTransition,
         isCommittedCardReturn,
         scopedHeroDriver.sourceLayout,
         scopedHeroDriver.sourceChromeSnapshot?.isNowPlayingBar,
     ) {
         {
-            if (!entryOwnsMiuixCardTransition) {
+            if (!transitionState.entryOwnsMiuixCardTransition) {
                 1f
             } else {
                 resolveVideoCardDetailChromeAlpha(
@@ -2411,7 +2194,7 @@ internal fun VideoDetailScreenStateHolder(
     // The transparent corners of a wallpaper-backed card must reveal its source page
     // while the detail backing hands off to the frozen card pixels.
     val wallpaperCardBackingAlpha = videoCardDetailChromeAlphaProvider.takeIf {
-        entryOwnsMiuixCardTransition && scopedHeroDriver.enabled &&
+        transitionState.entryOwnsMiuixCardTransition && scopedHeroDriver.enabled &&
             scopedHeroDriver.sourceChromeSnapshot?.hasWallpaperBackdrop == true
     }
     // Budget follows coarse return/restore flags, never frame-rate morph progress.
@@ -2419,9 +2202,9 @@ internal fun VideoDetailScreenStateHolder(
     val returnSessionPhase = resolveVideoDetailReturnSessionPhase(
         isCommittedCardReturn = isCommittedCardReturn,
         isExitTransitionInProgress = isCardReturnExitInProgress,
-        isReturnGestureInProgress = entryOwnsMiuixCardTransition &&
+        isReturnGestureInProgress = transitionState.entryOwnsMiuixCardTransition &&
             videoCardDepthBackgroundState.isReturnGestureInProgressProvider(),
-        isGestureRestoreInProgress = entryOwnsMiuixCardTransition &&
+        isGestureRestoreInProgress = transitionState.entryOwnsMiuixCardTransition &&
             videoCardDepthBackgroundState.isGestureRestoreInProgressProvider(),
         settleProgress = when {
             !isCommittedCardReturn -> 0f
@@ -2434,15 +2217,15 @@ internal fun VideoDetailScreenStateHolder(
     // Read frame-rate state behind a threshold: only the visible/invisible boundary
     // invalidates composition. Never detach a body that is still fading inside the card.
     val returnBodyAlphaIsInvisible by remember(
-        isCommittedCardReturn, liveReturnMorph, detailShellSharedBoundsEnabled,
+        isCommittedCardReturn, liveReturnMorph, transitionState.detailShellSharedBoundsEnabled,
         videoCardDepthBackgroundState, currentLandingState.sourceLayout,
-        detailTransitionProgress, scopedHeroDriver.enabled,
+        transitionState.progress, scopedHeroDriver.enabled,
     ) {
         derivedStateOf {
             if (!isCommittedCardReturn || liveReturnMorph) {
                 false
             } else {
-                val alpha = if (detailShellSharedBoundsEnabled) {
+                val alpha = if (transitionState.detailShellSharedBoundsEnabled) {
                     resolveVideoCardSecondaryContentVisualFrame(
                         morphDepthProgress = videoCardDepthBackgroundState.progressProvider(),
                         phase = videoCardDepthBackgroundState.phaseProvider(),
@@ -2456,7 +2239,7 @@ internal fun VideoDetailScreenStateHolder(
                     ).alpha
                 } else {
                     resolveVideoDetailReturnContentAlpha(
-                        transitionProgress = detailTransitionProgress.value,
+                        transitionProgress = transitionState.progress.value,
                         isCommittedCardReturn = true,
                     )
                 }
@@ -2474,7 +2257,7 @@ internal fun VideoDetailScreenStateHolder(
     )
     // Budget describes actual ownership; frame readiness alone cannot select LiveMorph.
     val effectiveDanmakuEnabledForDetail =
-        danmakuEnabledForDetail && !shouldPauseHideDanmakuForReturnBudget(returnVisualBudget)
+        detailSettingsState.danmakuEnabledForDetail && !shouldPauseHideDanmakuForReturnBudget(returnVisualBudget)
     val detachSecondaryContentForReturn =
         shouldDetachSecondaryContentForReturnBudget(returnVisualBudget)
     val suppressOverlayControlsForReturn =
@@ -2485,7 +2268,7 @@ internal fun VideoDetailScreenStateHolder(
         openCommentTargetRpidFromRoute = openCommentTargetRpidFromRoute,
         subReplyVisible = subReplyVisible,
         subReplyLoading = subReplyLoading,
-        showCommentInput = showCommentInput,
+        showCommentInput = detailSettingsState.showCommentInput,
         videoSharedPlaybackIntent = videoSharedPlaybackIntent,
         isVideoPlaying = isVideoPlaying,
         viewModel = viewModel,
@@ -2528,90 +2311,23 @@ internal fun VideoDetailScreenStateHolder(
             player.removeListener(listener)
         }
     }
-    val subtitleAutoPreference by remember(context) {
-        com.android.purebilibili.core.store.SettingsManager.getSubtitleAutoPreference(context)
-    }.collectAsStateWithLifecycle(
-            initialValue = SubtitleAutoPreference.OFF,
-            lifecycle = lifecycleOwner.lifecycle
-        )
-    val subtitleAudioManager = remember {
-        context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
-    }
-    val subtitleAutoModeMuted = remember(playerState.player, subtitleAudioManager, currentBvid) {
-        val systemMuted = runCatching {
-            subtitleAudioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) <= 0
-        }.getOrDefault(false)
-        systemMuted || playerState.player.volume <= 0f
-    }
-    val subtitlePreferenceSession = remember(uiState, currentBvid, subtitleAutoPreference, subtitleAutoModeMuted) {
-        val success = uiState as? VideoPlaybackUiState.Success
-        if (success == null) {
-            resolveSubtitlePreferenceSession(
-                bvid = currentBvid,
-                cid = 0L,
-                primaryLanguage = null,
-                secondaryLanguage = null,
-                primaryTrackLikelyAi = false,
-                secondaryTrackLikelyAi = false,
-                hasPrimaryTrack = false,
-                hasSecondaryTrack = false,
-                preference = subtitleAutoPreference,
-                isMuted = subtitleAutoModeMuted
-            )
-        } else {
-            val subtitleBelongsToCurrentVideo =
-                success.subtitleOwnerBvid == success.info.bvid &&
-                    success.subtitleOwnerCid == success.info.cid &&
-                    success.info.cid > 0L
-            val hasPrimaryTrack = subtitleBelongsToCurrentVideo &&
-                (!success.subtitlePrimaryTrackKey.isNullOrBlank() || !success.subtitlePrimaryLanguage.isNullOrBlank())
-            val hasSecondaryTrack = subtitleBelongsToCurrentVideo &&
-                (!success.subtitleSecondaryTrackKey.isNullOrBlank() || !success.subtitleSecondaryLanguage.isNullOrBlank())
-            resolveSubtitlePreferenceSession(
-                bvid = success.info.bvid,
-                cid = success.info.cid,
-                primaryLanguage = success.subtitlePrimaryLanguage,
-                secondaryLanguage = success.subtitleSecondaryLanguage,
-                primaryTrackLikelyAi = subtitleBelongsToCurrentVideo && success.subtitlePrimaryLikelyAi,
-                secondaryTrackLikelyAi = subtitleBelongsToCurrentVideo && success.subtitleSecondaryLikelyAi,
-                hasPrimaryTrack = hasPrimaryTrack,
-                hasSecondaryTrack = hasSecondaryTrack,
-                preference = subtitleAutoPreference,
-                isMuted = subtitleAutoModeMuted
-            )
-        }
-    }
-    var subtitlePreferenceSessionKey by rememberSaveable { mutableStateOf<String?>(null) }
-    var subtitleDisplayModeOverride by rememberSaveable { mutableStateOf(SubtitleDisplayMode.OFF) }
-    val subtitleVideoCid = (uiState as? VideoPlaybackUiState.Success)?.info?.cid ?: 0L
-    var subtitleManuallyChanged by rememberSaveable(currentBvid, subtitleVideoCid) { mutableStateOf(false) }
-    LaunchedEffect(subtitlePreferenceSession.key, subtitleManuallyChanged) {
-        if (!subtitleManuallyChanged) subtitleDisplayModeOverride = resolveSubtitleDisplayModePreference(
-            previousSessionKey = subtitlePreferenceSessionKey,
-            nextSessionKey = subtitlePreferenceSession.key,
-            previousMode = subtitleDisplayModeOverride,
-            nextInitialMode = subtitlePreferenceSession.initialMode
-        )
-        subtitlePreferenceSessionKey = subtitlePreferenceSession.key
-    }
+    val subtitleOverrideState = rememberVideoDetailSubtitleOverrideState(
+        context = context,
+        lifecycleOwner = lifecycleOwner,
+        player = playerState.player,
+        uiState = uiState,
+        currentBvid = currentBvid,
+    )
+    var subtitleDisplayModeOverride by subtitleOverrideState.displayModeState
+    var subtitleManuallyChanged by subtitleOverrideState.manuallyChangedState
 
-    var hasAppliedInitialPageSwitch by remember(currentBvid, playbackTargetCid) { mutableStateOf(false) }
-    LaunchedEffect(uiState, currentBvid, playbackTargetCid, hasAppliedInitialPageSwitch) {
-        if (hasAppliedInitialPageSwitch) return@LaunchedEffect
-        val success = uiState as? VideoPlaybackUiState.Success ?: return@LaunchedEffect
-        if (!viewModel.isCurrentPlaybackSnapshot(success)) return@LaunchedEffect
-        if (success.info.bvid != currentBvid) return@LaunchedEffect
-
-        val targetPageIndex = resolveInitialPageIndex(
-            requestedCid = playbackTargetCid,
-            currentCid = success.info.cid,
-            pages = success.info.pages
-        )
-        hasAppliedInitialPageSwitch = true
-        if (targetPageIndex != null) {
-            playbackActions.switchPage(targetPageIndex)
-        }
-    }
+    VideoDetailInitialPageSwitchEffect(
+        uiState = uiState,
+        viewModel = viewModel,
+        currentBvid = currentBvid,
+        playbackTargetCid = playbackTargetCid,
+        switchPage = playbackActions.switchPage,
+    )
 
     // 🎯 [修复] 确保在 VideoPlayerState 销毁之前通知 MiniPlayerManager 页面退出
     // 必须在 playerState 之后声明此 Effect，这样它会在 playerState.onDispose 之前执行（LIFO 顺序）
@@ -3037,54 +2753,17 @@ internal fun VideoDetailScreenStateHolder(
         }
     }
 
-    LaunchedEffect(uiState, currentBvid, currentBvidCid, isPortraitFullscreen, bvid, isVisible) {
-        if (!isVisible) return@LaunchedEffect
-        val success = uiState as? VideoPlaybackUiState.Success ?: return@LaunchedEffect
-        if (!viewModel.isCurrentPlaybackSnapshot(success)) return@LaunchedEffect
-        val managerBvid = miniPlayerManager?.currentBvid.orEmpty()
-        val managerCid = miniPlayerManager?.currentCid ?: 0L
-        if (
-            miniPlayerManager?.isActive == true &&
-            managerBvid.isNotBlank() &&
-            managerBvid == success.info.bvid &&
-            (managerCid <= 0L || managerCid == success.info.cid) &&
-            (currentBvid != managerBvid ||
-                (managerCid > 0L && currentBvidCid != managerCid))
-        ) {
-            // Playback may advance while lifecycle-aware UI collection is stopped. Adopt the
-            // manager's live identity before the route/internal-id guard can reload the old item.
-            presentationState.switchVideo(managerBvid, managerCid)
-            return@LaunchedEffect
-        }
-        if (
-            shouldSkipInternalBvidSyncForPlayerInitiatedAdvance(
-                loadedBvid = success.info.bvid,
-                inPageInitiatedBvid = viewModel.peekInPageInitiatedPlaybackIdentityBvid()
-            )
-        ) {
-            // 播放器内部已自动推进（合集/队列下一集等）：身份错位是预期状态。
-            // 既不能像“presentation 领先”那样重载旧视频，也不能把 presentation 同步到新集数——
-            // 后者会中途改写 bvid 键控的 UI 状态（封面揭示/控制层），而此时没有新的首帧事件可恢复。
-            // 保持 presentation 原样与直开场景的行为一致。
-            return@LaunchedEffect
-        }
-        if (!shouldSyncMainPlayerToInternalBvid(
-                isPortraitFullscreen = isPortraitFullscreen,
-                routeBvid = bvid,
-                currentBvid = currentBvid,
-                currentBvidCid = currentBvidCid,
-                loadedBvid = success.info.bvid,
-                loadedCid = success.info.cid
-            )
-        ) {
-            return@LaunchedEffect
-        }
-        viewModel.loadVideo(
-            bvid = currentBvid,
-            cid = currentBvidCid.takeIf { it > 0L } ?: 0L,
-            autoPlay = resolveAutoPlayOverrideForInternalBvidSync(forceAutoPlay = false)
-        )
-    }
+    VideoDetailInternalBvidSyncEffect(
+        uiState = uiState,
+        viewModel = viewModel,
+        miniPlayerManager = miniPlayerManager,
+        presentationState = presentationState,
+        bvid = bvid,
+        currentBvid = currentBvid,
+        currentBvidCid = currentBvidCid,
+        isPortraitFullscreen = isPortraitFullscreen,
+        isVisible = isVisible,
+    )
 
     // 📲 小窗模式（手机/平板统一逻辑）
     // 横屏退出可能恢复进入详情前的竖屏/未指定方向，跨方向飞入的源/目标不在同一坐标系，
@@ -3102,8 +2781,8 @@ internal fun VideoDetailScreenStateHolder(
                 miniPlayerManager = miniPlayerManager,
                 player = playerState.player,
                 currentBvid = currentBvid,
-                videoPlayerBounds = videoPlayerBounds,
-                showPipPermissionDialog = showPipPermissionDialog,
+                videoPlayerBounds = playerHandlesAndQueue.videoPlayerBounds,
+                showPipPermissionDialog = playerHandlesAndQueue.showPipPermissionDialog,
             )
             PlayerPipEntryAction.InAppMini -> enterVideoDetailInAppMini(
                 miniPlayerManager = miniPlayerManager,
@@ -3120,25 +2799,18 @@ internal fun VideoDetailScreenStateHolder(
     }
 
 
-    LaunchedEffect(detailContentState?.info?.aid, preferredCommentSortMode, isVisible, entryCommentsReady) {
-        if (!isVisible || !entryCommentsReady) return@LaunchedEffect
-        val info = detailContentState?.info ?: return@LaunchedEffect
-        commentViewModel.init(
-            aid = info.aid,
-            upMid = info.owner.mid,
-            preferredSortMode = preferredCommentSortMode,
-            expectedReplyCount = info.stat.reply
-        )
-        if (openCommentRootRpidFromRoute > 0L || openCommentTargetRpidFromRoute > 0L) {
-            selectedVideoContentTabIndex = 1
-            if (!hasHandledCommentRootFromRoute) {
-                hasHandledCommentRootFromRoute = commentViewModel.openSubReplyFromRoute(
-                    rootReplyId = openCommentRootRpidFromRoute,
-                    targetReplyId = openCommentTargetRpidFromRoute
-                )
-            }
-        }
-    }
+    VideoDetailCommentInitEffect(
+        detailContentState = detailContentState,
+        commentViewModel = commentViewModel,
+        preferredCommentSortMode = detailSettingsState.preferredCommentSortMode,
+        isVisible = isVisible,
+        entryCommentsReady = entryCommentsReady,
+        openCommentRootRpidFromRoute = openCommentRootRpidFromRoute,
+        openCommentTargetRpidFromRoute = openCommentTargetRpidFromRoute,
+        hasHandledCommentRootFromRoute = hasHandledCommentRootFromRoute,
+        onSelectCommentTab = { selectedVideoContentTabIndex = 1 },
+        onMarkCommentRootHandled = { hasHandledCommentRootFromRoute = it },
+    )
 
     VideoDetailPlaybackMetadataEffect(
         uiState = uiState,
@@ -3150,53 +2822,13 @@ internal fun VideoDetailScreenStateHolder(
         coverUrl = coverUrl,
     )
 
-    val nearbyVideoSuccess = uiState as? VideoPlaybackUiState.Success
-    val nearbyVideoCid = nearbyVideoSuccess?.info?.cid ?: 0L
-    val nearbySwitchableQualities = remember(
-        nearbyVideoSuccess?.switchableQualityIds,
-        nearbyVideoSuccess?.qualityIds,
-    ) {
-        nearbyVideoSuccess?.let { state ->
-            state.switchableQualityIds.ifEmpty { state.qualityIds }
-        }.orEmpty()
-    }
-    val nearbyAvailableAudioQualities = remember(nearbyVideoSuccess?.availableAudioQualities) {
-        nearbyVideoSuccess?.availableAudioQualities
-            ?.map { it.preferenceId }
-            ?.filter { it > 0 }
-            .orEmpty()
-    }
-    val nearbyAvailableAudioLangs = remember(nearbyVideoSuccess?.aiAudio) {
-        nearbyVideoSuccess?.aiAudio?.items
-            ?.mapNotNull { it.langCode.takeIf { code -> code.isNotBlank() } }
-            .orEmpty()
-    }
-    DisposableEffect(
-        playerState.player,
-        currentBvid,
-        nearbyVideoCid,
-        nearbySwitchableQualities,
-        nearbyAvailableAudioQualities,
-        nearbyAvailableAudioLangs,
-        isVisible,
-    ) {
-        if (isVisible && currentBvid.isNotBlank() && nearbyVideoCid > 0L) {
-            com.android.purebilibili.feature.nearby.NearbyPlaybackBridge.bindVideoControls(
-                bvid = currentBvid,
-                cid = nearbyVideoCid,
-                availableQualityIds = nearbySwitchableQualities,
-                player = playerState.player,
-                onChangeQuality = viewModel::changeQuality,
-                availableAudioQualityIds = nearbyAvailableAudioQualities,
-                availableAudioLangs = nearbyAvailableAudioLangs,
-                onChangeAudioQuality = viewModel::setAudioQuality,
-                onChangeAudioLang = viewModel::changeAudioLanguage,
-            )
-        }
-        onDispose {
-            com.android.purebilibili.feature.nearby.NearbyPlaybackBridge.unbindVideoControls(playerState.player)
-        }
-    }
+    VideoDetailNearbyControlsEffect(
+        player = playerState.player,
+        uiState = uiState,
+        currentBvid = currentBvid,
+        isVisible = isVisible,
+        viewModel = viewModel,
+    )
 
     //  弹幕加载逻辑已移至 VideoPlayerState 内部处理
     // 避免在此处重复消耗 InputStream
@@ -3299,70 +2931,29 @@ internal fun VideoDetailScreenStateHolder(
     // 清理逻辑（markLeavingByNavigation、restoreStatusBar）已移至 DisposableEffect.onDispose
 
     // 沉浸式状态栏控制
-    val backgroundColor = AppSurfaceTokens.background()
-    val isLightBackground = remember(backgroundColor) { backgroundColor.luminance() > 0.5f }
-    // 进/出全屏瞬间系统栏图标明暗必须同帧切换；若经 LaunchedEffect 复位会晚一拍，
-    // 所以滚动折叠值只做原始状态，全屏/平板场景直接在派生处压制。
     var playerChromeCollapsedByScroll by remember(currentBvid) { mutableStateOf(false) }
-    val useCollapsedPlayerChromeAppearance = playerChromeCollapsedByScroll &&
-        !(useTabletLayout || isLandscape || isFullscreenMode || isPortraitFullscreen)
     val uiSuccessState = uiState as? VideoPlaybackUiState.Success
     val statusBarCid = uiSuccessState?.info?.takeIf { it.bvid == currentBvid }?.cid ?: playbackTargetCid
-    val darkStatusBarIcons = remember(currentBvid, statusBarCid) { mutableStateOf(false) }
-        .takeIf {
-            immersiveVideoPageStatusBar && isScreenActive && !useTabletLayout && !isLandscape &&
-                !isFullscreenMode && !isPortraitFullscreen && !isPipMode && !useCollapsedPlayerChromeAppearance
-        }
-    val systemBarsVisibilityPolicy = remember(
-        isFullscreenMode,
-        isPortraitFullscreen,
-        immersiveVideoPageStatusBar,
-        isPipMode,
-        isScreenActive,
-        hideGlobalStatusBar,
-    ) {
-        resolveVideoDetailSystemBarsVisibilityPolicy(
-            isFullscreenMode = isFullscreenMode,
-            hideVideoPageStatusBar = immersiveVideoPageStatusBar,
-            isInPipMode = isPipMode,
-            isScreenActive = isScreenActive,
-            isPortraitFullscreen = isPortraitFullscreen,
-            hideGlobalStatusBar = hideGlobalStatusBar,
-        )
-    }
-    val useTabletPlayerStatusBarBackdrop = immersiveVideoPageStatusBar && useTabletLayout &&
-        isScreenActive && !isFullscreenMode && !isPortraitFullscreen && !isPipMode &&
-        !systemBarsVisibilityPolicy.hideStatusBars
-    val systemBarsApplySpec = remember(
-        systemBarsVisibilityPolicy,
-        useTabletPlayerStatusBarBackdrop,
-        useTabletLayout,
-        isLightBackground,
-        backgroundColor,
-        useCollapsedPlayerChromeAppearance,
-    ) {
-        resolveVideoDetailSystemBarsApplySpec(
-            visibilityPolicy = systemBarsVisibilityPolicy,
-            useTabletLayout = useTabletLayout,
-            isLightBackground = isLightBackground,
-            useCollapsedPlayerChromeAppearance = useCollapsedPlayerChromeAppearance,
-            backgroundColor = backgroundColor.toArgb(),
-            transparentColor = Color.Transparent.toArgb(),
-            blackColor = Color.Black.toArgb(),
-            transientBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE,
-            useTabletPlayerStatusBarBackdrop = useTabletPlayerStatusBarBackdrop,
-        )
-    }
-
-    VideoDetailSystemBarsEffect(
+    val systemBarsState = rememberVideoDetailSystemBarsCoordinator(
         view = view,
         window = window,
         insetsController = insetsController,
+        currentBvid = currentBvid,
+        statusBarCid = statusBarCid,
+        playerChromeCollapsedByScroll = playerChromeCollapsedByScroll,
+        useTabletLayout = useTabletLayout,
+        isLandscape = isLandscape,
+        isFullscreenMode = isFullscreenMode,
+        isPortraitFullscreen = isPortraitFullscreen,
+        isPipMode = isPipMode,
         isScreenActive = isScreenActive,
-        spec = systemBarsApplySpec,
+        immersiveVideoPageStatusBar = immersiveVideoPageStatusBar,
+        hideGlobalStatusBar = hideGlobalStatusBar,
         reapplyGeneration = systemBarsReapplyGeneration,
-        playerBackdropDarkIcons = darkStatusBarIcons,
     )
+    val darkStatusBarIcons = systemBarsState.darkStatusBarIcons
+    val systemBarsVisibilityPolicy = systemBarsState.visibilityPolicy
+    val useTabletPlayerStatusBarBackdrop = systemBarsState.useTabletPlayerStatusBarBackdrop
 
     LaunchedEffect(uiSuccessState?.info?.bvid, currentBvid) {
         // Loaded target matched; drop transitional cover.
@@ -3455,10 +3046,10 @@ internal fun VideoDetailScreenStateHolder(
                 continuousPlayerHostMounted.value = true
             }
             val engagementState by engagementStateHandle
-            val sponsorSegment by sponsorSegmentHandle
-            val showSponsorSkipButton by showSponsorSkipButtonHandle
-            val sponsorContributionState by sponsorContributionStateHandle
-            val sleepTimerMinutes by sleepTimerMinutesHandle
+            val sponsorSegment by detailSettingsState.sponsorSegmentHandle
+            val showSponsorSkipButton by detailSettingsState.showSponsorSkipButtonHandle
+            val sponsorContributionState by detailSettingsState.sponsorContributionStateHandle
+            val sleepTimerMinutes by playerHandlesAndQueue.sleepTimerMinutesHandle
             val showDanmakuDialog by showDanmakuDialogHandle
             val isSendingDanmaku by isSendingDanmakuHandle
             val composerDrafts by composerDraftsHandle
@@ -3497,17 +3088,17 @@ internal fun VideoDetailScreenStateHolder(
             showSponsorSkipButton = showSponsorSkipButton,
             sponsorContributionState = sponsorContributionState,
             sleepTimerMinutes = sleepTimerMinutes,
-            viewPoints = viewPoints,
-            pbpProgressData = visiblePbpProgressData,
-            sponsorProgressMarkers = sponsorProgressMarkers,
-            sponsorSegmentInfo = sponsorSegmentInfo,
+            viewPoints = playerHandlesAndQueue.viewPointsHandle.value,
+            pbpProgressData = playerHandlesAndQueue.pbpProgressDataHandle.value.takeIf { playerHandlesAndQueue.progressPeakDanmakuEnabledHandle.value },
+            sponsorProgressMarkers = playerHandlesAndQueue.sponsorProgressMarkersHandle.value,
+            sponsorSegmentInfo = playerHandlesAndQueue.sponsorSegmentInfoHandle.value,
             isVerticalVideo = isVerticalVideo,
             onPortraitFullscreen = { enterPortraitFullscreen() },
             isPortraitFullscreen = isPortraitFullscreen,
             onPipClick = handlePipClick,
-            codecPreference = codecPreference,
-            secondCodecPreference = secondCodecPreference,
-            audioQualityPreference = audioQualityPreference,
+            codecPreference = playerHandlesAndQueue.codecPreferenceHandle.value,
+            secondCodecPreference = playerHandlesAndQueue.secondCodecPreferenceHandle.value,
+            audioQualityPreference = playerHandlesAndQueue.audioQualityPreferenceHandle.value,
             onNavigateToAudioMode = {
                 viewModel.setAudioMode(true)
                 presentationState.markNavigatingToAudioMode()
@@ -3526,7 +3117,7 @@ internal fun VideoDetailScreenStateHolder(
             allowLivePlayerSharedElement = allowLivePlayerSharedElement,
             sourceRouteForSharedElement = sourceRouteForSharedElement,
             preserveSourceCardCornerDuringSharedReturn =
-                detailShellSharedBoundsEnabled && useReturningVideoDetailVisualState,
+                transitionState.detailShellSharedBoundsEnabled && useReturningVideoDetailVisualState,
             suppressSubtitleOverlay = shouldSuppressSubtitleOverlay,
             subtitleDisplayModePreferenceOverride = subtitleDisplayModeOverride,
             onSubtitleDisplayModePreferenceOverrideChange = {
@@ -3556,7 +3147,7 @@ internal fun VideoDetailScreenStateHolder(
                             .setDanmakuSendFontSize(context, fontSize)
                     }
                 },
-                currentPlayMode = currentPlayMode,
+                currentPlayMode = playerHandlesAndQueue.currentPlayMode,
                 onPlayModeClick = { PlaylistManager.togglePlayMode() },
                 onSaveCover = { viewModel.saveCover(context) },
                 onDownloadAudio = { viewModel.downloadAudio(context) },
@@ -3581,7 +3172,7 @@ internal fun VideoDetailScreenStateHolder(
                 onTriple = engagementViewModel::doTripleAction,
                 onRelatedVideoClick = navigateToRelatedVideo,
                 onPageSelect = playbackActions.switchPage,
-                hasExternalPlaylist = shouldShowExternalPlaylistQueueBar,
+                hasExternalPlaylist = playerHandlesAndQueue.shouldShowExternalPlaylistQueueBar,
                 onExternalPlaylistClick = { showExternalPlaylistQueueSheet = true },
                 onLandscapeCommentClick = if (canShowLandscapeComments) ({
                     landscapeCommentPanelVisible = !landscapeCommentPanelVisible
@@ -3598,21 +3189,10 @@ internal fun VideoDetailScreenStateHolder(
             continuousPlayerRenderer.value(layout)
         }
     }
-    // Android 16 ART 曾拒绝校验由 VideoDetailRouteSheetHost 尾随 lambda 生成的超大合成方法
-    // （VerifyError: VideoDetailScreen$lambda$N(...BoxScope, Composer, int) 参数过多）。
-    // 主布局与覆盖层必须使用两个内容槽，单个局部函数仍会捕获全部状态并生成百参数方法。
-    // 分槽后 Compose 编译器会分别生成合成方法，避免一个方法聚合整页状态。
-    @Composable
-    fun BoxScope.VideoDetailRouteSheetMainContent() {
+    // 在主题提供器外创建两个内容槽，提供器只接收槽位引用。
+    val routeSheetMainContent: @Composable BoxScope.() -> Unit = {
         val engagementState by engagementStateHandle
-        val sponsorSegment by sponsorSegmentHandle
-        val showSponsorSkipButton by showSponsorSkipButtonHandle
-        val sponsorContributionState by sponsorContributionStateHandle
-        val sleepTimerMinutes by sleepTimerMinutesHandle
-        val showDanmakuDialog by showDanmakuDialogHandle
-        val isSendingDanmaku by isSendingDanmakuHandle
-        val composerDrafts by composerDraftsHandle
-            // 📐 [平板适配] 全屏模式过渡动画（只有手机横屏才进入全屏）
+        val sleepTimerMinutes by playerHandlesAndQueue.sleepTimerMinutesHandle
         val fullscreenDensity = androidx.compose.ui.platform.LocalDensity.current
         val tabletopPartition = com.android.purebilibili.core.util.resolvePlayerTabletopLayoutPolicy(
             foldPosture = appWindowAdaptiveInfo.posture,
@@ -3721,7 +3301,7 @@ internal fun VideoDetailScreenStateHolder(
                         commentStateHandle = commentStateHandle,
                         subReplyStateHandle = subReplyStateHandle,
                         landscapeCommentListState = landscapeCommentListState,
-                        commentMemberDecorationsEnabled = commentMemberDecorationsEnabled,
+                        commentMemberDecorationsEnabled = detailSettingsState.commentMemberDecorationsEnabled,
                         commentActions = commentActions,
                         playbackActions = playbackActions,
                         navigateToUserSpaceFromVideo = navigateToUserSpaceFromVideo,
@@ -3748,7 +3328,7 @@ internal fun VideoDetailScreenStateHolder(
                     val wholeCardReturn = rememberVideoDetailWholeCardReturn(
                         bvid = bvid,
                         sourceRoute = sourceRouteForSharedElement,
-                        ownsTransition = entryOwnsMiuixCardTransition && largeScreenTransition.enabled,
+                        ownsTransition = transitionState.entryOwnsMiuixCardTransition && largeScreenTransition.enabled,
                         committedReturn = isCommittedCardReturn,
                         keepLoadedContentForBackPreview = keepLoadedContentForBackPreview,
                         sourceBounds = largeScreenTransition.sourceBoundsProvider(),
@@ -3774,10 +3354,10 @@ internal fun VideoDetailScreenStateHolder(
                         largeScreenGeometry = largeScreenGeometry,
                         largeScreenTransition = largeScreenTransition,
                         videoCardDepthBackgroundState = videoCardDepthBackgroundState,
-                        returnMediaGeometry = returnMediaGeometry,
+                        returnMediaGeometry = playerHandlesAndQueue.returnMediaGeometry,
                         largeScreenInWindowFullscreenMotion = largeScreenInWindowFullscreenMotion,
                         fullscreenMotion = fullscreenMotion,
-                        entryOwnsMiuixCardTransition = entryOwnsMiuixCardTransition,
+                        entryOwnsMiuixCardTransition = transitionState.entryOwnsMiuixCardTransition,
                         isCommittedCardReturn = isCommittedCardReturn,
                         residentCoverSource = residentCoverSource,
                         uiStateHandle = uiStateHandle,
@@ -3797,15 +3377,15 @@ internal fun VideoDetailScreenStateHolder(
                             engagementState = engagementState,
                             subReplyStateHandle = subReplyStateHandle,
                             downloadProgress = downloadProgress,
-                            commentMemberDecorationsEnabled = commentMemberDecorationsEnabled,
+                            commentMemberDecorationsEnabled = detailSettingsState.commentMemberDecorationsEnabled,
                             playbackActions = playbackActions,
                             engagementActions = engagementActions,
                             commentActions = commentActions,
                             configuration = configuration,
                             isVerticalVideo = isVerticalVideo,
                             sleepTimerMinutes = sleepTimerMinutes,
-                            viewPoints = viewPoints,
-                            pbpProgressData = visiblePbpProgressData,
+                            viewPoints = playerHandlesAndQueue.viewPointsHandle.value,
+                            pbpProgressData = playerHandlesAndQueue.pbpProgressDataHandle.value.takeIf { playerHandlesAndQueue.progressPeakDanmakuEnabledHandle.value },
                             bvid = bvid,
                             danmakuManager = sharedDanmakuManager,
                             coverUrl = coverUrl,
@@ -3832,11 +3412,11 @@ internal fun VideoDetailScreenStateHolder(
                             onHomeClick = {
                                 handleTopBarAction(resolveVideoDetailTopBarAction(isHomeButton = true))
                             },
-                            currentCodec = codecPreference,
+                            currentCodec = playerHandlesAndQueue.codecPreferenceHandle.value,
                             onCodecChange = { viewModel.setVideoCodec(it) },
-                            currentSecondCodec = secondCodecPreference,
+                            currentSecondCodec = playerHandlesAndQueue.secondCodecPreferenceHandle.value,
                             onSecondCodecChange = { viewModel.setVideoSecondCodec(it) },
-                            currentAudioQuality = audioQualityPreference,
+                            currentAudioQuality = playerHandlesAndQueue.audioQualityPreferenceHandle.value,
                             onAudioQualityChange = { viewModel.setAudioQuality(it) },
                             transitionEnabled = detailChildTransitionEnabled,
                             onRelatedVideoClick = navigateToRelatedVideo,
@@ -3844,18 +3424,18 @@ internal fun VideoDetailScreenStateHolder(
                             showUpBadge = homeUpBadgesVisible,
                             onSearchKeywordClick = navigateToSearchKeywordFromVideo,
                             onOpenBilibiliLink = onOpenBilibiliLink,
-                            currentPlayMode = currentPlayMode,
+                            currentPlayMode = playerHandlesAndQueue.currentPlayMode,
                             forceCoverOnlyOnReturn = forceCoverOnlyForLiveSafeReturn,
                             predictiveBackCancelRecoveryGeneration = predictiveBackCancelRecoveryGeneration,
                             liveSurfaceCardTransitionEnabled = liveSurfaceCardTransitionEnabled,
                             isPlayerSurfaceReady = isPlayerSurfaceReady,
-                            primaryContentReady = isTransitionFinished,
+                            primaryContentReady = entryMotionState.isTransitionFinished,
                             commentsContentReady = entryCommentsReady,
                             relatedContentReady = entryRelatedReady,
-                            videoAiSummaryEntryEnabled = videoAiSummaryEntryEnabled,
-                            videoNoteEnabled = videoNoteEnabled,
-                            videoNoteDefaultCollapsed = videoNoteDefaultCollapsed,
-                            externalQueueTitle = externalPlaylistQueueTitle,
+                            videoAiSummaryEntryEnabled = detailSettingsState.videoAiSummaryEntryEnabled,
+                            videoNoteEnabled = detailSettingsState.videoNoteEnabled,
+                            videoNoteDefaultCollapsed = detailSettingsState.videoNoteDefaultCollapsed,
+                            externalQueueTitle = playerHandlesAndQueue.externalPlaylistQueueTitle,
                             externalQueueContent = tabletExternalQueueContent,
                             playerContent = continuousPlayerSlot,
                             transitionChromeAlphaProvider = {
@@ -3910,24 +3490,24 @@ internal fun VideoDetailScreenStateHolder(
                                 isPipMode = isPipMode,
                                 useTabletLayout = useTabletLayout,
                                 videoCardTransitionDensity = videoCardTransitionDensity,
-                                returnMediaGeometry = returnMediaGeometry,
+                                returnMediaGeometry = playerHandlesAndQueue.returnMediaGeometry,
                                 introListState = introListState,
                                 commentListState = commentListState,
                                 videoContentPagerState = videoContentPagerState,
                                 onCommentThreadPlayerScrollConnectionChange = { commentThreadPlayerScrollConnection = it },
                                 currentCommentThreadPlayerScrollConnectionProvider = { commentThreadPlayerScrollConnection },
-                                isExitTransitionInProgress = isExitTransitionInProgress,
+                                isExitTransitionInProgress = transitionState.isExitTransitionInProgress,
                                 isCommittedCardReturn = isCommittedCardReturn,
                                 keepLoadedContentForBackPreview = keepLoadedContentForBackPreview,
                                 hasCommittedRelatedVideoNavigation = hasCommittedRelatedVideoNavigation,
                                 isOrientationOwner = isOrientationOwner,
-                                detailShellSharedBoundsEnabled = detailShellSharedBoundsEnabled,
-                                sharedBoundsActive = sharedBoundsActive,
+                                detailShellSharedBoundsEnabled = transitionState.detailShellSharedBoundsEnabled,
+                                sharedBoundsActive = transitionState.sharedBoundsActive,
                                 liveReturnMorph = liveReturnMorph,
-                                entryOwnsMiuixCardTransition = entryOwnsMiuixCardTransition,
+                                entryOwnsMiuixCardTransition = transitionState.entryOwnsMiuixCardTransition,
                                 videoCardDepthBackgroundState = videoCardDepthBackgroundState,
                                 onPlayerChromeCollapsedByScrollChange = { playerChromeCollapsedByScroll = it },
-                                sortPreferenceScope = sortPreferenceScope,
+                                sortPreferenceScope = detailSettingsState.sortPreferenceScope,
                                 sourceRouteForSharedElement = sourceRouteForSharedElement,
                                 activeVideoSharedTransitionVisualSpec = activeVideoSharedTransitionVisualSpec,
                                 detailChildTransitionEnabled = detailChildTransitionEnabled,
@@ -3945,7 +3525,7 @@ internal fun VideoDetailScreenStateHolder(
                                 playerEntryMediaReady = playerEntryMediaReady,
                                 deferVideoDetailEntryContent = deferVideoDetailEntryContent,
                                 shellSharedBoundsLikely = shellSharedBoundsLikely,
-                                detailTransitionProgress = detailTransitionProgress,
+                                detailTransitionProgress = transitionState.progress,
                                 hasResidentReturnCover = hasResidentReturnCover,
                                 progressiveResidentCoverReturn = progressiveResidentCoverReturn,
                                 hasRenderedFirstFrameForReturn = hasRenderedFirstFrameForReturn,
@@ -3954,8 +3534,8 @@ internal fun VideoDetailScreenStateHolder(
                                 continuousFullscreenTransitionEnabled = continuousFullscreenTransitionEnabled,
                                 isContinuousPlayerMorphing = isContinuousPlayerMorphing,
                                 continuousPlayerPhase = continuousPlayerPhase,
-                                videoPlayerRootBottomPx = videoPlayerRootBottomPx,
-                                videoPlayerBounds = videoPlayerBounds,
+                                videoPlayerRootBottomPx = playerHandlesAndQueue.videoPlayerRootBottomPx,
+                                videoPlayerBounds = playerHandlesAndQueue.videoPlayerBounds,
                                 onDecodedResidentReturnCover = { hasDecodedResidentReturnCover = true },
                                 continuousPlayerContent = continuousPlayerContent,
                                 inlinePlayerAlpha = inlinePlayerAlpha,
@@ -3968,25 +3548,25 @@ internal fun VideoDetailScreenStateHolder(
                                 onRequestCollapsedPlayerMore = { collapsedPlayerMoreRequested = true },
                                 collapsedPlayerMoreSource = collapsedPlayerMoreSource,
                                 wallpaperCardBackingAlpha = wallpaperCardBackingAlpha,
-                                detailInfoRevealProgress = detailInfoRevealProgress,
-                                suppressEnterFadeAfterBackPreview = suppressEnterFadeAfterBackPreview,
+                                detailInfoRevealProgress = entryMotionState.detailInfoRevealProgress,
+                                suppressEnterFadeAfterBackPreview = transitionState.suppressEnterFadeAfterBackPreview,
                                 isQuickReturningFromDetail = isQuickReturningFromDetail,
                                 isReturningFromDetail = isReturningFromDetail,
-                                navigationOwnsEntryMotion = navigationOwnsEntryMotion,
-                                isTransitionFinished = isTransitionFinished,
+                                navigationOwnsEntryMotion = entryMotionState.navigationOwnsEntryMotion,
+                                isTransitionFinished = entryMotionState.isTransitionFinished,
                                 entryRelatedReady = entryRelatedReady,
-                                entryDanmakuEnabled = entryDanmakuEnabled,
+                                entryDanmakuEnabled = detailSettingsState.entryDanmakuEnabled,
                                 detailRelatedVisibility = detailRelatedVisibility,
                                 detachSecondaryContentForReturn = detachSecondaryContentForReturn,
-                                homeSettings = homeSettings,
-                                commentMemberDecorationsEnabled = commentMemberDecorationsEnabled,
+                                homeSettings = detailSettingsState.homeSettings,
+                                commentMemberDecorationsEnabled = detailSettingsState.commentMemberDecorationsEnabled,
                                 playbackActions = playbackActions,
                                 engagementActions = engagementActions,
                                 commentActions = commentActions,
-                                hazeState = hazeState,
+                                hazeState = detailSettingsState.hazeState,
                                 entryBodyPlaced = entryBodyPlaced,
-                                showCommentInput = showCommentInput,
-                                showFavoriteFolderDialog = showFavoriteFolderDialog,
+                                showCommentInput = detailSettingsState.showCommentInput,
+                                showFavoriteFolderDialog = detailSettingsState.showFavoriteFolderDialog,
                                 downloadProgress = downloadProgress,
                                 effectiveDanmakuEnabledForDetail = effectiveDanmakuEnabledForDetail,
                                 sharedDanmakuManager = sharedDanmakuManager,
@@ -3999,9 +3579,9 @@ internal fun VideoDetailScreenStateHolder(
                                 openCommentUrl = openCommentUrl,
                                 navigateToSearchKeywordFromVideo = navigateToSearchKeywordFromVideo,
                                 onOpenBilibiliLink = onOpenBilibiliLink,
-                                externalPlaylistQueueTitle = externalPlaylistQueueTitle,
-                                shouldShowExternalPlaylistQueueBar = shouldShowExternalPlaylistQueueBar,
-                                playlistItems = playlistItems,
+                                externalPlaylistQueueTitle = playerHandlesAndQueue.externalPlaylistQueueTitle,
+                                shouldShowExternalPlaylistQueueBar = playerHandlesAndQueue.shouldShowExternalPlaylistQueueBar,
+                                playlistItems = playerHandlesAndQueue.playlistItems,
                                 onShowExternalPlaylistQueueSheet = { showExternalPlaylistQueueSheet = true },
                             ),
                         )
@@ -4010,8 +3590,7 @@ internal fun VideoDetailScreenStateHolder(
             }  // Inline playback
     }
 
-    @Composable
-    fun BoxScope.VideoDetailRouteSheetOverlayContent() {
+    val routeSheetOverlayContent: @Composable BoxScope.() -> Unit = {
         val engagementState by engagementStateHandle
         VideoDetailPortraitOverlayAdapter(
             uiState = uiState,
@@ -4144,15 +3723,15 @@ internal fun VideoDetailScreenStateHolder(
         )
 
         VideoDetailCommonOverlayAdapter(
-            interactiveChoicePanel = interactiveChoicePanel,
+            interactiveChoicePanel = interactiveChoicePanelHandle.value,
             engagementState = engagementState,
             playbackViewModel = viewModel,
             engagementViewModel = engagementViewModel,
-            queueVisible = shouldShowExternalPlaylistQueueBar && showExternalPlaylistQueueSheet,
-            queueTitle = externalPlaylistQueueTitle,
-            playlist = playlistItems,
-            playlistCurrentIndex = playlistCurrentIndex,
-            hazeState = hazeState,
+            queueVisible = playerHandlesAndQueue.shouldShowExternalPlaylistQueueBar && showExternalPlaylistQueueSheet,
+            queueTitle = playerHandlesAndQueue.externalPlaylistQueueTitle,
+            playlist = playerHandlesAndQueue.playlistItems,
+            playlistCurrentIndex = playerHandlesAndQueue.playlistCurrentIndex,
+            hazeState = detailSettingsState.hazeState,
             queuePresentation = externalPlaylistQueueSheetPresentation,
             onDismissQueue = { showExternalPlaylistQueueSheet = false },
             onVideoSelected = { index, item ->
@@ -4171,11 +3750,11 @@ internal fun VideoDetailScreenStateHolder(
             configuration = configuration,
             viewModel = viewModel,
             commentStateHandle = commentStateHandle,
-            showCommentInput = showCommentInput,
+            showCommentInput = detailSettingsState.showCommentInput,
             isLandscape = isLandscape,
             isFullscreenMode = isFullscreenMode,
             isPortraitFullscreen = isPortraitFullscreen,
-            videoPlayerRootBottomPx = videoPlayerRootBottomPx,
+            videoPlayerRootBottomPx = playerHandlesAndQueue.videoPlayerRootBottomPx,
             hideStatusBars = systemBarsVisibilityPolicy.hideStatusBars,
             currentVideoPositionMsProvider = {
                 playerState.player.currentPosition.coerceAtLeast(0L)
@@ -4233,7 +3812,7 @@ internal fun VideoDetailScreenStateHolder(
         )
 
         VideoDetailFavoriteFolderOverlayAdapter(
-            visible = showFavoriteFolderDialog,
+            visible = detailSettingsState.showFavoriteFolderDialog,
             viewModel = viewModel,
         )
 
@@ -4243,7 +3822,7 @@ internal fun VideoDetailScreenStateHolder(
             engagementState = engagementState,
             playbackEventState = playbackEventState,
             snackbarHostState = detailSnackbarHostState,
-            hazeState = hazeState,
+            hazeState = detailSettingsState.hazeState,
             isFullscreenMode = isFullscreenMode,
             isLandscape = isLandscape,
             reducedMotion = isReducedActionMotion,
@@ -4265,10 +3844,10 @@ internal fun VideoDetailScreenStateHolder(
     // 导致视频被拉伸；因此窗口内全屏仍使用正常布局，由播放器按视频比例适配窗口。
     val rootCardTransition = com.android.purebilibili.core.ui.transition
         .LocalMiuixVideoCardTransitionState.current
-    val relatedVideoCardLayout = remember(homeSettings.homeFeedCardStyle) {
-        com.android.purebilibili.feature.home.resolveHomeFeedCardLayout(homeSettings.homeFeedCardStyle)
+    val relatedVideoCardLayout = remember(detailSettingsState.homeSettings.homeFeedCardStyle) {
+        com.android.purebilibili.feature.home.resolveHomeFeedCardLayout(detailSettingsState.homeSettings.homeFeedCardStyle)
     }
-    VideoDetailPipPermissionDialog(showPipPermissionDialog)
+    VideoDetailPipPermissionDialog(playerHandlesAndQueue.showPipPermissionDialog)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalPlaybackResumeFeedback provides playbackEventState,
         com.android.purebilibili.feature.video.ui.components.LocalVideoDetailLoadingTitle provides
@@ -4308,13 +3887,450 @@ internal fun VideoDetailScreenStateHolder(
                 "visible=$isVisible leaving=$useReturningVideoDetailVisualState phase=$continuousPlayerPhase " +
                 "tab=${videoContentPagerState.currentPage} introScrolling=${introListState.isScrollInProgress} " +
                 "commentScrolling=${commentListState.isScrollInProgress} pagerScrolling=${videoContentPagerState.isScrollInProgress} " +
-                "playerBounds=${videoPlayerBounds.value}"
+                "playerBounds=${playerHandlesAndQueue.videoPlayerBounds.value}"
         },
-        mainContent = { VideoDetailRouteSheetMainContent() },
-        overlayContent = { VideoDetailRouteSheetOverlayContent() }
+        mainContent = routeSheetMainContent,
+        overlayContent = routeSheetOverlayContent,
     )
     }
     }
+}
+
+@Composable
+private fun VideoDetailDisposeCleanupEffect(
+    context: android.content.Context,
+    activity: android.app.Activity?,
+    window: android.view.Window?,
+    miniPlayerManager: MiniPlayerManager?,
+    entryRequestedOrientation: Int,
+    restoreStatusBar: () -> Unit,
+    isNavigatingToAudioModeProvider: () -> Boolean,
+    isNavigatingToMiniModeProvider: () -> Boolean,
+    isNavigatingToVideoProvider: () -> Boolean,
+    preserveLandscapeOnNavigationBackProvider: () -> Boolean,
+    onClearPendingTopBarAction: () -> Unit,
+    onMarkReturningFromDetail: () -> Unit,
+    onClearReturningFromDetail: () -> Unit,
+) {
+    DisposableEffect(Unit) {
+        if (window != null) {
+            AppWindowSystemUiController.ensureEdgeToEdge(window)
+        }
+        onDispose {
+            onClearPendingTopBarAction()
+            val layoutParams = window?.attributes
+            layoutParams?.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+            window?.attributes = layoutParams
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            restoreStatusBar()
+
+            val isNavigatingToAudioMode = isNavigatingToAudioModeProvider()
+            val isNavigatingToVideo = isNavigatingToVideoProvider()
+            val shouldHandleAsNavigationExit = shouldHandleVideoDetailDisposeAsNavigationExit(
+                isNavigatingToAudioMode = isNavigatingToAudioMode,
+                isNavigatingToMiniMode = isNavigatingToMiniModeProvider(),
+                isMiniModeActive = miniPlayerManager?.isMiniMode == true,
+                isChangingConfigurations = activity?.isChangingConfigurations == true,
+                isNavigatingToVideo = resolveIsNavigatingToVideoDuringDispose(
+                    localNavigatingToVideo = isNavigatingToVideo,
+                    managerNavigatingToVideo = miniPlayerManager?.isNavigatingToVideo == true,
+                ),
+            )
+            if (shouldMarkReturningStateOnVideoDetailDispose(shouldHandleAsNavigationExit)) {
+                onMarkReturningFromDetail()
+            } else {
+                onClearReturningFromDetail()
+            }
+
+            val deferredActivity = activity
+            val deferredContext = context
+            val deferredShouldHandleAsNavExit = shouldHandleAsNavigationExit
+            val deferredShouldRestoreOrientation = !preserveLandscapeOnNavigationBackProvider() &&
+                shouldRestoreVideoDetailOrientationOnDispose(
+                    isNavigatingToAudioMode = isNavigatingToAudioMode,
+                    isChangingConfigurations = activity?.isChangingConfigurations == true,
+                    isNavigatingToVideo = resolveIsNavigatingToVideoDuringDispose(
+                        localNavigatingToVideo = isNavigatingToVideo,
+                        managerNavigatingToVideo = miniPlayerManager?.isNavigatingToVideo == true,
+                    ),
+                )
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (deferredShouldHandleAsNavExit && miniPlayerManager?.isActive != true) {
+                    val notificationManager = deferredContext.getSystemService(android.content.Context.NOTIFICATION_SERVICE)
+                        as android.app.NotificationManager
+                    notificationManager.cancel(1001)
+                    notificationManager.cancel(PlaybackService.NOTIFICATION_ID)
+                    try {
+                        deferredContext.startService(
+                            android.content.Intent(deferredContext, PlaybackService::class.java).apply {
+                                action = PlaybackService.ACTION_STOP_FOREGROUND
+                            }
+                        )
+                    } catch (_: Exception) {}
+                }
+                if (deferredShouldRestoreOrientation) {
+                    deferredActivity?.applyPlayerRequestedOrientation(
+                        resolveVideoDetailExitRequestedOrientation(
+                            originalRequestedOrientation = entryRequestedOrientation,
+                        )
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Stable
+private class VideoDetailSubtitleOverrideState(
+    val displayModeState: MutableState<SubtitleDisplayMode>,
+    val manuallyChangedState: MutableState<Boolean>,
+)
+
+@Composable
+private fun rememberVideoDetailSubtitleOverrideState(
+    context: android.content.Context,
+    lifecycleOwner: androidx.lifecycle.LifecycleOwner,
+    player: androidx.media3.exoplayer.ExoPlayer,
+    uiState: VideoPlaybackUiState,
+    currentBvid: String,
+): VideoDetailSubtitleOverrideState {
+    val subtitleAutoPreference by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getSubtitleAutoPreference(context)
+    }.collectAsStateWithLifecycle(
+        initialValue = SubtitleAutoPreference.OFF,
+        lifecycle = lifecycleOwner.lifecycle,
+    )
+    val subtitleAudioManager = remember {
+        context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+    }
+    val subtitleAutoModeMuted = remember(player, subtitleAudioManager, currentBvid) {
+        val systemMuted = runCatching {
+            subtitleAudioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) <= 0
+        }.getOrDefault(false)
+        systemMuted || player.volume <= 0f
+    }
+    val subtitlePreferenceSession = remember(uiState, currentBvid, subtitleAutoPreference, subtitleAutoModeMuted) {
+        val success = uiState as? VideoPlaybackUiState.Success
+        if (success == null) {
+            resolveSubtitlePreferenceSession(
+                bvid = currentBvid,
+                cid = 0L,
+                primaryLanguage = null,
+                secondaryLanguage = null,
+                primaryTrackLikelyAi = false,
+                secondaryTrackLikelyAi = false,
+                hasPrimaryTrack = false,
+                hasSecondaryTrack = false,
+                preference = subtitleAutoPreference,
+                isMuted = subtitleAutoModeMuted,
+            )
+        } else {
+            val subtitleBelongsToCurrentVideo =
+                success.subtitleOwnerBvid == success.info.bvid &&
+                    success.subtitleOwnerCid == success.info.cid &&
+                    success.info.cid > 0L
+            val hasPrimaryTrack = subtitleBelongsToCurrentVideo &&
+                (!success.subtitlePrimaryTrackKey.isNullOrBlank() || !success.subtitlePrimaryLanguage.isNullOrBlank())
+            val hasSecondaryTrack = subtitleBelongsToCurrentVideo &&
+                (!success.subtitleSecondaryTrackKey.isNullOrBlank() || !success.subtitleSecondaryLanguage.isNullOrBlank())
+            resolveSubtitlePreferenceSession(
+                bvid = success.info.bvid,
+                cid = success.info.cid,
+                primaryLanguage = success.subtitlePrimaryLanguage,
+                secondaryLanguage = success.subtitleSecondaryLanguage,
+                primaryTrackLikelyAi = subtitleBelongsToCurrentVideo && success.subtitlePrimaryLikelyAi,
+                secondaryTrackLikelyAi = subtitleBelongsToCurrentVideo && success.subtitleSecondaryLikelyAi,
+                hasPrimaryTrack = hasPrimaryTrack,
+                hasSecondaryTrack = hasSecondaryTrack,
+                preference = subtitleAutoPreference,
+                isMuted = subtitleAutoModeMuted,
+            )
+        }
+    }
+    var subtitlePreferenceSessionKey by rememberSaveable { mutableStateOf<String?>(null) }
+    val displayModeState = rememberSaveable { mutableStateOf(SubtitleDisplayMode.OFF) }
+    val subtitleVideoCid = (uiState as? VideoPlaybackUiState.Success)?.info?.cid ?: 0L
+    val manuallyChangedState = rememberSaveable(currentBvid, subtitleVideoCid) { mutableStateOf(false) }
+    LaunchedEffect(subtitlePreferenceSession.key, manuallyChangedState.value) {
+        if (!manuallyChangedState.value) {
+            displayModeState.value = resolveSubtitleDisplayModePreference(
+                previousSessionKey = subtitlePreferenceSessionKey,
+                nextSessionKey = subtitlePreferenceSession.key,
+                previousMode = displayModeState.value,
+                nextInitialMode = subtitlePreferenceSession.initialMode,
+            )
+        }
+        subtitlePreferenceSessionKey = subtitlePreferenceSession.key
+    }
+    return remember(displayModeState, manuallyChangedState) {
+        VideoDetailSubtitleOverrideState(displayModeState, manuallyChangedState)
+    }
+}
+
+@Composable
+private fun VideoDetailInitialPageSwitchEffect(
+    uiState: VideoPlaybackUiState,
+    viewModel: VideoPlaybackViewModel,
+    currentBvid: String,
+    playbackTargetCid: Long,
+    switchPage: (Int) -> Unit,
+) {
+    var hasAppliedInitialPageSwitch by remember(currentBvid, playbackTargetCid) { mutableStateOf(false) }
+    LaunchedEffect(uiState, currentBvid, playbackTargetCid, hasAppliedInitialPageSwitch) {
+        if (hasAppliedInitialPageSwitch) return@LaunchedEffect
+        val success = uiState as? VideoPlaybackUiState.Success ?: return@LaunchedEffect
+        if (!viewModel.isCurrentPlaybackSnapshot(success)) return@LaunchedEffect
+        if (success.info.bvid != currentBvid) return@LaunchedEffect
+
+        val targetPageIndex = resolveInitialPageIndex(
+            requestedCid = playbackTargetCid,
+            currentCid = success.info.cid,
+            pages = success.info.pages,
+        )
+        hasAppliedInitialPageSwitch = true
+        if (targetPageIndex != null) {
+            switchPage(targetPageIndex)
+        }
+    }
+}
+
+@Composable
+private fun VideoDetailInternalBvidSyncEffect(
+    uiState: VideoPlaybackUiState,
+    viewModel: VideoPlaybackViewModel,
+    miniPlayerManager: MiniPlayerManager?,
+    presentationState: VideoDetailPresentationState,
+    bvid: String,
+    currentBvid: String,
+    currentBvidCid: Long,
+    isPortraitFullscreen: Boolean,
+    isVisible: Boolean,
+) {
+    LaunchedEffect(uiState, currentBvid, currentBvidCid, isPortraitFullscreen, bvid, isVisible) {
+        if (!isVisible) return@LaunchedEffect
+        val success = uiState as? VideoPlaybackUiState.Success ?: return@LaunchedEffect
+        if (!viewModel.isCurrentPlaybackSnapshot(success)) return@LaunchedEffect
+        val managerBvid = miniPlayerManager?.currentBvid.orEmpty()
+        val managerCid = miniPlayerManager?.currentCid ?: 0L
+        if (
+            miniPlayerManager?.isActive == true &&
+            managerBvid.isNotBlank() &&
+            managerBvid == success.info.bvid &&
+            (managerCid <= 0L || managerCid == success.info.cid) &&
+            (currentBvid != managerBvid ||
+                (managerCid > 0L && currentBvidCid != managerCid))
+        ) {
+            presentationState.switchVideo(managerBvid, managerCid)
+            return@LaunchedEffect
+        }
+        if (
+            shouldSkipInternalBvidSyncForPlayerInitiatedAdvance(
+                loadedBvid = success.info.bvid,
+                inPageInitiatedBvid = viewModel.peekInPageInitiatedPlaybackIdentityBvid(),
+            )
+        ) {
+            return@LaunchedEffect
+        }
+        if (!shouldSyncMainPlayerToInternalBvid(
+                isPortraitFullscreen = isPortraitFullscreen,
+                routeBvid = bvid,
+                currentBvid = currentBvid,
+                currentBvidCid = currentBvidCid,
+                loadedBvid = success.info.bvid,
+                loadedCid = success.info.cid,
+            )
+        ) {
+            return@LaunchedEffect
+        }
+        viewModel.loadVideo(
+            bvid = currentBvid,
+            cid = currentBvidCid.takeIf { it > 0L } ?: 0L,
+            autoPlay = resolveAutoPlayOverrideForInternalBvidSync(forceAutoPlay = false),
+        )
+    }
+}
+
+@Composable
+private fun VideoDetailCommentInitEffect(
+    detailContentState: VideoPlaybackUiState.Success?,
+    commentViewModel: VideoCommentViewModel,
+    preferredCommentSortMode: CommentSortMode,
+    isVisible: Boolean,
+    entryCommentsReady: Boolean,
+    openCommentRootRpidFromRoute: Long,
+    openCommentTargetRpidFromRoute: Long,
+    hasHandledCommentRootFromRoute: Boolean,
+    onSelectCommentTab: () -> Unit,
+    onMarkCommentRootHandled: (Boolean) -> Unit,
+) {
+    LaunchedEffect(detailContentState?.info?.aid, preferredCommentSortMode, isVisible, entryCommentsReady) {
+        if (!isVisible || !entryCommentsReady) return@LaunchedEffect
+        val info = detailContentState?.info ?: return@LaunchedEffect
+        commentViewModel.init(
+            aid = info.aid,
+            upMid = info.owner.mid,
+            preferredSortMode = preferredCommentSortMode,
+            expectedReplyCount = info.stat.reply,
+        )
+        if (openCommentRootRpidFromRoute > 0L || openCommentTargetRpidFromRoute > 0L) {
+            onSelectCommentTab()
+            if (!hasHandledCommentRootFromRoute) {
+                onMarkCommentRootHandled(
+                    commentViewModel.openSubReplyFromRoute(
+                        rootReplyId = openCommentRootRpidFromRoute,
+                        targetReplyId = openCommentTargetRpidFromRoute,
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun VideoDetailNearbyControlsEffect(
+    player: androidx.media3.exoplayer.ExoPlayer,
+    uiState: VideoPlaybackUiState,
+    currentBvid: String,
+    isVisible: Boolean,
+    viewModel: VideoPlaybackViewModel,
+) {
+    val nearbyVideoSuccess = uiState as? VideoPlaybackUiState.Success
+    val nearbyVideoCid = nearbyVideoSuccess?.info?.cid ?: 0L
+    val nearbySwitchableQualities = remember(
+        nearbyVideoSuccess?.switchableQualityIds,
+        nearbyVideoSuccess?.qualityIds,
+    ) {
+        nearbyVideoSuccess?.let { state ->
+            state.switchableQualityIds.ifEmpty { state.qualityIds }
+        }.orEmpty()
+    }
+    val nearbyAvailableAudioQualities = remember(nearbyVideoSuccess?.availableAudioQualities) {
+        nearbyVideoSuccess?.availableAudioQualities
+            ?.map { it.preferenceId }
+            ?.filter { it > 0 }
+            .orEmpty()
+    }
+    val nearbyAvailableAudioLangs = remember(nearbyVideoSuccess?.aiAudio) {
+        nearbyVideoSuccess?.aiAudio?.items
+            ?.mapNotNull { it.langCode.takeIf { code -> code.isNotBlank() } }
+            .orEmpty()
+    }
+    DisposableEffect(
+        player,
+        currentBvid,
+        nearbyVideoCid,
+        nearbySwitchableQualities,
+        nearbyAvailableAudioQualities,
+        nearbyAvailableAudioLangs,
+        isVisible,
+    ) {
+        if (isVisible && currentBvid.isNotBlank() && nearbyVideoCid > 0L) {
+            com.android.purebilibili.feature.nearby.NearbyPlaybackBridge.bindVideoControls(
+                bvid = currentBvid,
+                cid = nearbyVideoCid,
+                availableQualityIds = nearbySwitchableQualities,
+                player = player,
+                onChangeQuality = viewModel::changeQuality,
+                availableAudioQualityIds = nearbyAvailableAudioQualities,
+                availableAudioLangs = nearbyAvailableAudioLangs,
+                onChangeAudioQuality = viewModel::setAudioQuality,
+                onChangeAudioLang = viewModel::changeAudioLanguage,
+            )
+        }
+        onDispose {
+            com.android.purebilibili.feature.nearby.NearbyPlaybackBridge.unbindVideoControls(player)
+        }
+    }
+}
+
+@Stable
+private class VideoDetailSystemBarsState(
+    val darkStatusBarIcons: MutableState<Boolean>?,
+    val visibilityPolicy: VideoDetailSystemBarsVisibilityPolicy,
+    val useTabletPlayerStatusBarBackdrop: Boolean,
+)
+
+@Composable
+private fun rememberVideoDetailSystemBarsCoordinator(
+    view: android.view.View,
+    window: android.view.Window?,
+    insetsController: WindowInsetsControllerCompat?,
+    currentBvid: String,
+    statusBarCid: Long,
+    playerChromeCollapsedByScroll: Boolean,
+    useTabletLayout: Boolean,
+    isLandscape: Boolean,
+    isFullscreenMode: Boolean,
+    isPortraitFullscreen: Boolean,
+    isPipMode: Boolean,
+    isScreenActive: Boolean,
+    immersiveVideoPageStatusBar: Boolean,
+    hideGlobalStatusBar: Boolean,
+    reapplyGeneration: Int,
+): VideoDetailSystemBarsState {
+    val backgroundColor = AppSurfaceTokens.background()
+    val isLightBackground = remember(backgroundColor) { backgroundColor.luminance() > 0.5f }
+    val useCollapsedPlayerChromeAppearance = playerChromeCollapsedByScroll &&
+        !(useTabletLayout || isLandscape || isFullscreenMode || isPortraitFullscreen)
+    val darkStatusBarIcons = remember(currentBvid, statusBarCid) { mutableStateOf(false) }
+        .takeIf {
+            immersiveVideoPageStatusBar && isScreenActive && !useTabletLayout && !isLandscape &&
+                !isFullscreenMode && !isPortraitFullscreen && !isPipMode && !useCollapsedPlayerChromeAppearance
+        }
+    val systemBarsVisibilityPolicy = remember(
+        isFullscreenMode,
+        isPortraitFullscreen,
+        immersiveVideoPageStatusBar,
+        isPipMode,
+        isScreenActive,
+        hideGlobalStatusBar,
+    ) {
+        resolveVideoDetailSystemBarsVisibilityPolicy(
+            isFullscreenMode = isFullscreenMode,
+            hideVideoPageStatusBar = immersiveVideoPageStatusBar,
+            isInPipMode = isPipMode,
+            isScreenActive = isScreenActive,
+            isPortraitFullscreen = isPortraitFullscreen,
+            hideGlobalStatusBar = hideGlobalStatusBar,
+        )
+    }
+    val useTabletPlayerStatusBarBackdrop = immersiveVideoPageStatusBar && useTabletLayout &&
+        isScreenActive && !isFullscreenMode && !isPortraitFullscreen && !isPipMode &&
+        !systemBarsVisibilityPolicy.hideStatusBars
+    val systemBarsApplySpec = remember(
+        systemBarsVisibilityPolicy,
+        useTabletPlayerStatusBarBackdrop,
+        useTabletLayout,
+        isLightBackground,
+        backgroundColor,
+        useCollapsedPlayerChromeAppearance,
+    ) {
+        resolveVideoDetailSystemBarsApplySpec(
+            visibilityPolicy = systemBarsVisibilityPolicy,
+            useTabletLayout = useTabletLayout,
+            isLightBackground = isLightBackground,
+            useCollapsedPlayerChromeAppearance = useCollapsedPlayerChromeAppearance,
+            backgroundColor = backgroundColor.toArgb(),
+            transparentColor = Color.Transparent.toArgb(),
+            blackColor = Color.Black.toArgb(),
+            transientBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE,
+            useTabletPlayerStatusBarBackdrop = useTabletPlayerStatusBarBackdrop,
+        )
+    }
+    VideoDetailSystemBarsEffect(
+        view = view,
+        window = window,
+        insetsController = insetsController,
+        isScreenActive = isScreenActive,
+        spec = systemBarsApplySpec,
+        reapplyGeneration = reapplyGeneration,
+        playerBackdropDarkIcons = darkStatusBarIcons,
+    )
+    return VideoDetailSystemBarsState(
+        darkStatusBarIcons = darkStatusBarIcons,
+        visibilityPolicy = systemBarsVisibilityPolicy,
+        useTabletPlayerStatusBarBackdrop = useTabletPlayerStatusBarBackdrop,
+    )
 }
 
 @Composable
@@ -5319,3 +5335,302 @@ private fun createVideoDetailCommentActions(
     toggleTopComment = commentViewModel::toggleTopComment,
     checkCommentFraud = commentViewModel::checkCommentFraud
 )
+
+@Stable
+private class VideoDetailEntryMotionState(
+    val navigationOwnsContentEntrance: Boolean,
+    val localEntryMotionEnabled: Boolean,
+    val navigationOwnsEntryMotion: Boolean,
+    val isTransitionFinished: Boolean,
+    val entryVisualProgress: Animatable<Float, AnimationVector1D>,
+    val detailInfoRevealProgress: Animatable<Float, AnimationVector1D>,
+)
+
+@Composable
+private fun rememberVideoDetailEntryMotionState(
+    transitionEnabled: Boolean,
+    deferVideoDetailEntryContent: Boolean,
+    entryNavigationTransitionScope: Any?,
+    entryTransitionFinished: Boolean,
+    entryPhaseDurationMillis: Int,
+    entryHeroDriver: Any?,
+): VideoDetailEntryMotionState {
+    val navigationOwnsContentEntrance =
+        com.android.purebilibili.core.ui.animation.LocalNavigationOwnsContentEntrance.current
+    val localEntryMotionEnabled = transitionEnabled && !navigationOwnsContentEntrance
+    val entryVisualEnabled = localEntryMotionEnabled && !deferVideoDetailEntryContent
+    val navigationOwnsEntryMotion = !localEntryMotionEnabled && entryNavigationTransitionScope != null
+    var legacyEntryVisualFinished by remember {
+        mutableStateOf(
+            when {
+                deferVideoDetailEntryContent -> false
+                !localEntryMotionEnabled -> true
+                else -> false
+            }
+        )
+    }
+    val isTransitionFinished = if (navigationOwnsEntryMotion) {
+        entryTransitionFinished
+    } else {
+        legacyEntryVisualFinished
+    }
+    val entryVisualProgress = remember(entryVisualEnabled) {
+        Animatable(if (entryVisualEnabled) 0f else 1f)
+    }
+    val detailInfoRevealProgress = remember(localEntryMotionEnabled) {
+        Animatable(if (localEntryMotionEnabled) 0f else 1f)
+    }
+    LaunchedEffect(localEntryMotionEnabled, entryPhaseDurationMillis, entryHeroDriver) {
+        if (!localEntryMotionEnabled || entryHeroDriver != null) {
+            detailInfoRevealProgress.snapTo(1f)
+        } else {
+            detailInfoRevealProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(
+                    durationMillis = entryPhaseDurationMillis.coerceAtLeast(1),
+                    delayMillis = 48,
+                    easing = AppMotionEasing.M1Standard,
+                ),
+            )
+        }
+    }
+    LaunchedEffect(
+        deferVideoDetailEntryContent,
+        entryTransitionFinished,
+        entryVisualEnabled,
+        entryPhaseDurationMillis,
+        entryHeroDriver,
+        localEntryMotionEnabled,
+        navigationOwnsEntryMotion,
+    ) {
+        if (navigationOwnsEntryMotion) return@LaunchedEffect
+        when {
+            entryHeroDriver != null -> {
+                if (entryTransitionFinished) {
+                    entryVisualProgress.snapTo(1f)
+                    legacyEntryVisualFinished = true
+                }
+            }
+            deferVideoDetailEntryContent -> {
+                if (entryTransitionFinished) {
+                    entryVisualProgress.snapTo(1f)
+                    legacyEntryVisualFinished = true
+                } else if (!isTransitionFinished) {
+                    entryVisualProgress.snapTo(0f)
+                }
+            }
+            !localEntryMotionEnabled -> {
+                entryVisualProgress.snapTo(1f)
+                legacyEntryVisualFinished = true
+            }
+            else -> {
+                if (isTransitionFinished) {
+                    entryVisualProgress.snapTo(1f)
+                    return@LaunchedEffect
+                }
+                entryVisualProgress.snapTo(0f)
+                entryVisualProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(
+                        durationMillis = entryPhaseDurationMillis,
+                        easing = AppMotionEasing.M1Standard,
+                    ),
+                )
+                legacyEntryVisualFinished = true
+            }
+        }
+    }
+    return VideoDetailEntryMotionState(
+        navigationOwnsContentEntrance = navigationOwnsContentEntrance,
+        localEntryMotionEnabled = localEntryMotionEnabled,
+        navigationOwnsEntryMotion = navigationOwnsEntryMotion,
+        isTransitionFinished = isTransitionFinished,
+        entryVisualProgress = entryVisualProgress,
+        detailInfoRevealProgress = detailInfoRevealProgress,
+    )
+}
+
+@Stable
+private class VideoDetailSettingsAndOverlayState(
+    val commentMemberDecorationsEnabled: Boolean,
+    val homeSettings: com.android.purebilibili.core.store.HomeSettings,
+    val videoAiSummaryEntryEnabled: Boolean,
+    val videoNoteEnabled: Boolean,
+    val videoNoteDefaultCollapsed: Boolean,
+    val preferredCommentSortMode: CommentSortMode,
+    val sortPreferenceScope: kotlinx.coroutines.CoroutineScope,
+    val entryDanmakuEnabled: Boolean?,
+    val danmakuEnabledForDetail: Boolean,
+    val showFavoriteFolderDialog: Boolean,
+    val showCommentInput: Boolean,
+    val hazeState: dev.chrisbanes.haze.HazeState,
+    val sponsorSegmentHandle: State<com.android.purebilibili.data.model.response.SponsorSegment?>,
+    val showSponsorSkipButtonHandle: State<Boolean>,
+    val sponsorContributionStateHandle: State<com.android.purebilibili.feature.video.viewmodel.SponsorContributionUiState>,
+)
+
+@Composable
+private fun rememberVideoDetailSettingsAndOverlayState(
+    context: android.content.Context,
+    lifecycle: androidx.lifecycle.Lifecycle,
+    viewModel: VideoPlaybackViewModel,
+    commentViewModel: VideoCommentViewModel,
+    aid: Long?,
+): VideoDetailSettingsAndOverlayState {
+    val commentDefaultSortMode by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getCommentDefaultSortMode(context)
+    }.collectAsStateWithLifecycle(
+        initialValue = remember(context) { com.android.purebilibili.core.store.SettingsManager.getCommentDefaultSortModeSync(context) },
+        lifecycle = lifecycle,
+    )
+    val commentMemberDecorationsEnabled by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getCommentMemberDecorationsEnabled(context)
+    }.collectAsStateWithLifecycle(
+        initialValue = false,
+        lifecycle = lifecycle,
+    )
+    val homeSettings by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getHomeSettings(context)
+    }.collectAsStateWithLifecycle(
+        initialValue = remember {
+            com.android.purebilibili.core.store.SettingsManager.getInitialHomeSettings()
+        },
+        lifecycle = lifecycle,
+    )
+    val videoAiSummaryEntryEnabled by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getVideoAiSummaryEntryEnabled(context)
+    }.collectAsStateWithLifecycle(initialValue = true, lifecycle = lifecycle)
+    val videoNoteEnabled by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getVideoNoteEnabled(context)
+    }.collectAsStateWithLifecycle(initialValue = true, lifecycle = lifecycle)
+    val videoNoteDefaultCollapsed by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getVideoNoteDefaultCollapsed(context)
+    }.collectAsStateWithLifecycle(initialValue = true, lifecycle = lifecycle)
+    val preferredCommentSortMode = remember(commentDefaultSortMode) {
+        CommentSortMode.fromApiMode(commentDefaultSortMode)
+    }
+    VideoDetailCommentFraudOverlayAdapter(
+        playbackViewModel = viewModel,
+        commentViewModel = commentViewModel,
+        aid = aid,
+    )
+    val sortPreferenceScope = rememberCoroutineScope()
+    val entryDanmakuEnabled by remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getDanmakuEnabled(
+            context,
+            com.android.purebilibili.core.store.DanmakuSettingsScope.PORTRAIT,
+        )
+    }.collectAsStateWithLifecycle(
+        initialValue = null,
+        lifecycle = lifecycle,
+    )
+    val danmakuEnabledForDetail = entryDanmakuEnabled == true
+    val showFavoriteFolderDialog by viewModel.favoriteFolderDialogVisible.collectAsStateWithLifecycle()
+    val showCommentInput by viewModel.showCommentDialog.collectAsStateWithLifecycle()
+    val hazeState = rememberRecoverableHazeState()
+    val sponsorSegmentHandle = viewModel.currentSponsorSegment.collectAsStateWithLifecycle()
+    val showSponsorSkipButtonHandle = viewModel.showSkipButton.collectAsStateWithLifecycle()
+    val sponsorContributionStateHandle = viewModel.sponsorContributionUiState.collectAsStateWithLifecycle()
+    return VideoDetailSettingsAndOverlayState(
+        commentMemberDecorationsEnabled = commentMemberDecorationsEnabled,
+        homeSettings = homeSettings,
+        videoAiSummaryEntryEnabled = videoAiSummaryEntryEnabled,
+        videoNoteEnabled = videoNoteEnabled,
+        videoNoteDefaultCollapsed = videoNoteDefaultCollapsed,
+        preferredCommentSortMode = preferredCommentSortMode,
+        sortPreferenceScope = sortPreferenceScope,
+        entryDanmakuEnabled = entryDanmakuEnabled,
+        danmakuEnabledForDetail = danmakuEnabledForDetail,
+        showFavoriteFolderDialog = showFavoriteFolderDialog,
+        showCommentInput = showCommentInput,
+        hazeState = hazeState,
+        sponsorSegmentHandle = sponsorSegmentHandle,
+        showSponsorSkipButtonHandle = showSponsorSkipButtonHandle,
+        sponsorContributionStateHandle = sponsorContributionStateHandle,
+    )
+}
+
+@Stable
+private class VideoDetailPlayerHandlesAndQueueState(
+    val sleepTimerMinutesHandle: State<Int?>,
+    val viewPointsHandle: State<List<com.android.purebilibili.data.model.response.ViewPoint>>,
+    val pbpProgressDataHandle: State<com.android.purebilibili.feature.video.progress.PbpProgressData?>,
+    val progressPeakDanmakuEnabledHandle: State<Boolean>,
+    val sponsorProgressMarkersHandle: State<List<com.android.purebilibili.data.model.response.SponsorProgressMarker>>,
+    val sponsorSegmentInfoHandle: State<List<com.android.purebilibili.data.model.response.SponsorProgressMarker>>,
+    val codecPreferenceHandle: State<String>,
+    val secondCodecPreferenceHandle: State<String>,
+    val audioQualityPreferenceHandle: State<Int>,
+    val videoPlayerBounds: MutableState<android.graphics.Rect?>,
+    val videoPlayerRootBottomPx: MutableIntState,
+    val showPipPermissionDialog: MutableState<Boolean>,
+    val returnMediaGeometry: VideoDetailReturnMediaGeometry,
+    val currentPlayMode: com.android.purebilibili.feature.video.player.PlayMode,
+    val playlistItems: List<com.android.purebilibili.feature.video.player.PlaylistItem>,
+    val playlistCurrentIndex: Int,
+    val isExternalPlaylist: Boolean,
+    val externalPlaylistSource: com.android.purebilibili.feature.video.player.ExternalPlaylistSource,
+    val shouldShowExternalPlaylistQueueBar: Boolean,
+    val externalPlaylistQueueTitle: String,
+)
+
+@Composable
+private fun rememberVideoDetailPlayerHandlesAndQueueState(
+    context: android.content.Context,
+    lifecycle: androidx.lifecycle.Lifecycle,
+    viewModel: VideoPlaybackViewModel,
+    currentBvid: String,
+): VideoDetailPlayerHandlesAndQueueState {
+    val sleepTimerMinutesHandle = viewModel.sleepTimerMinutes.collectAsStateWithLifecycle()
+    val viewPointsHandle = viewModel.viewPoints.collectAsStateWithLifecycle()
+    val pbpProgressDataHandle = viewModel.pbpProgressData.collectAsStateWithLifecycle()
+    val progressPeakDanmakuEnabledHandle = remember(context) {
+        com.android.purebilibili.core.store.SettingsManager.getProgressPeakDanmakuEnabled(context)
+    }.collectAsStateWithLifecycle(initialValue = false)
+    val sponsorProgressMarkersHandle = viewModel.sponsorProgressMarkers.collectAsStateWithLifecycle()
+    val sponsorSegmentInfoHandle = viewModel.sponsorSegmentInfo.collectAsStateWithLifecycle()
+    val codecPreferenceHandle = viewModel.videoCodecPreference.collectAsStateWithLifecycle()
+    val secondCodecPreferenceHandle = viewModel.videoSecondCodecPreference.collectAsStateWithLifecycle()
+    val audioQualityPreferenceHandle = viewModel.audioQualityPreference.collectAsStateWithLifecycle()
+    val videoPlayerBounds = remember { mutableStateOf<android.graphics.Rect?>(null) }
+    val videoPlayerRootBottomPx = remember { mutableIntStateOf(0) }
+    val showPipPermissionDialog = rememberSaveable { mutableStateOf(false) }
+    val returnMediaGeometry = remember(currentBvid) { VideoDetailReturnMediaGeometry() }
+    val playlistUiState by PlaylistManager.uiState.collectAsStateWithLifecycle(
+        initialValue = PlaylistUiState(),
+        lifecycle = lifecycle,
+    )
+    val currentPlayMode = playlistUiState.playMode
+    val playlistItems = playlistUiState.playlist
+    val playlistCurrentIndex = playlistUiState.currentIndex
+    val isExternalPlaylist = playlistUiState.isExternalPlaylist
+    val externalPlaylistSource = playlistUiState.externalPlaylistSource
+    val shouldShowExternalPlaylistQueueBar = shouldShowExternalPlaylistQueueBarByPolicy(
+        isExternalPlaylist = isExternalPlaylist,
+        externalPlaylistSource = externalPlaylistSource,
+        playlistSize = playlistItems.size,
+    )
+    val externalPlaylistQueueTitle = resolveExternalPlaylistQueueTitle(externalPlaylistSource)
+    return VideoDetailPlayerHandlesAndQueueState(
+        sleepTimerMinutesHandle = sleepTimerMinutesHandle,
+        viewPointsHandle = viewPointsHandle,
+        pbpProgressDataHandle = pbpProgressDataHandle,
+        progressPeakDanmakuEnabledHandle = progressPeakDanmakuEnabledHandle,
+        sponsorProgressMarkersHandle = sponsorProgressMarkersHandle,
+        sponsorSegmentInfoHandle = sponsorSegmentInfoHandle,
+        codecPreferenceHandle = codecPreferenceHandle,
+        secondCodecPreferenceHandle = secondCodecPreferenceHandle,
+        audioQualityPreferenceHandle = audioQualityPreferenceHandle,
+        videoPlayerBounds = videoPlayerBounds,
+        videoPlayerRootBottomPx = videoPlayerRootBottomPx,
+        showPipPermissionDialog = showPipPermissionDialog,
+        returnMediaGeometry = returnMediaGeometry,
+        currentPlayMode = currentPlayMode,
+        playlistItems = playlistItems,
+        playlistCurrentIndex = playlistCurrentIndex,
+        isExternalPlaylist = isExternalPlaylist,
+        externalPlaylistSource = externalPlaylistSource,
+        shouldShowExternalPlaylistQueueBar = shouldShowExternalPlaylistQueueBar,
+        externalPlaylistQueueTitle = externalPlaylistQueueTitle,
+    )
+}

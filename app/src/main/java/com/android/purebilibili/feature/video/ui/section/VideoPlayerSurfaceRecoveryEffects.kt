@@ -386,6 +386,7 @@ internal fun VideoPlayerForegroundRecoveryEffects(
         }
 
         delay(FOREGROUND_SURFACE_RECOVERY_DELAY_MS)
+        if (hasRenderedFirstFrameSinceForegroundRecovery()) return@LaunchedEffect
         val player = playerState.player
         playerViewRef?.let { playerView ->
             videoOutputRouter.rebindDirectSurfaceIfNeeded()
