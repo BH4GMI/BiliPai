@@ -124,8 +124,8 @@ import com.android.purebilibili.feature.home.components.resolveHomeInteractionMo
 import com.android.purebilibili.feature.home.components.resolveHomeDrawerScrimAlpha
 import com.android.purebilibili.feature.home.components.resolveTopTabStyle
 import com.android.purebilibili.feature.home.components.resolveHomeTopChromeMaterialMode
+import com.android.purebilibili.feature.home.components.resolveHomeTopTabRowHeight
 import com.android.purebilibili.feature.home.components.resolveHomeTopPresetStyle
-import com.android.purebilibili.feature.home.components.resolveHomeTopTabYOffsetDp
 import com.android.purebilibili.feature.home.components.resolveLiquidGlassTuning
 import com.android.purebilibili.feature.home.policy.BottomBarVisibilityIntent
 import com.android.purebilibili.feature.home.policy.HomeBottomBarScrollState
@@ -1362,11 +1362,11 @@ internal fun HomeScreen(
     val searchToTabsSpacingDp = homeTopSearchMetrics.tabsSpacing
     val tabRowHeightDp = resolveEffectiveHomeTabRowHeight(
         hideTopTabs = effectiveHomeSettings.hideTopTabs,
-        defaultTabRowHeight = if (topTabStyle.floating) {
-            homeTopPresetStyle.tabRowHeightFloating
-        } else {
-            homeTopPresetStyle.tabRowHeightDocked
-        }
+        defaultTabRowHeight = resolveHomeTopTabRowHeight(
+            isTabFloating = topTabStyle.floating,
+            chromePolicy = topChromePolicy,
+            labelMode = homeSettings.topTabLabelMode,
+        )
     )
     val searchCollapseDistanceDp = resolveHomeTopSearchScrollDistance(
         searchBarHeight = searchBarHeightDp,
@@ -1383,11 +1383,6 @@ internal fun HomeScreen(
             hideTopTabs = effectiveHomeSettings.hideTopTabs,
         ).toPx()
     }
-    val floatingDockLift = if (effectiveHomeSettings.hideTopTabs) {
-        AppSpacingTokens.None
-    } else {
-        resolveHomeTopTabYOffsetDp(topTabStyle.floating).dp
-    }
     val chromeHeight = resolveEffectiveHomeTopChromeHeight(
         hideTopTabs = effectiveHomeSettings.hideTopTabs,
         useUnifiedPanel = homeTopPresetStyle.useUnifiedPanel,
@@ -1396,22 +1391,7 @@ internal fun HomeScreen(
         unifiedPanelInnerPadding = homeTopPresetStyle.unifiedPanelInnerPadding,
         searchToTabsSpacing = searchToTabsSpacingDp
     )
-    // Android 12 (and older) may extend the legacy blur/glass fallback below its
-    // measured bounds by a few pixels. Reserve a small safety gap so the first
-    // content row cannot slide underneath the top dock on those devices.
-    val legacyTopChromeSafetyGap = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S) {
-        AppSpacingTokens.Medium
-    } else {
-        AppSpacingTokens.None
-    }
-    val listTopPadding = statusBarHeight + chromeHeight +
-        (if (effectiveHomeSettings.hideTopTabs) {
-            AppSpacingTokens.Small
-        } else {
-            homeTopPresetStyle.tabsToContentSpacing + floatingDockLift -
-                resolveHomeTabsToContentTighteningDp(appUiStyle, homePerformanceConfig.topBarLiquidGlassEnabled)
-        }).coerceAtLeast(AppSpacingTokens.None) +
-        legacyTopChromeSafetyGap
+    val listTopPadding = statusBarHeight + chromeHeight
 
     // Pixels
     val searchCollapseDistancePx = with(density) { searchCollapseDistanceDp.toPx() }

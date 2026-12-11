@@ -42,7 +42,6 @@ enum class SettingsSearchTarget {
     KEYBOARD_SHORTCUTS,
     GAMEPAD_CONTROL,
     OPEN_LINKS,
-    DONATE,
     TELEGRAM,
     TWITTER,
     DISCLAIMER
@@ -637,14 +636,6 @@ private fun settingsSearchIndex(): List<SettingsSearchEntry> = listOf(
         subtitle = settingsDestinationCopy(SettingsSearchTarget.OPEN_LINKS).summary,
         section = localizedString(R.string.settings_group_help_tools, "帮助与工具"),
         aliases = listOf("链接", "默认打开", "deep link")
-    ),
-    SettingsSearchEntry(
-        settingId = "legacy.033",
-        target = SettingsSearchTarget.DONATE,
-        title = settingsDestinationCopy(SettingsSearchTarget.DONATE).title,
-        subtitle = settingsDestinationCopy(SettingsSearchTarget.DONATE).summary,
-        section = localizedString(R.string.onboarding_official_channels, "官方渠道"),
-        aliases = listOf("打赏", "赞助", "支持")
     ),
     SettingsSearchEntry(
         settingId = "legacy.034",

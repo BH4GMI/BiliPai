@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="release652_hl_support_author_t">Support ongoing development</string>
-    <string name="release652_hl_support_author_d">If BiliPai has been helpful to you, you can support the author on the donation page.</string>
-    <string name="release652_hl_support_author_badge">Support</string>
-    <string name="release652_hl_support_author_action">Donate</string>
 
     <string name="release652_hl_phosphor_icons_t">Global Phosphor icon glyphs</string>
     <string name="release652_hl_phosphor_icons_d">Switch between Follow Theme, Phosphor (Global), or Phosphor (Settings Only) in Appearance settings, with a 4-icon preview and dual-state outlines.</string>

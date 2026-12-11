@@ -235,7 +235,6 @@ internal fun resolveSettingsRootCategoryForSearchTarget(
     SettingsSearchTarget.DISCLAIMER,
     SettingsSearchTarget.TELEGRAM,
     SettingsSearchTarget.TWITTER,
-    SettingsSearchTarget.DONATE,
     SettingsSearchTarget.TIPS,
     SettingsSearchTarget.OPEN_LINKS,
     SettingsSearchTarget.KEYBOARD_SHORTCUTS -> SettingsRootCategory.SYSTEM_ABOUT

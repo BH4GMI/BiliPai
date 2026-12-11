@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="release653_hl_support_author_t">支持作者继续打磨应用</string>
-    <string name="release653_hl_support_author_d">如果 BiliPai 对你有帮助，欢迎在赞赏页面支持作者继续打磨应用体验。</string>
-    <string name="release653_hl_support_author_badge">赞赏支持</string>
-    <string name="release653_hl_support_author_action">支持作者</string>
 
     <string name="release653_hl_transition_motion_t">一镜到底动效自定义与曲线编辑</string>
     <string name="release653_hl_transition_motion_d">内置标准、优雅、利落、丝滑预设，支持曲线、时长、返回比例、散焦节奏与大屏固定时长；画布支持直接拖拽 P1/P2 控制点、长按吸附 0.05 网格，以及多套命名预设保存与分享导入。</string>

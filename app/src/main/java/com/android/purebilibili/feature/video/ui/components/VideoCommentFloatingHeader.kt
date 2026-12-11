@@ -46,8 +46,8 @@ internal fun VideoCommentFloatingHeader(
     FlowRow(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .heightIn(min = if (compactTitleTypography) 36.dp else 46.dp)
+            .padding(horizontal = 16.dp, vertical = if (compactTitleTypography) 0.dp else 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
@@ -66,11 +66,12 @@ internal fun VideoCommentFloatingHeader(
         CommentSortFilterBar(
             sortMode = sortMode,
             onSortModeChange = onSortModeChange,
-            modifier = if (liquidGlassEnabled) Modifier else
+            modifier = if (liquidGlassEnabled || compactTitleTypography) Modifier else
                 Modifier.offset(y = (-nativeSortDockLiftDp).dp),
             miuixBackdrop = if (liquidGlassEnabled) backdrop else null,
             liquidGlassEffectsEnabled = liquidGlassEnabled,
             onSearchClick = onSearchClick,
+            compact = compactTitleTypography,
         )
     }
 }

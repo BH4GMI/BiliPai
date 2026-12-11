@@ -16,7 +16,6 @@ class SettingsLayoutRefinementStructureTest {
             .substringBefore("@Composable\nprivate fun SettingsRootCategoryRow")
         assertFalse(rootList.contains("resolveSettingsRootGroups(categories)"))
         assertTrue(rootList.contains("SettingsCardGroup"))
-        assertTrue(rootList.contains("settingsDestinationCopy(SettingsSearchTarget.DONATE)"))
         assertTrue(sections.contains("SettingsSectionTitle(title = stringResource(R.string.about_group_source_verification))"))
         assertTrue(sections.contains("SettingsSectionTitle(title = stringResource(R.string.about_group_usage_feedback))"))
     }

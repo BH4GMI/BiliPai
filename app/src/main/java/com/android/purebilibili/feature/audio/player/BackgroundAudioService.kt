@@ -89,6 +89,8 @@ class BackgroundAudioService : MediaLibraryService() {
     private var errorRecovery: Job? = null
     private var retriedMediaId: String? = null
     private var pauseRelease: Job? = null
+    private var periodicCheckpoint: Job? = null
+    private var lastHistoryReportPlayedMs = 0L
     private var sleepTimerJob: Job? = null
     private val sleepVolumeFadeController = PlayerVolumeFadeController()
     private val resumeVolumeFadeController = PlayerVolumeFadeController()
@@ -190,24 +192,6 @@ class BackgroundAudioService : MediaLibraryService() {
                 smallIconResProvider = { resolveAppNotificationSmallIconRes(this) },
             )
         )
-        scope.launch {
-            var ticks = 0
-            while (isActive) {
-                delay(5000L)
-                if (nativeReleased) break
-                updateWatchTime()
-                if (committed) {
-                    try {
-                        persist()
-                        if (++ticks % 6 == 0) reportHistory()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // A temporary storage/network failure must not stop audio playback.
-                    }
-                }
-            }
-        }
         scope.launch {
             SystemMediaPreferences.observeAudioEffectPreferences(this@BackgroundAudioService).collect { prefs ->
                 if (prefs.amplification != audioEffectPrefs.amplification || !prefs.bluetoothSafeGainEnabled) {
@@ -1010,6 +994,7 @@ class BackgroundAudioService : MediaLibraryService() {
         }
 
         override fun onEvents(player: Player, events: Player.Events) {
+            updatePeriodicCheckpoint()
             if (replacingCurrentAudio) return
             if (snapshot != null && events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_IS_PLAYING_CHANGED,
                     Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
@@ -1075,6 +1060,7 @@ class BackgroundAudioService : MediaLibraryService() {
             cancelSmoothResumeFadeIn()
             updateWatchTime()
             playedMs = 0L
+            lastHistoryReportPlayedMs = 0L
             historyStartedAt = System.currentTimeMillis() / 1000L
             val media = item ?: return
             val current = snapshot ?: return
@@ -1204,6 +1190,33 @@ class BackgroundAudioService : MediaLibraryService() {
         wasPlaying = committed && player.isPlaying
     }
 
+    private fun updatePeriodicCheckpoint() {
+        if (nativeReleased || !committed || !player.isPlaying) {
+            periodicCheckpoint?.cancel()
+            periodicCheckpoint = null
+            return
+        }
+        if (periodicCheckpoint?.isActive == true) return
+        periodicCheckpoint = scope.launch {
+            while (isActive) {
+                delay(10_000L)
+                if (nativeReleased || !committed || !player.isPlaying) break
+                updateWatchTime()
+                try {
+                    persist()
+                    if (playedMs - lastHistoryReportPlayedMs >= 30_000L) {
+                        lastHistoryReportPlayedMs = playedMs
+                        reportHistory()
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Logger.w("BackgroundAudio", "Periodic playback checkpoint failed", error)
+                }
+            }
+        }
+    }
+
     private suspend fun reportHistory() {
         val state = currentSnapshot() ?: return
         val item = state.current ?: return
@@ -1238,11 +1251,12 @@ class BackgroundAudioService : MediaLibraryService() {
                 )
             }
         }
+        val storedState = state.forPersistence()
         stateStore.edit {
             // 终止后的恢复由用户重新进入触发，避免 START_STICKY 自动重播并再次占用资源。
-            it[snapshotKey] = backgroundAudioJson.encodeToString(BackgroundAudioSnapshot.serializer(), state.forPersistence())
+            it[snapshotKey] = backgroundAudioJson.encodeToString(BackgroundAudioSnapshot.serializer(), storedState)
             if (committed) it[stringPreferencesKey("library_snapshot")] = backgroundAudioJson.encodeToString(
-                BackgroundAudioSnapshot.serializer(), state.forPersistence().copy(playing = false, audioUrl = ""))
+                BackgroundAudioSnapshot.serializer(), storedState.copy(playing = false, audioUrl = ""))
         }
         Unit
     }
@@ -1259,6 +1273,7 @@ class BackgroundAudioService : MediaLibraryService() {
                 }
             }
             committed = false
+            periodicCheckpoint?.cancel()
             generation++
             libraryRequestGeneration++
             nextLoad?.cancel()

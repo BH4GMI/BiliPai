@@ -5,7 +5,6 @@ import com.android.purebilibili.R
 import com.android.purebilibili.core.store.SettingsIconGlyphs
 import com.android.purebilibili.core.theme.iOSBlue
 import com.android.purebilibili.core.theme.iOSPink
-import com.android.purebilibili.core.theme.iOSRed
 import com.android.purebilibili.core.ui.AppSemanticAccentPalette
 import com.android.purebilibili.core.ui.AppSemanticVisualPolicy
 import org.junit.Assert.assertEquals
@@ -45,7 +44,6 @@ class SettingsEntryVisualPolicyTest {
             SettingsSearchTarget.PERMISSION to R.drawable.ph_shield_check_24,
             SettingsSearchTarget.FULLSCREEN_GESTURE to R.drawable.ph_hand_tap_24,
             SettingsSearchTarget.BLOCKED_LIST to R.drawable.ph_prohibit_24,
-            SettingsSearchTarget.DONATE to R.drawable.ph_gift_24,
         )
         expected.forEach { (target, resource) ->
             val visual = resolveSettingsEntryVisual(target, materialPolicy, glyphs = SettingsIconGlyphs.PHOSPHOR)
@@ -71,10 +69,6 @@ class SettingsEntryVisualPolicyTest {
         assertEquals(
             iOSBlue,
             resolveSettingsEntryVisual(SettingsSearchTarget.CLEAR_CACHE, materialPolicy, colorful = true).iconTint,
-        )
-        assertEquals(
-            iOSRed,
-            resolveSettingsEntryVisual(SettingsSearchTarget.DONATE, materialPolicy, colorful = true).iconTint,
         )
     }
 

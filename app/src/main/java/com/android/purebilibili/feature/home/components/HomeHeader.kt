@@ -516,9 +516,12 @@ internal fun resolveHomeTopTabRowHeight(
     chromePolicy: AppTopChromePolicy,
     labelMode: Int = com.android.purebilibili.core.store.SettingsManager.TopTabLabelMode.TEXT_ONLY
 ): Dp {
-    if (isTabFloating) return FloatingBottomBarDefaultShellHeight
     val style = resolveHomeTopPresetStyle(chromePolicy, labelMode)
-    return style.tabRowHeightDocked
+    val availableHeight = if (isTabFloating) style.tabRowHeightFloating else style.tabRowHeightDocked
+    val compactHeight = if (
+        labelMode == com.android.purebilibili.core.store.SettingsManager.TopTabLabelMode.ICON_AND_TEXT
+    ) 44.dp else 34.dp
+    return minOf(availableHeight, compactHeight)
 }
 
 internal fun resolveHomeTopSearchRowHorizontalPadding(

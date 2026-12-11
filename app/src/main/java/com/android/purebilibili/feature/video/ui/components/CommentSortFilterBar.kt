@@ -10,6 +10,8 @@ import com.android.purebilibili.core.ui.components.AppTextButton
 import com.android.purebilibili.core.ui.components.AppThemeAdaptiveTabRow
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Sort
@@ -19,6 +21,7 @@ import androidx.compose.runtime.*
 import com.android.purebilibili.core.ui.components.AppIconButton
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -90,9 +93,9 @@ fun CommentListHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 46.dp)
+            .heightIn(min = if (compactTypography) 36.dp else 46.dp)
             .padding(horizontal = 16.dp)
-            .padding(top = 6.dp),
+            .padding(top = if (compactTypography) 0.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CommentListTitle(
@@ -116,7 +119,11 @@ internal fun CommentListTitle(
     // 紧凑字阶用于玻璃评论栏与详情页共享浮动评论栏；关闭玻璃的原生列表栏默认保持
     // MD3/Miuix 原字阶，只有明确传入 compactTypography 的调用点才跟随紧凑字阶。
     val compact = liquidGlassEnabled || compactTypography
-    val titleStyle = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge
+    val titleStyle = when {
+        compactTypography -> MaterialTheme.typography.titleSmall
+        compact -> MaterialTheme.typography.titleMedium
+        else -> MaterialTheme.typography.titleLarge
+    }
     val countStyle = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium
     val titleWeight = if (compact) FontWeight.SemiBold else FontWeight.Bold
     val appearance = rememberVideoCommentAppearance()
@@ -161,7 +168,7 @@ fun CommentSortHeader(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .padding(top = 6.dp),
+            .padding(top = if (compactTypography) 0.dp else 6.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
         verticalArrangement = Arrangement.spacedBy(2.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -172,6 +179,15 @@ fun CommentSortHeader(
             liquidGlassEnabled = liquidGlassEnabled,
             compactTypography = compactTypography,
         )
+        if (compactTypography) {
+            CommentSortFilterBar(
+                sortMode = sortMode,
+                onSortModeChange = onSortModeChange,
+                onSearchClick = onSearchClick,
+                compact = true,
+            )
+            return@FlowRow
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -247,6 +263,7 @@ fun CommentSortFilterBar(
     miuixBackdrop: MiuixBackdrop? = null,
     liquidGlassEffectsEnabled: Boolean = true,
     onSearchClick: (() -> Unit)? = null,
+    compact: Boolean = false,
 ) {
     val sortModes = remember { listOf(CommentSortMode.HOT, CommentSortMode.NEWEST) }
     val liquidGlassEnabled = com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled &&
@@ -262,7 +279,7 @@ fun CommentSortFilterBar(
         if (onSearchClick != null) {
             AppIconButton(
                 onClick = onSearchClick,
-                modifier = Modifier.size(spec.heightDp.dp),
+                modifier = Modifier.size(if (compact) 32.dp else spec.heightDp.dp),
             ) {
                 AppIcon(
                     imageVector = Icons.Outlined.Search,
@@ -271,6 +288,34 @@ fun CommentSortFilterBar(
                     tint = AppContentColors.secondaryText(),
                 )
             }
+        }
+        if (compact) {
+            Row(
+                modifier = Modifier.selectableGroup(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                sortModes.forEachIndexed { index, mode ->
+                    if (index > 0) {
+                        VerticalDivider(
+                            modifier = Modifier.height(10.dp),
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                    AppText(
+                        text = mode.localizedLabel(),
+                        color = if (mode == sortMode) MaterialTheme.colorScheme.onSurface else AppContentColors.secondaryText(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier
+                            .selectable(
+                                selected = mode == sortMode,
+                                role = Role.Tab,
+                                onClick = { onSortModeChange(mode) },
+                            )
+                            .padding(horizontal = 10.dp, vertical = 7.dp),
+                    )
+                }
+            }
+            return@Row
         }
         val sortCtx = androidx.compose.ui.platform.LocalContext.current
         val sortLabels = remember(sortModes, sortCtx) { sortModes.map { it.localizedLabel(sortCtx) } }

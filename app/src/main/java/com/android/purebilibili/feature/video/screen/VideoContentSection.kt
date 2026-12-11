@@ -224,7 +224,7 @@ internal fun resolveVideoContentTabBarStartPaddingDp(
     containerHorizontalPaddingDp: Int,
 ): Int = if (reusesLiquidGlassDock) 16 else containerHorizontalPaddingDp
 
-internal val phoneVideoDetailTabBarMinHeight = AppChromeSizeTokens.MinimumTouchTarget
+internal val phoneVideoDetailTabBarMinHeight = 38.dp
 
 internal fun resolveVideoContentTabBarLiquidChromeSpec(
     androidNativeLiquidGlassEnabled: Boolean,
@@ -263,8 +263,8 @@ internal fun resolveVideoContentTabBarLayoutSpec(widthDp: Int): VideoContentTabB
             selectedTabFontSizeSp = 16,
             unselectedTabFontSizeSp = 15,
             indicatorWidthDp = 28,
-            segmentedControlHeightDp = 40,
-            segmentedControlIndicatorHeightDp = AppChromeSizeTokens.BottomBarMatchedSegmentedIndicatorHeightDp
+            segmentedControlHeightDp = 36,
+            segmentedControlIndicatorHeightDp = 30
         )
     } else {
         VideoContentTabBarLayoutSpec(
@@ -277,8 +277,8 @@ internal fun resolveVideoContentTabBarLayoutSpec(widthDp: Int): VideoContentTabB
             selectedTabFontSizeSp = 17,
             unselectedTabFontSizeSp = 16,
             indicatorWidthDp = 32,
-            segmentedControlHeightDp = 40,
-            segmentedControlIndicatorHeightDp = AppChromeSizeTokens.BottomBarMatchedSegmentedIndicatorHeightDp
+            segmentedControlHeightDp = 36,
+            segmentedControlIndicatorHeightDp = 30
         )
     }
 }
@@ -1320,7 +1320,8 @@ internal fun VideoContentSection(
                             modifier = Modifier
                                 // 子项按自然高度测量、折叠容器只做高度裁剪：否则收起时
                                 // 测量高度被同步压小，形成回环后回顶也无法恢复。
-                                .wrapContentHeight(unbounded = true),
+                                .wrapContentHeight(unbounded = true)
+                                .then(if (liquidGlassEnabled) Modifier else Modifier.background(MaterialTheme.colorScheme.surface)),
                         )
                     }
                 }
@@ -2237,6 +2238,7 @@ internal fun LandscapeCommentPanel(
                                                 sortMode = sortMode,
                                                 onSortModeChange = selectSortMode,
                                                 onSearchClick = { showCommentSearchSheet = true },
+                                                compact = true,
                                             )
                                         }
                                     },
@@ -2610,7 +2612,7 @@ internal fun VideoContentTabBar(
                             onClick = onDanmakuSendClick,
                             modifier = Modifier
                                 .width(40.dp)
-                                .heightIn(min = AppChromeSizeTokens.MinimumTouchTarget),
+                                .height(phoneVideoDetailTabBarMinHeight),
                         ) {
                             com.android.purebilibili.feature.video.ui.components.PiliPlusDanmakuSendIcon()
                         }
@@ -2626,7 +2628,7 @@ internal fun VideoContentTabBar(
                         modifier = Modifier
                             .padding(end = danmakuActionLayoutPolicy.toggleTrailingPaddingDp.dp)
                             .width(40.dp)
-                            .height(AppChromeSizeTokens.MinimumTouchTarget),
+                            .height(phoneVideoDetailTabBarMinHeight),
                         iconSize = danmakuActionLayoutPolicy.toggleIconSizeDp.dp,
                     )
                 }

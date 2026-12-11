@@ -132,6 +132,7 @@ internal class VideoDetailPhonePlayerCollapse(
     val collapsedViewportHeight: Dp,
     val collapseRangePx: Float,
     val skipGesturePlayerCollapse: Boolean,
+    val followVerticalVideoDrag: Boolean,
     val isPlayerCollapsed: State<Boolean>,
 )
 
@@ -151,6 +152,7 @@ internal fun rememberVideoDetailPhonePlayerCollapse(
     useOfficialInlinePortraitDetailExperience: Boolean,
     suppressPhoneDetailBodyForDirectPortrait: Boolean,
     screenHeightDp: Dp,
+    playerTopInset: Dp,
     videoHeight: Dp,
     restoreCollapseEvents: Flow<Unit>,
 ): VideoDetailPhonePlayerCollapse {
@@ -245,6 +247,8 @@ internal fun rememberVideoDetailPhonePlayerCollapse(
     }
     val standardCollapsedViewportHeight = when {
         hidePausedPlayerForComments -> 56.dp
+        isVerticalVideo && inlinePortraitScrollEnabled ->
+            (screenHeightDp * 0.5f - playerTopInset).coerceIn(0.dp, expandedViewportHeight)
         useOfficialInlinePortraitDetailExperience -> collapsedPortraitInlineSpec.heightDp.dp
         portraitPlayerCollapseMode != PortraitPlayerCollapseMode.OFF -> 56.dp
         else -> 0.dp
@@ -397,6 +401,7 @@ internal fun rememberVideoDetailPhonePlayerCollapse(
         collapsedViewportHeight = collapsedViewportHeight,
         collapseRangePx = collapseRangePx,
         skipGesturePlayerCollapse = skipGesturePlayerCollapse,
+        followVerticalVideoDrag = isVerticalVideo && !hidePausedPlayerForComments,
         isPlayerCollapsed = isPlayerCollapsed,
     )
 }
@@ -413,6 +418,7 @@ internal fun rememberVideoDetailPhoneNestedScrollConnection(
     val inlinePortraitScrollEnabled = collapse.inlinePortraitScrollEnabled
     val inlinePlayerCollapseState = collapse.inlinePlayerCollapseState
     val skipGesturePlayerCollapse = collapse.skipGesturePlayerCollapse
+    val followVerticalVideoDrag = collapse.followVerticalVideoDrag
     val keepCommentRefreshHostDuringScroll = collapse.keepCommentRefreshHostDuringScroll
     val collapseRangePx = collapse.collapseRangePx
     return remember(
@@ -420,6 +426,7 @@ internal fun rememberVideoDetailPhoneNestedScrollConnection(
         isPortraitFullscreen,
         inlinePlayerCollapseState,
         skipGesturePlayerCollapse,
+        followVerticalVideoDrag,
         keepCommentRefreshHostDuringScroll,
         commentListState,
         collapseRangePx,
@@ -445,6 +452,16 @@ internal fun rememberVideoDetailPhoneNestedScrollConnection(
                     topOverscrollZoomState.consumeReverseDrag(available.y, source)
                 } else 0f
                 val remainingY = available.y - reverseZoomConsumed
+                if (followVerticalVideoDrag) {
+                    if (source != NestedScrollSource.UserInput ||
+                        kotlin.math.abs(available.x) > kotlin.math.abs(remainingY)
+                    ) {
+                        return Offset(0f, reverseZoomConsumed)
+                    }
+                    if (remainingY > 0f) {
+                        return Offset(0f, reverseZoomConsumed + expandPlayer(remainingY))
+                    }
+                }
                 if (keepCommentRefreshHostDuringScroll && source == NestedScrollSource.UserInput &&
                     remainingY > 0f &&
                     !commentListState.canScrollBackward && inlinePlayerCollapseState.offsetPx < 0f
@@ -470,7 +487,7 @@ internal fun rememberVideoDetailPhoneNestedScrollConnection(
             }
 
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                val collapseConsumed = expandPlayer(available.y)
+                val collapseConsumed = if (!followVerticalVideoDrag) expandPlayer(available.y) else 0f
                 val leftoverY = available.y - collapseConsumed
                 val zoomConsumed = if (topOverscrollZoomAllowed &&
                     !skipGesturePlayerCollapse &&

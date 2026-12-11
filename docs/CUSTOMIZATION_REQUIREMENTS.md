@@ -29,6 +29,16 @@
 | R20 | 进入 UP 主主页后下拉会出现 4 次震动，删除 | 删除 `resolveSpaceBannerZoomHapticStep` 阶梯触感（4 级）及其 `LaunchedEffect`、常量与单测 | 已完成 |
 | R21 | 删除所有遥测代码、更新检查 | 删除 Firebase Analytics/Crashlytics、`AnalyticsHelper`/`CrashReporter`/`StartupTelemetryBuffer`/`TelemetryRateLimiter`/`PlaybackTelemetryPolicy`/`DownloadTelemetry`/`UserAgreementTelemetryPolicy`/`TelemetryDisclosurePolicy` 及对应设置项与文案；删除 `feature/settings/update/**` 更新检查与下载 | 进行中 |
 | R22 | 同步上游 `jay3-yy/BiliPai`（方案 A：merge 保血统），并保持以上全部要求 | 见「上游同步」章节 | 已处理合并冲突，待真机逐条复验 |
+| R23 | 删除「支持作者」等打赏信息 | 删除设置入口、搜索索引、版本要点中的赞赏卡片及支付二维码 | 已实现 |
+| R24 | 竖屏视频在简介或评论区随拖动缩至上下各半，画面等比例显示 | VideoDetailInlineCollapseState 复用滚动位移与视口适配；默认启用竖屏模式，拖动缩小保持播放 | 已实现，待真机复验 |
+| R25 | 首页卡片封面默认 4:3 | 内置配置使用原有 home_feed_card_style 的 4:3 档 | 已实现 |
+| R26 | 缩小纯色首页顶栏底边距 | HomeScreen 与 HomeHeader 共用紧凑分类行高，移除首行前额外留白 | 已实现，待真机复验 |
+| R27 | 关注页顶部横向展示头像，下方显示动态流 | DynamicViewModel 默认顶部横条，内置配置默认显示全部与投稿 | 已实现，待真机复验 |
+| R28 | 默认使用更正式的桌面图标 | 内置配置使用现有简洁 BiliPai 品牌图标 | 已实现 |
+| R29 | 降低播放详情的简介、评论标签、评论标题和最热／最新排序所占高度 | 紧凑标签与排序尺寸，原生悬浮排序栏使用不透明底色 | 已实现 |
+| R30 | 覆盖安装后桌面图标与竖屏折叠生效 | 升级时补齐未选择的白色默认图标并同步桌面组件；一次性迁移旧版折叠设置组合 | 已真机核对图标组件与折叠设置，手势待复验 |
+| R31 | 评论排序按参考图使用「最热｜最新」文字切换，进一步压缩首页顶部分类栏 | 播放详情使用文字与细分隔线，首页分类行共用 34dp 纯文字及 44dp 图文上限 | 已修改 |
+| R32 | 优化内存占用、运行性能与后台播放功耗 | 降低图片内存缓存上限，全屏切换改由播放器事件恢复进度，独立音频服务仅在播放时每 10 秒存盘 | 已实现，待量化内存与功耗 |
 
 ## 上游同步
 

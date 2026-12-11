@@ -1,9 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="release653_hl_support_author_t">Support ongoing development</string>
-    <string name="release653_hl_support_author_d">If BiliPai helps you every day, consider supporting the author on the sponsorship page.</string>
-    <string name="release653_hl_support_author_badge">Sponsor</string>
-    <string name="release653_hl_support_author_action">Support</string>
 
     <string name="release653_hl_transition_motion_t">Custom one-take transition curves &amp; presets</string>
     <string name="release653_hl_transition_motion_d">Includes Standard, Elegant, Snappy, and Fluid presets with duration, return ratio, blur rhythm, and large-screen scaling controls. Drag P1/P2 handles directly on the curve graph, long-press to snap to a 0.05 grid, and save, rename, or share custom presets.</string>

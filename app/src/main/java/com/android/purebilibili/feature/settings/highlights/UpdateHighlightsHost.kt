@@ -82,8 +82,6 @@ import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.ui.components.appScrollBoundaryHaptics
 import com.android.purebilibili.core.ui.components.appVerticalScroll as verticalScroll
 import com.android.purebilibili.feature.settings.DarkThemeStyle
-import com.android.purebilibili.feature.settings.DonateDialog
-import com.android.purebilibili.feature.settings.DonationDialogOrigin
 import com.android.purebilibili.feature.settings.SettingsIconRole
 import com.android.purebilibili.feature.settings.rememberSettingsSemanticIcon
 import com.materialkolor.PaletteStyle
@@ -138,8 +136,6 @@ internal fun UpdateHighlightsHost(
     var applied by rememberSaveable { mutableStateOf(false) }
     var applying by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var showDonateDialog by rememberSaveable { mutableStateOf(false) }
-    val donationOrigin = remember { DonationDialogOrigin() }
     val glassEnabled = LocalAppThemeConfig.current.liquidGlassEnabled
 
     LaunchedEffect(context, manualOpen) {
@@ -206,15 +202,7 @@ internal fun UpdateHighlightsHost(
             }
         }
     }
-    DonateDialog(
-        visible = showDonateDialog,
-        origin = donationOrigin,
-        onDismiss = {
-            showDonateDialog = false
-            onManualDismiss()
-        },
-    )
-    if ((!manualOpen && (!canShowAutomatically || automaticIds.isEmpty())) || currentSettings == null || showDonateDialog) return
+    if ((!manualOpen && (!canShowAutomatically || automaticIds.isEmpty())) || currentSettings == null) return
 
     val snapshot = previewSnapshot
     fun markAutomaticBatchConsumed() {
@@ -314,14 +302,6 @@ internal fun UpdateHighlightsHost(
             UpdateHighlightAction.PREVIEW_CMF -> {
                 previewSnapshot = currentSettings
                 message = null
-            }
-            UpdateHighlightAction.OPEN_DONATE -> {
-                markAutomaticBatchConsumed()
-                automaticIds = ""
-                previewSnapshot = null
-                applied = false
-                message = null
-                showDonateDialog = true
             }
             else -> {
                 dismiss()
@@ -639,7 +619,6 @@ private fun resolveUpdateHighlightIcon(feature: UpdateHighlight): ImageVector = 
     UpdateHighlightIcon.SEARCH -> rememberSettingsSemanticIcon(SettingsIconRole.PRIVACY_SEARCH_RECOMMENDATION)
     UpdateHighlightIcon.SWIPE_COLLAPSE -> rememberSettingsSemanticIcon(SettingsIconRole.HOME_HEADER_COLLAPSE)
     null -> when (feature.action) {
-        UpdateHighlightAction.OPEN_DONATE -> Icons.Outlined.FavoriteBorder
         UpdateHighlightAction.OPEN_PLUGINS_SETTINGS -> Icons.Outlined.Speed
         UpdateHighlightAction.OPEN_DOWNLOAD_LIST -> Icons.Outlined.Download
         UpdateHighlightAction.OPEN_ICON_SETTINGS,

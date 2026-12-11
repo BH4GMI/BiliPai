@@ -187,9 +187,6 @@ fun SettingsScreen(
     var showLogExportDialog by remember { mutableStateOf(false) }
     var showPathDialog by remember { mutableStateOf(false) }
     var showImageSavePathDialog by remember { mutableStateOf(false) }
-    // [新增] 打赏对话框
-    var showDonateDialog by remember { mutableStateOf(false) }
-    val donationOrigin = remember { DonationDialogOrigin() }
     var showReleaseDisclaimerDialog by remember { mutableStateOf(false) }
     var isCheckingUpdate by remember { mutableStateOf(false) }
     var updateStatusText by remember { mutableStateOf(context.getString(R.string.settings_update_tap_to_check)) }
@@ -740,8 +737,6 @@ fun SettingsScreen(
         )
     }
 
-    DonateDialog(visible = showDonateDialog, origin = donationOrigin, onDismiss = { showDonateDialog = false })
-
     if (showReleaseDisclaimerDialog) {
         ReleaseChannelDisclaimerDialog(
             onDismiss = { showReleaseDisclaimerDialog = false },
@@ -787,7 +782,6 @@ fun SettingsScreen(
         showPathDialog = showPathDialog,
         showImageSavePathDialog = showImageSavePathDialog,
         showEasterEggDialog = showEasterEggDialog,
-        showDonateDialog = showDonateDialog,
         showReleaseDisclaimerDialog = showReleaseDisclaimerDialog,
         showUpdateResult = updateCheckResult != null,
         showChangelogResult = changelogCheckResult != null,
@@ -807,7 +801,6 @@ fun SettingsScreen(
                 showEasterEggDialog = false
                 versionClickCount = 0
             }
-            SettingsBackTarget.DONATE_DIALOG -> showDonateDialog = false
             SettingsBackTarget.RELEASE_DISCLAIMER_DIALOG -> showReleaseDisclaimerDialog = false
             SettingsBackTarget.UPDATE_RESULT -> updateCheckResult = null
             SettingsBackTarget.CHANGELOG_RESULT -> changelogCheckResult = null
@@ -817,7 +810,6 @@ fun SettingsScreen(
     // 页面跳转逻辑
     CompositionLocalProvider(
         LocalSettingsLiquidGlassEnabled provides com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled,
-        LocalDonationDialogOrigin provides donationOrigin,
     ) {
         // Layout Switching
         // 底栏从导航内容层采样，顶栏由设置脚手架提供自己的来源。
@@ -875,7 +867,6 @@ fun SettingsScreen(
                             SettingsManager.setAutoCacheClearThresholdGb(context, thresholdGb)
                         }
                     },
-                    onDonateClick = { showDonateDialog = true },
                     onOpenLinksClick = onOpenLinksAction,
                     onBlockedListClick = onBlockedListClick,
                     onCommentFraudHistoryClick = onCommentFraudHistoryClick,
@@ -1066,7 +1057,6 @@ private fun MobileSettingsNavLayout(
     onClearCacheClick: () -> Unit,
     onAutoCacheClearIntervalChange: (SettingsManager.AutoCacheClearInterval) -> Unit,
     onAutoCacheClearThresholdChange: (Int) -> Unit,
-    onDonateClick: () -> Unit,
     onOpenLinksClick: () -> Unit,
     onBlockedListClick: () -> Unit,
     onCommentFraudHistoryClick: () -> Unit,
@@ -1165,7 +1155,6 @@ private fun MobileSettingsNavLayout(
         onTelegramClick = onTelegramClick,
         onTelegramGroupClick = onTelegramGroupClick,
         onTwitterClick = onTwitterClick,
-        onDonateClick = onDonateClick,
         onDisclaimerClick = onDisclaimerClick,
         onLicenseClick = onLicenseClick,
         onVerificationClick = onVerificationClick,
@@ -1254,7 +1243,6 @@ private fun MobileSettingsNavLayout(
                         SettingsRootCategoryListSection(
                             categories = sectionOrder,
                             onCategoryClick = onCategoryClick,
-                            onDonateClick = onDonateClick,
                         )
                     }
                 }

@@ -4662,6 +4662,25 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
         }
     }
 
+    private val KEY_PORTRAIT_COLLAPSE_DEFAULT_UPGRADED =
+        booleanPreferencesKey("portrait_collapse_default_upgraded")
+
+    internal suspend fun upgradePortraitCollapseDefault(context: Context) {
+        if (context.settingsDataStore.data.first()[KEY_PORTRAIT_COLLAPSE_DEFAULT_UPGRADED] == true) return
+        context.settingsDataStore.edit { preferences ->
+            if (preferences[KEY_PORTRAIT_COLLAPSE_DEFAULT_UPGRADED] == true) return@edit
+            if (preferences[KEY_PORTRAIT_PLAYER_COLLAPSE_MODE] == PortraitPlayerCollapseMode.OFF.value &&
+                preferences[KEY_SWIPE_HIDE_PLAYER] == false &&
+                preferences[KEY_PAUSE_ON_PLAYER_COLLAPSE] == true
+            ) {
+                preferences[KEY_PORTRAIT_PLAYER_COLLAPSE_MODE] = PortraitPlayerCollapseMode.INTRO_ONLY.value
+                preferences[KEY_SWIPE_HIDE_PLAYER] = true
+                preferences[KEY_PAUSE_ON_PLAYER_COLLAPSE] = false
+            }
+            preferences[KEY_PORTRAIT_COLLAPSE_DEFAULT_UPGRADED] = true
+        }
+    }
+
     /** Marks the bundled first-install profile as having supplied the current visual defaults. */
     suspend fun markHomeVisualDefaultsCurrent(context: Context) {
         context.settingsDataStore.edit { preferences ->

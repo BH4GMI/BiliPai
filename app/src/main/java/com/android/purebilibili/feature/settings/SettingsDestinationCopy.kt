@@ -162,10 +162,6 @@ internal fun settingsDestinationCopy(target: SettingsSearchTarget): SettingsDest
         title = localizedString(R.string.w16a_dest_open_links, "默认打开链接"),
         summary = localizedString(R.string.w16a_dest_open_links_sub, "用 BiliPai 打开 B 站链接"),
     )
-    SettingsSearchTarget.DONATE -> SettingsDestinationCopy(
-        title = localizedString(R.string.w16a_dest_donate, "打赏作者"),
-        summary = localizedString(R.string.w16a_dest_donate_sub, "支持项目后续持续开发和维护"),
-    )
     SettingsSearchTarget.TELEGRAM -> SettingsDestinationCopy(
         title = localizedString(R.string.w16a_dest_telegram, "Telegram 频道 / 交流群"),
         summary = "@bilipai666 · @bilipai888",

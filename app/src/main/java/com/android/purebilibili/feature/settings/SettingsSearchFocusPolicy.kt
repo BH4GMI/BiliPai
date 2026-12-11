@@ -333,7 +333,6 @@ internal fun resolveSettingsSceneDetailFocus(
     SettingsSearchTarget.KEYBOARD_SHORTCUTS,
     SettingsSearchTarget.GAMEPAD_CONTROL,
     SettingsSearchTarget.OPEN_LINKS,
-    SettingsSearchTarget.DONATE,
     SettingsSearchTarget.TELEGRAM,
     SettingsSearchTarget.TWITTER,
     SettingsSearchTarget.DISCLAIMER -> null

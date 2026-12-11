@@ -515,14 +515,16 @@ class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCa
         // 保证最终生效的是内置 profile 的取值,与旧的同步路径语义一致。
         if (PureApplicationRuntimeConfig.shouldBlockStartupForHomeVisualDefaultsMigration()) {
             runBlocking(Dispatchers.IO) {
-                SettingsShareService(this@PureApplication)
-                    .applyBundledDefaultIfNeeded()
+                val settingsShare = SettingsShareService(this@PureApplication)
+                settingsShare.applyBundledDefaultIfNeeded()
+                settingsShare.upgradeCustomizedDefaults()
                 SettingsManager.ensureHomeVisualDefaults(this@PureApplication)
             }
         } else {
             AppScope.ioScope.launch {
-                SettingsShareService(this@PureApplication)
-                    .applyBundledDefaultIfNeeded()
+                val settingsShare = SettingsShareService(this@PureApplication)
+                settingsShare.applyBundledDefaultIfNeeded()
+                settingsShare.upgradeCustomizedDefaults()
                 SettingsManager.ensureHomeVisualDefaults(this@PureApplication)
             }
         }

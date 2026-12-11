@@ -449,8 +449,6 @@
     <string name="w16a_dest_kbd_sub">Quickly open search and switch tabs with a hardware keyboard</string>
     <string name="w16a_dest_open_links">Open Links by Default</string>
     <string name="w16a_dest_open_links_sub">Open Bilibili links directly in BiliPai</string>
-    <string name="w16a_dest_donate">Support the Author</string>
-    <string name="w16a_dest_donate_sub">Support ongoing development and maintenance</string>
     <string name="w16a_dest_telegram">Telegram Channel / Group</string>
     <string name="w16a_dest_disclaimer">Release Channels</string>
     <string name="w16a_dest_disclaimer_sub">GitHub · Telegram channels &amp; groups</string>
@@ -912,7 +910,6 @@
     <string name="w16a_hl_dyn_bar_clean_d">Repost, comment, and like actions display icons alongside existing non-zero counts cleanly.</string>
     <string name="w16a_hl_dm_alpha_fix_t">Danmaku Opacity Preserved on Resize</string>
     <string name="w16a_hl_dm_alpha_fix_d">Fixed an issue where overlay danmaku could lose user opacity settings after window layout changes.</string>
-    <string name="w16a_hl_donate_up_t">Improved Donation Experience</string>
     <string name="w16a_hl_upd_dlg_btn_t">Full Close Button on Tablet Update Dialog</string>
     <string name="w16a_hl_upd_dlg_btn_d">Bottom dialog buttons adapt cleanly to font height while release notes scroll independently.</string>
     <string name="w16a_hl_home_src_mix_t">Multi-Source Home Feed &amp; PC Feed Support</string>
@@ -921,10 +918,8 @@
     <string name="w16a_hl_up_av_backfill_d">Automatically fetches and caches missing creator avatars on feed and hot cards when \"Show Creator Avatars\" is enabled.</string>
     <string name="w16a_hl_hot_subtab_t">Smoother Popular Sub-Tab Paging</string>
     <string name="w16a_hl_hot_subtab_d">Pinned popular filter tabs sync smoothly across Hot, Rankings, Weekly Picks, and Must-Watch.</string>
-    <string name="w16a_hl_donate_badge">Support</string>
     <string name="w16a_hl_pb_diag_rpt_t">Copyable Playback Diagnostic Reports</string>
     <string name="w16a_hl_pb_diag_rpt_d">Inspect and copy structured diagnostic reports directly from playback errors to troubleshoot network or stream issues.</string>
-    <string name="w16a_hl_open_donate_btn">Support Us</string>
     <string name="w16a_hl_lg_menu_clean_t">Cleaner Liquid Glass Submenu Transitions</string>
     <string name="w16a_hl_lg_menu_clean_d">Cleanly unmounts previous menu layers during submenu transitions to prevent overlap or stray taps.</string>
     <string name="w16a_hl_emo_badge_fix_t">Comment Emoji Bar &amp; Live Fan Badge Fixes</string>
@@ -953,7 +948,6 @@
     <string name="w16a_hl_notif_icon_d">Messages, push alerts, and media notifications reflect the status-bar icon of your selected launcher icon.</string>
     <string name="w16a_hl_sb_local_t">On-Device Segment Detection in SponsorBlock</string>
     <string name="w16a_hl_sb_local_d">Pick Community, Local, or Hybrid mode to infer skippable segments from chapters, comments, and subtitles.</string>
-    <string name="w16a_hl_donate_up_d">Thank you for supporting BiliPai!</string>
     <string name="w16a_hl_cmf_applied">New Palette Applied</string>
     <string name="w16a_hl_cmf_preview">Preview CMF Palette</string>
     <string name="w16a_hl_cmf_enabled_msg">Standard · Cmf · SPEC_2026 is now active. You can choose other palettes anytime in Appearance.</string>

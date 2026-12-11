@@ -42,7 +42,6 @@ private val settingsFunctionIconColors: Map<String, Color> by lazy {
         }
         resolveSettingsRootCategoryOrder().forEach { category -> put(category.title, settingsCategoryIconColor(category)) }
         // 首页入口使用独立色组；同一入口在搜索与侧栏保持一致。
-        put(settingsDestinationCopy(SettingsSearchTarget.DONATE).title, AppPreferenceIconPalette[5])
     }
 }
 

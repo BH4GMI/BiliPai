@@ -109,6 +109,18 @@ class SettingsShareService(private val context: Context) : SettingsShareServiceC
         }
     }
 
+    internal suspend fun upgradeCustomizedDefaults() {
+        SettingsManager.upgradePortraitCollapseDefault(context)
+        val previousDefault = com.android.purebilibili.core.store.DEFAULT_APP_ICON_KEY
+        val cachedIcon = SettingsManager.getAppIconSync(context)
+        val savedIcon = context.settingsDataStore.data.first()[SettingsManager.KEY_APP_ICON]
+        val upgradedIcon = savedIcon ?: ("icon_bilipai_white".takeIf { cachedIcon == previousDefault } ?: cachedIcon)
+        if (savedIcon == null || cachedIcon != upgradedIcon) {
+            SettingsManager.setAppIcon(context, upgradedIcon)
+            com.android.purebilibili.core.store.syncAppLauncherIcon(context, applyImmediately = true)
+        }
+    }
+
     suspend fun createExportArtifact(
         profileName: String = DEFAULT_SETTINGS_SHARE_PROFILE_NAME,
         includeDeviceDebug: Boolean = true,

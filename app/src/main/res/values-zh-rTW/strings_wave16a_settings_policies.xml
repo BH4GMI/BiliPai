@@ -449,8 +449,6 @@
     <string name="w16a_dest_kbd_sub">外接鍵盤時快速開啟搜尋與切換底列項目</string>
     <string name="w16a_dest_open_links">預設開啟連結</string>
     <string name="w16a_dest_open_links_sub">使用 BiliPai 開啟 B 站連結</string>
-    <string name="w16a_dest_donate">贊助作者</string>
-    <string name="w16a_dest_donate_sub">支持專案後續持續開發與維護</string>
     <string name="w16a_dest_telegram">Telegram 頻道 / 交流群</string>
     <string name="w16a_dest_disclaimer">發佈管道聲明</string>
     <string name="w16a_dest_disclaimer_sub">GitHub · Telegram 頻道與群組</string>
@@ -912,7 +910,6 @@
     <string name="w16a_hl_dyn_bar_clean_d">轉發、評論與按讚僅顯示圖示與已有數量。</string>
     <string name="w16a_hl_dm_alpha_fix_t">彈幕保留已設透明度</string>
     <string name="w16a_hl_dm_alpha_fix_d">修復獨立彈幕層於視窗佈局變化後可能遺失透明度的問題。</string>
-    <string name="w16a_hl_donate_up_t">支持與贊助體驗升級</string>
     <string name="w16a_hl_upd_dlg_btn_t">大螢幕更新彈窗完整顯示關閉按鈕</string>
     <string name="w16a_hl_upd_dlg_btn_d">底部按鈕依文字高度調整，更新要點仍可獨立捲動。</string>
     <string name="w16a_hl_home_src_mix_t">首頁推薦支援多來源混排與 PC 端來源</string>
@@ -921,10 +918,8 @@
     <string name="w16a_hl_up_av_backfill_d">開啟「顯示 UP 主頭像」後自動為缺少頭像的推薦與熱門卡片補全並快取頭像。</string>
     <string name="w16a_hl_hot_subtab_t">熱門子分類滑動切換更順滑</string>
     <string name="w16a_hl_hot_subtab_d">子分類切換列固定懸浮於頁頂並隨滑動進度聯動指示器，左右切換不再錯位。</string>
-    <string name="w16a_hl_donate_badge">贊助支持</string>
     <string name="w16a_hl_pb_diag_rpt_t">播放異常支援複製診斷報告</string>
     <string name="w16a_hl_pb_diag_rpt_d">播放遇到異常時可直接檢視並複製診斷報告，方便定位網路與播放問題。</string>
-    <string name="w16a_hl_open_donate_btn">開啟贊助</string>
     <string name="w16a_hl_lg_menu_clean_t">液態玻璃多級選單切換更乾淨</string>
     <string name="w16a_hl_lg_menu_clean_d">進入或返回子級選單時及時卸載上一層內容，避免切換瞬間重疊繪製與誤觸。</string>
     <string name="w16a_hl_emo_badge_fix_t">評論表情列與直播粉絲牌修復</string>
@@ -953,7 +948,6 @@
     <string name="w16a_hl_notif_icon_d">訊息、推播與背景播放通知使用所選應用程式圖示對應的狀態列小圖示。</string>
     <string name="w16a_hl_sb_local_t">空降助手支援本機辨識</string>
     <string name="w16a_hl_sb_local_d">可選社群、本機或混合資料來源，從章節、評論、字幕等線索辨識可跳過片段。</string>
-    <string name="w16a_hl_donate_up_d">感謝您的支持！</string>
     <string name="w16a_hl_cmf_applied">已套用新配色</string>
     <string name="w16a_hl_cmf_preview">預覽 CMF 配色</string>
     <string name="w16a_hl_cmf_enabled_msg">已啟用 Standard · Cmf · SPEC_2026。可隨時於外觀設定選擇其他配色。</string>

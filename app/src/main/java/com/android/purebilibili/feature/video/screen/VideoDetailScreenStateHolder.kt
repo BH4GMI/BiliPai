@@ -206,7 +206,6 @@ import com.android.purebilibili.feature.video.subtitle.resolveSubtitlePreference
 import com.android.purebilibili.core.ui.components.AppButton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 //  共享元素过渡
 import androidx.compose.animation.ExperimentalSharedTransitionApi
@@ -5000,9 +4999,20 @@ private fun VideoDetailFullscreenPositionRestore(
     isFullscreenMode: Boolean,
     pendingFullscreenPositionRestoreMs: MutableLongState,
 ) {
+    val readyToRestore = remember(player) { mutableStateOf(false) }
     // 原生与玻璃共用：结束或新的 seek 已取代切屏前的位置，不能再用旧进度覆盖重播。
     DisposableEffect(player, currentBvid, playbackTargetCid) {
+        fun updateReadiness() {
+            readyToRestore.value = player.mediaItemCount > 0 && player.playbackState == Player.STATE_READY
+        }
+
         val listener = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) {
+                if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED)) {
+                    updateReadiness()
+                }
+            }
+
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
                     pendingFullscreenPositionRestoreMs.longValue = -1L
@@ -5020,39 +5030,32 @@ private fun VideoDetailFullscreenPositionRestore(
             }
         }
         player.addListener(listener)
+        updateReadiness()
         onDispose { player.removeListener(listener) }
     }
     LaunchedEffect(isFullscreenMode, player, currentBvid, playbackTargetCid) {
         val restorePositionMs = pendingFullscreenPositionRestoreMs.longValue
         if (restorePositionMs <= 0L) return@LaunchedEffect
 
-        kotlinx.coroutines.withTimeoutOrNull(3_000L) {
-            while (isActive) {
-                if (
-                    pendingFullscreenPositionRestoreMs.longValue != restorePositionMs ||
-                    player.playbackState == Player.STATE_ENDED
-                ) {
-                    break
-                }
-                if (
-                    player.mediaItemCount > 0 &&
-                    player.playbackState == Player.STATE_READY
-                ) {
-                    val currentPositionMs = player.currentPosition.coerceAtLeast(0L)
-                    if (currentPositionMs + 750L < restorePositionMs) {
-                        player.seekTo(restorePositionMs)
-                        com.android.purebilibili.core.util.Logger.d(
-                            "VideoDetailScreen",
-                            "Restored playback position after fullscreen change: " +
-                                "${currentPositionMs}ms -> ${restorePositionMs}ms"
-                        )
-                    }
-                    break
-                }
-                kotlinx.coroutines.delay(32L)
+        val ready = kotlinx.coroutines.withTimeoutOrNull(3_000L) {
+            snapshotFlow {
+                val stillPending = pendingFullscreenPositionRestoreMs.longValue == restorePositionMs
+                stillPending to readyToRestore.value
+            }.first { (stillPending, playerReady) -> !stillPending || playerReady }
+        }
+        if (pendingFullscreenPositionRestoreMs.longValue != restorePositionMs) return@LaunchedEffect
+        pendingFullscreenPositionRestoreMs.longValue = -1L
+        if (ready?.second == true && player.mediaItemCount > 0 && player.playbackState == Player.STATE_READY) {
+            val currentPositionMs = player.currentPosition.coerceAtLeast(0L)
+            if (currentPositionMs + 750L < restorePositionMs) {
+                player.seekTo(restorePositionMs)
+                com.android.purebilibili.core.util.Logger.d(
+                    "VideoDetailScreen",
+                    "Restored playback position after fullscreen change: " +
+                        "${currentPositionMs}ms -> ${restorePositionMs}ms"
+                )
             }
         }
-        pendingFullscreenPositionRestoreMs.longValue = -1L
     }
 }
 

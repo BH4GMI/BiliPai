@@ -11,7 +11,6 @@ internal const val MAX_RELEASE_HIGHLIGHTS = 9
 
 internal enum class UpdateHighlightAction {
     PREVIEW_CMF,
-    OPEN_DONATE,
     OPEN_PLUGINS_SETTINGS,
     OPEN_DOWNLOAD_LIST,
     OPEN_ICON_SETTINGS,
@@ -76,7 +75,6 @@ internal data class UpdateHighlight(
  * Each release adds entries tagged with its `introducedVersionCode` (matching `app/build.gradle.kts`).
  * `latestReleaseHighlights(versionCode)` always resolves only the highest `introducedVersionCode <= versionCode`,
  * so every new version automatically replaces the previous release's preview cards.
- * 每版的赞赏入口默认放在第一位。只有点击「支持作者」时才打开赞赏弹窗。
  */
 internal val updateHighlightCatalog: List<UpdateHighlight>
     get() = listOf(
@@ -88,15 +86,6 @@ internal val updateHighlightCatalog: List<UpdateHighlight>
         action = UpdateHighlightAction.PREVIEW_CMF,
         badge = localizedString(R.string.w16a_hl_cmf_badge, "主题配色"),
         actionLabel = localizedString(R.string.w16a_hl_preview_cmf_btn, "预览配色"),
-    ),
-    UpdateHighlight(
-        id = "donate_qr_refresh_617",
-        introducedVersionCode = 617,
-        title = localizedString(R.string.w16a_hl_donate_up_t, "支持与赞赏体验升级"),
-        description = localizedString(R.string.w16a_hl_donate_up_d, "感谢您的支持！"),
-        action = UpdateHighlightAction.OPEN_DONATE,
-        badge = localizedString(R.string.w16a_hl_donate_badge, "赞赏支持"),
-        actionLabel = localizedString(R.string.w16a_hl_open_donate_btn, "打开赞赏"),
     ),
     UpdateHighlight(
         id = "cdn_parallel_chunk_617",
@@ -169,15 +158,6 @@ internal val updateHighlightCatalog: List<UpdateHighlight>
         action = UpdateHighlightAction.OPEN_APPEARANCE_SETTINGS,
         badge = localizedString(R.string.w16a_hl_app_exp_badge, "外观体验"),
         actionLabel = localizedString(R.string.w16a_hl_app_settings_btn, "外观设置"),
-    ),
-    UpdateHighlight(
-        id = "donate_qr_refresh_619",
-        introducedVersionCode = 619,
-        title = localizedString(R.string.w16a_hl_donate_up_t, "支持与赞赏体验升级"),
-        description = localizedString(R.string.w16a_hl_donate_up_d, "感谢您的支持！"),
-        action = UpdateHighlightAction.OPEN_DONATE,
-        badge = localizedString(R.string.w16a_hl_donate_badge, "赞赏支持"),
-        actionLabel = localizedString(R.string.w16a_hl_open_donate_btn, "打开赞赏"),
     ),
     UpdateHighlight(
         id = "mini_player_polish_619",
@@ -1265,16 +1245,6 @@ internal val updateHighlightCatalog: List<UpdateHighlight>
         icon = UpdateHighlightIcon.PALETTE,
     ),
     UpdateHighlight(
-        id = "support_author_polish_652",
-        introducedVersionCode = 652,
-        title = localizedString(R.string.release652_hl_support_author_t, "支持作者继续打磨应用"),
-        description = localizedString(R.string.release652_hl_support_author_d, "如果 BiliPai 对你有帮助，欢迎在赞赏页面支持作者继续打磨应用体验。"),
-        action = UpdateHighlightAction.OPEN_DONATE,
-        badge = localizedString(R.string.release652_hl_support_author_badge, "赞赏支持"),
-        actionLabel = localizedString(R.string.release652_hl_support_author_action, "支持作者"),
-        icon = UpdateHighlightIcon.FAVORITE,
-    ),
-    UpdateHighlight(
         id = "global_phosphor_icons_652",
         introducedVersionCode = 652,
         title = localizedString(R.string.release652_hl_phosphor_icons_t, "支持全局 Phosphor 图标字形"),
@@ -1303,16 +1273,6 @@ internal val updateHighlightCatalog: List<UpdateHighlight>
         title = localizedString(R.string.release652_hl_fullscreen_portrait_t, "全屏视口与竖屏上滑缩小修复"),
         description = localizedString(R.string.release652_hl_fullscreen_portrait_d, "修复平板与手机竖屏全屏画面尺寸偏移、窄屏底栏提示重叠，以及竖屏上滑缩小误触发横屏暂停缩小的问题。"),
         icon = UpdateHighlightIcon.PLAY_CIRCLE,
-    ),
-    UpdateHighlight(
-        id = "support_author_polish_654",
-        introducedVersionCode = 654,
-        title = localizedString(R.string.release653_hl_support_author_t, "支持作者继续打磨应用"),
-        description = localizedString(R.string.release653_hl_support_author_d, "如果 BiliPai 对你有帮助，欢迎在赞赏页面支持作者继续打磨应用体验。"),
-        action = UpdateHighlightAction.OPEN_DONATE,
-        badge = localizedString(R.string.release653_hl_support_author_badge, "赞赏支持"),
-        actionLabel = localizedString(R.string.release653_hl_support_author_action, "支持作者"),
-        icon = UpdateHighlightIcon.FAVORITE,
     ),
     UpdateHighlight(
         id = "card_transition_motion_654",
@@ -1355,16 +1315,6 @@ internal val updateHighlightCatalog: List<UpdateHighlight>
         icon = UpdateHighlightIcon.SWIPE_COLLAPSE,
     ),
     UpdateHighlight(
-        id = "support_author_polish_655",
-        introducedVersionCode = 655,
-        title = localizedString(R.string.release653_hl_support_author_t, "支持作者继续打磨应用"),
-        description = localizedString(R.string.release653_hl_support_author_d, "如果 BiliPai 对你有帮助，欢迎在赞赏页面支持作者继续打磨应用体验。"),
-        action = UpdateHighlightAction.OPEN_DONATE,
-        badge = localizedString(R.string.release653_hl_support_author_badge, "赞赏支持"),
-        actionLabel = localizedString(R.string.release653_hl_support_author_action, "支持作者"),
-        icon = UpdateHighlightIcon.FAVORITE,
-    ),
-    UpdateHighlight(
         id = "sleep_reminder_655",
         introducedVersionCode = 655,
         title = localizedString(R.string.release655_hl_sleep_reminder_t, "首页夜间睡眠提醒"),
@@ -1400,16 +1350,6 @@ internal val updateHighlightCatalog: List<UpdateHighlight>
         icon = UpdateHighlightIcon.WIDGETS,
     ),
     UpdateHighlight(
-        id = "support_author_polish_656",
-        introducedVersionCode = 656,
-        title = localizedString(R.string.release653_hl_support_author_t, "支持作者继续打磨应用"),
-        description = localizedString(R.string.release653_hl_support_author_d, "如果 BiliPai 对你有帮助，欢迎在赞赏页面支持作者继续打磨应用体验。"),
-        action = UpdateHighlightAction.OPEN_DONATE,
-        badge = localizedString(R.string.release653_hl_support_author_badge, "赞赏支持"),
-        actionLabel = localizedString(R.string.release653_hl_support_author_action, "支持作者"),
-        icon = UpdateHighlightIcon.FAVORITE,
-    ),
-    UpdateHighlight(
         id = "phone_landscape_orientation_policy_656",
         introducedVersionCode = 656,
         title = localizedString(R.string.release656_hl_landscape_policy_t, "手机全局横屏 UI 与方向策略"),
@@ -1434,16 +1374,6 @@ internal val updateHighlightCatalog: List<UpdateHighlight>
         title = localizedString(R.string.release656_hl_episode_rebound_t, "合集与分 P 列表边界回弹动效"),
         description = localizedString(R.string.release656_hl_episode_rebound_d, "点击合集与分 P 列表中的回顶、回底快速定位按钮后，增加边界弹簧回弹反馈。"),
         icon = UpdateHighlightIcon.CHAPTER_SEGMENTS,
-    ),
-    UpdateHighlight(
-        id = "support_author_polish_657",
-        introducedVersionCode = 657,
-        title = localizedString(R.string.release653_hl_support_author_t, "支持作者继续打磨应用"),
-        description = localizedString(R.string.release653_hl_support_author_d, "如果 BiliPai 对你有帮助，欢迎在赞赏页面支持作者继续打磨应用体验。"),
-        action = UpdateHighlightAction.OPEN_DONATE,
-        badge = localizedString(R.string.release653_hl_support_author_badge, "赞赏支持"),
-        actionLabel = localizedString(R.string.release653_hl_support_author_action, "支持作者"),
-        icon = UpdateHighlightIcon.FAVORITE,
     ),
     UpdateHighlight(
         id = "playback_refresh_peak_657",
@@ -1496,19 +1426,7 @@ internal val updateHighlightCatalog: List<UpdateHighlight>
 ) + communityReleaseHighlights(658) + communityReleaseHighlights(659) + communityReleaseHighlights(660) +
     release0129Highlights(661) + release0129Highlights(662)
 
-private fun supportAuthorHighlight(versionCode: Int): UpdateHighlight = UpdateHighlight(
-    id = "support_author_polish_$versionCode",
-    introducedVersionCode = versionCode,
-    title = localizedString(R.string.release653_hl_support_author_t, "支持作者继续打磨应用"),
-    description = localizedString(R.string.release653_hl_support_author_d, "如果 BiliPai 对你有帮助，欢迎在赞赏页面支持作者继续打磨应用体验。"),
-    action = UpdateHighlightAction.OPEN_DONATE,
-    badge = localizedString(R.string.release653_hl_support_author_badge, "赞赏支持"),
-    actionLabel = localizedString(R.string.release653_hl_support_author_action, "支持作者"),
-    icon = UpdateHighlightIcon.FAVORITE,
-)
-
 private fun release0129Highlights(versionCode: Int): List<UpdateHighlight> = listOfNotNull(
-    supportAuthorHighlight(versionCode),
     if (versionCode >= 662) UpdateHighlight(
         id = "glass_search_suggestions_$versionCode",
         introducedVersionCode = versionCode,
@@ -1568,7 +1486,6 @@ private fun release0129Highlights(versionCode: Int): List<UpdateHighlight> = lis
 )
 
 private fun communityReleaseHighlights(versionCode: Int): List<UpdateHighlight> = listOf(
-    supportAuthorHighlight(versionCode),
     UpdateHighlight(
         id = "playback_$versionCode",
         introducedVersionCode = versionCode,
@@ -1714,7 +1631,6 @@ internal fun isHomeRouteForAutomaticHighlights(
 
 internal fun canPreviewUpdateHighlight(highlight: UpdateHighlight, settings: AppThemeSettings): Boolean = when (highlight.action) {
     UpdateHighlightAction.PREVIEW_CMF -> settings.uiStyle == AppUiStyle.MATERIAL3 && settings.md3ColorSource == Md3ColorSource.CUSTOM
-    UpdateHighlightAction.OPEN_DONATE,
     UpdateHighlightAction.OPEN_PLUGINS_SETTINGS,
     UpdateHighlightAction.OPEN_DOWNLOAD_LIST,
     UpdateHighlightAction.OPEN_ICON_SETTINGS,
@@ -1736,7 +1652,6 @@ internal fun canPreviewUpdateHighlight(highlight: UpdateHighlight, settings: App
 internal fun isUpdateHighlightAlreadyEnabled(highlight: UpdateHighlight, settings: AppThemeSettings): Boolean = when (highlight.action) {
     UpdateHighlightAction.PREVIEW_CMF -> canPreviewUpdateHighlight(highlight, settings) &&
         !settings.seedPaletteStyle.enabled && settings.colorStyle is PaletteStyle.Cmf
-    UpdateHighlightAction.OPEN_DONATE,
     UpdateHighlightAction.OPEN_PLUGINS_SETTINGS,
     UpdateHighlightAction.OPEN_DOWNLOAD_LIST,
     UpdateHighlightAction.OPEN_ICON_SETTINGS,

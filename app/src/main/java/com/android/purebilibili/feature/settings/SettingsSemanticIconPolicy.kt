@@ -77,7 +77,6 @@ internal enum class SettingsIconRole(
     GAMEPAD_CONTROL(R.drawable.ms_sports_esports_24),
     VIDEO_COMPANION(R.drawable.ic_settings_video_split_24),
     OPEN_LINKS(R.drawable.ms_link_24, R.drawable.ph_link_24),
-    DONATE(R.drawable.ms_card_giftcard_24, R.drawable.ph_gift_24),
     DISCLAIMER(R.drawable.ms_warning_amber_24, R.drawable.ph_warning_24),
     RELEASE_CHANNEL(R.drawable.ms_rocket_24, R.drawable.ph_rocket_launch_24),
     CRASH_TRACKING(R.drawable.ms_bug_report_24, R.drawable.ph_bug_24),
@@ -515,7 +514,6 @@ internal fun resolveSettingsSearchTargetIconRole(
     SettingsSearchTarget.KEYBOARD_SHORTCUTS -> SettingsIconRole.KEYBOARD_SHORTCUTS
     SettingsSearchTarget.GAMEPAD_CONTROL -> SettingsIconRole.GAMEPAD_CONTROL
     SettingsSearchTarget.OPEN_LINKS -> SettingsIconRole.OPEN_LINKS
-    SettingsSearchTarget.DONATE -> SettingsIconRole.DONATE
     SettingsSearchTarget.TELEGRAM -> SettingsIconRole.OPEN_LINKS
     SettingsSearchTarget.TWITTER -> SettingsIconRole.OPEN_LINKS
     SettingsSearchTarget.DISCLAIMER -> SettingsIconRole.DISCLAIMER

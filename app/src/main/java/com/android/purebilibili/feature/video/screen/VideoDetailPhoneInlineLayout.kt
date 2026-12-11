@@ -287,6 +287,7 @@ internal fun BoxScope.VideoDetailPhoneInlineLayout(
         useOfficialInlinePortraitDetailExperience = params.useOfficialInlinePortraitDetailExperience,
         suppressPhoneDetailBodyForDirectPortrait = params.suppressPhoneDetailBodyForDirectPortrait,
         screenHeightDp = screenHeightDp,
+        playerTopInset = playerTopInset,
         videoHeight = videoHeight,
         restoreCollapseEvents = params.commentBackToTopRestoreFlow,
     )
@@ -532,7 +533,7 @@ private fun VideoDetailPhonePlayerAmbientHost(
             lerp(expandedViewportWidth, collapsedViewportWidth, layoutCollapseProgress.value)
         }
     }
-    val usePhoneInlineAspect = !params.useOfficialInlinePortraitDetailExperience &&
+    val usePhoneInlineAspect = !params.isVerticalVideo && !params.useOfficialInlinePortraitDetailExperience &&
         !params.suppressPhoneDetailBodyForDirectPortrait && !isPhoneTheaterActive
     val entryCover = LocalVideoDetailEntryCover.current
     val defaultPreviewHeight = if (
@@ -692,7 +693,9 @@ private fun VideoDetailPhonePlayerAmbientHost(
         playerModifier = playerContainerModifier
             .fillMaxWidth()
             .then(
-                if (phonePlayerCollapse.hidePausedPlayerForComments && !expandPlayerForSharedReturn) {
+                if (params.isVerticalVideo ||
+                    (phonePlayerCollapse.hidePausedPlayerForComments && !expandPlayerForSharedReturn)
+                ) {
                     Modifier.clipToBounds()
                 } else {
                     Modifier

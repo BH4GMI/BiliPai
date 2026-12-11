@@ -11,7 +11,6 @@ internal enum class SettingsBackTarget {
     PATH_DIALOG,
     IMAGE_SAVE_PATH_DIALOG,
     EASTER_EGG_DIALOG,
-    DONATE_DIALOG,
     RELEASE_DISCLAIMER_DIALOG,
     UPDATE_RESULT,
     CHANGELOG_RESULT,
@@ -86,7 +85,6 @@ internal fun resolveSettingsBackTarget(
     showPathDialog: Boolean = false,
     showImageSavePathDialog: Boolean = false,
     showEasterEggDialog: Boolean = false,
-    showDonateDialog: Boolean = false,
     showReleaseDisclaimerDialog: Boolean = false,
     showUpdateResult: Boolean = false,
     showChangelogResult: Boolean = false,
@@ -94,7 +92,6 @@ internal fun resolveSettingsBackTarget(
     showChangelogResult -> SettingsBackTarget.CHANGELOG_RESULT
     showUpdateResult -> SettingsBackTarget.UPDATE_RESULT
     showReleaseDisclaimerDialog -> SettingsBackTarget.RELEASE_DISCLAIMER_DIALOG
-    showDonateDialog -> SettingsBackTarget.DONATE_DIALOG
     showEasterEggDialog -> SettingsBackTarget.EASTER_EGG_DIALOG
     showImageSavePathDialog -> SettingsBackTarget.IMAGE_SAVE_PATH_DIALOG
     showPathDialog -> SettingsBackTarget.PATH_DIALOG

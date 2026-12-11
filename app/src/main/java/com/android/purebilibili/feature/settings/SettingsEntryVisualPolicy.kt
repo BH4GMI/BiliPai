@@ -85,7 +85,6 @@ private fun resolveIosSettingsEntryTint(
     SettingsSearchTarget.KEYBOARD_SHORTCUTS -> iOSBlue
     SettingsSearchTarget.GAMEPAD_CONTROL -> iOSGreen
     SettingsSearchTarget.OPEN_LINKS -> iOSTeal
-    SettingsSearchTarget.DONATE -> iOSRed
     SettingsSearchTarget.TELEGRAM -> iOSBlue
     SettingsSearchTarget.TWITTER -> iOSBlue
     SettingsSearchTarget.DISCLAIMER -> iOSBlue

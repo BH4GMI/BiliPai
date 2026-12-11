@@ -68,7 +68,6 @@ class UpdateHighlightPolicyTest {
         val currentHighlights = latestReleaseHighlights(617)
         assertEquals(
             listOf(
-                "donate_qr_refresh_617",
                 "cdn_parallel_chunk_617",
                 "offline_cache_refresh_617",
                 "custom_icon_zero_diff_617",
@@ -208,7 +207,6 @@ class UpdateHighlightPolicyTest {
     fun release622HighlightsExcludePinnedDonateAndUseDistinctSemanticIcons() {
         val highlights = latestReleaseHighlights(622)
         assertEquals(6, highlights.size)
-        assertTrue(highlights.none { it.action == UpdateHighlightAction.OPEN_DONATE })
         val icons = highlights.map { it.icon }
         assertTrue(icons.all { it != null })
         assertEquals(highlights.size, icons.toSet().size)
@@ -218,7 +216,6 @@ class UpdateHighlightPolicyTest {
     fun release623HighlightsExcludePinnedDonateAndUseDistinctSemanticIcons() {
         val highlights = latestReleaseHighlights(623)
         assertEquals(4, highlights.size)
-        assertTrue(highlights.none { it.action == UpdateHighlightAction.OPEN_DONATE })
         val icons = highlights.map { it.icon }
         assertTrue(icons.all { it != null })
         assertEquals(highlights.size, icons.toSet().size)
@@ -228,7 +225,6 @@ class UpdateHighlightPolicyTest {
     fun release624HighlightsExcludePinnedDonateAndUseDistinctSemanticIcons() {
         val highlights = latestReleaseHighlights(624)
         assertEquals(6, highlights.size)
-        assertTrue(highlights.none { it.action == UpdateHighlightAction.OPEN_DONATE })
         val icons = highlights.map { it.icon }
         assertTrue(icons.all { it != null })
         assertEquals(highlights.size, icons.toSet().size)
@@ -239,7 +235,6 @@ class UpdateHighlightPolicyTest {
         val highlights = latestReleaseHighlights(626)
         assertEquals(5, highlights.size)
         assertTrue(highlights.all { it.introducedVersionCode == 626 })
-        assertTrue(highlights.none { it.action == UpdateHighlightAction.OPEN_DONATE })
         assertEquals("一周年特别纪念版", resolveReleaseEditionLabel("0.10.7"))
         val icons = highlights.map { it.icon }
         assertTrue(icons.all { it != null })
@@ -254,9 +249,8 @@ class UpdateHighlightPolicyTest {
     }
 
     @Test
-    fun build659ShowsSupportFirstAfterUpgradingFromEither0127Build() {
+    fun build659ShowsLatestHighlightsAfterUpgradingFromEither0127Build() {
         val highlights = latestReleaseHighlights(659)
-        assertEquals(UpdateHighlightAction.OPEN_DONATE, highlights.first().action)
         assertTrue(highlights.all { it.introducedVersionCode == 659 })
 
         for (previousVersion in listOf(657, 658)) {
@@ -273,10 +267,10 @@ class UpdateHighlightPolicyTest {
     }
 
     @Test
-    fun builds661And662ShowSupportFirstEvenAfterPreviousHighlightsWereRead() {
+    fun builds661And662ShowLatestHighlightsEvenAfterPreviousHighlightsWereRead() {
         for (versionCode in listOf(661, 662)) {
             val highlights = latestReleaseHighlights(versionCode)
-            assertEquals(UpdateHighlightAction.OPEN_DONATE, highlights.first().action)
+            assertTrue(highlights.isNotEmpty())
             assertTrue(highlights.all { it.introducedVersionCode == versionCode })
             val previousCode = versionCode - 1
             val upgraded = prepareUpdateHighlights(
