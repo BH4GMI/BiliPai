@@ -76,7 +76,7 @@ internal fun rememberHomeHeaderScrollConnection(
             private var lastUserVerticalDelta = 0f
 
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (revealLocked || pagerState.isScrollInProgress || !shouldHandleHomeVerticalPreScroll(
+                if (revealLocked || !shouldHandleHomeVerticalPreScroll(
                         deltaX = available.x,
                         deltaY = available.y,
                     )
@@ -86,9 +86,10 @@ internal fun rememberHomeHeaderScrollConnection(
                 if (source == NestedScrollSource.UserInput) lastUserVerticalDelta = available.y
                 // 搜索行直接按滚动位移线性收放：不等待反向恢复判定、回顶或回弹动画，
                 // 手指走多少像素就收缩/展开多少像素，任意位置都能停在中间态。
-                if (configuration.searchCollapseEnabled) {
+                if (source == NestedScrollSource.UserInput && configuration.searchCollapseEnabled) {
                     currentOnSearchScrollDelta.value(available.y)
                 }
+                if (pagerState.isScrollInProgress) return Offset.Zero
                 val currentEntry = resolveHomeTopTabEntryOrNull(
                     topTabEntries,
                     pagerState.currentPage,

@@ -21,14 +21,14 @@
 | R12 | 要移除的是「延迟」而不是震动：怀疑动画拖沓导致震动在动画结束才触发 | 改为翻页落点确定（抬手瞬间）即触发 `ScrollBoundaryFeedback.notifyPageCommitted()`，不再等 settle 动画 | 已完成 |
 | R13 | 删除全屏上滑抽屉后仍有残留文本、说明 | 清理首次全屏手势提示、手势速查表、`tips_13` 首次使用提示、设置页条目与描述、`baseline-prof.txt` 残留 | 已完成 |
 | R14 | 压缩首页卡片间距、放大卡片 | `HomeFeedCardStylePolicy` 网格间距 6/8dp → 4dp（外边距与卡间距同源） | 已完成 |
-| R15 | 首页下滑时顶部搜索部分随手指/卡片滑动幅度连续收放（可停中间态），上拉展开 | `HomeHeaderScrollState.searchOffsetPx` 逐帧累加嵌套滚动位移，1:1 映射到搜索行高度/间距/内容位移；不再走「反向滚动才恢复/回顶恢复」判定 | 已完成 |
+| R15 | 首页下滑时顶部搜索部分随手指/卡片滑动幅度连续收放（可停中间态），上拉展开 | 内置配置默认使用「仅搜索」；首页顶栏读取独立搜索偏移，只跟随手指拖动，松手保留当前位置 | 已修正，待真机复验 |
 | R16 | 顶部栏做成不透明 | `HomeHeader` 改为单层实色底，去掉渐进模糊/渐变/半透明遮罩；液态玻璃、磨砂、原生三条路径降级为实色；首页顶栏不再传 haze/backdrop | 已完成 |
 | R17 | 底部栏听视频还是没删 | 见 R05（本条目是 R05 的复述与验收） | 已完成 |
 | R18 | 我提出的所有要求都要记录 | 本文件 + `AGENTS.md` 索引 | 已完成 |
 | R19 | 视频左右滑快进/快退只要「开始」与「松手」两次震动，不要中间刻度震动 | 横屏：删除 `shouldTriggerSeekStepHaptic` 逐段刻度，起手保留一次、提交/取消时补一次；竖屏：删除 `seekGestureHapticPolicy.update` 中间刻度，起手一次、松手一次 | 已完成 |
 | R20 | 进入 UP 主主页后下拉会出现 4 次震动，删除 | 删除 `resolveSpaceBannerZoomHapticStep` 阶梯触感（4 级）及其 `LaunchedEffect`、常量与单测 | 已完成 |
 | R21 | 删除所有遥测代码、更新检查 | 删除 Firebase Analytics/Crashlytics、`AnalyticsHelper`/`CrashReporter`/`StartupTelemetryBuffer`/`TelemetryRateLimiter`/`PlaybackTelemetryPolicy`/`DownloadTelemetry`/`UserAgreementTelemetryPolicy`/`TelemetryDisclosurePolicy` 及对应设置项与文案；删除 `feature/settings/update/**` 更新检查与下载 | 进行中 |
-| R22 | 同步上游 `jay3-yy/BiliPai`（方案 A：merge 保血统），并保持以上全部要求 | 见「上游同步」章节 | 待办 |
+| R22 | 同步上游 `jay3-yy/BiliPai`（方案 A：merge 保血统），并保持以上全部要求 | 见「上游同步」章节 | 已处理合并冲突，待真机逐条复验 |
 
 ## 上游同步
 

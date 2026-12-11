@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.settings.share
 
+import com.android.purebilibili.core.store.HomeHeaderCollapseMode
 import com.android.purebilibili.core.store.SettingsManager
 import java.io.File
 import kotlinx.serialization.json.Json
@@ -25,6 +26,13 @@ class BundledDefaultSettingsProfileTest {
             definitions = SettingsManager.getShareableSettingsEntryDefinitions(),
         )
         assertTrue(preview.skippedKeys.isEmpty(), "Unrecognized defaults: ${preview.skippedKeys}")
+    }
+
+    @Test
+    fun firstInstallCollapsesOnlyHomeSearch() {
+        val navigation = readProfile().sections.navigation
+        assertEquals(JsonPrimitive(HomeHeaderCollapseMode.SEARCH_ONLY.value), navigation["home_header_collapse_mode"])
+        assertEquals(JsonPrimitive(true), navigation["header_collapse_enabled"])
     }
 
     @Test

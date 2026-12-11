@@ -52,7 +52,7 @@ internal class HomeHeaderScrollState(
     }
 
     /**
-     * 手指/惯性位移 1:1 叠加到搜索行收放：向下滚动收缩、向上滚动展开，
+     * 手指拖动位移 1:1 叠加到搜索行收放：向下滚动收缩、向上滚动展开，
      * 任意位置都是唯一中间态；越界后钳制在两端，不做额外判定或插值。
      */
     fun followSearchScroll(deltaPx: Float, collapseDistancePx: Float) {

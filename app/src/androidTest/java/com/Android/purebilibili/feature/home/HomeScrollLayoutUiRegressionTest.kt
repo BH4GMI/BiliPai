@@ -55,7 +55,7 @@ class HomeScrollLayoutUiRegressionTest {
             CompositionLocalProvider(LocalAppUiStyle provides AppUiStyle.MATERIAL3) {
                 MaterialTheme {
                     HomeHeader(
-                        headerOffsetProvider = { 0f },
+                        searchOffsetProvider = { 0f },
                         isHeaderCollapseEnabled = false,
                         user = UserState(),
                         avatarTarget = null,
@@ -225,6 +225,12 @@ class HomeScrollLayoutUiRegressionTest {
     fun headerScrollKeepsFeedScrollUnconsumedAndHonorsRevealLock() {
         val headerOffset = mutableFloatStateOf(0f)
         val globalOffset = mutableFloatStateOf(0f)
+        val searchState = HomeHeaderScrollState(
+            mutableFloatStateOf(0f),
+            mutableFloatStateOf(0f),
+            mutableStateOf(false),
+            globalOffset,
+        )
         val revealLocked = mutableStateOf(false)
         var tabsCollapsed = false
         val bottomBarVisibility = mutableListOf<Boolean>()
@@ -253,6 +259,7 @@ class HomeScrollLayoutUiRegressionTest {
                 onHeaderOffsetChanged = { value, _ -> headerOffset.floatValue = value },
                 onTabsCollapsedChanged = { tabsCollapsed = it },
                 onBottomBarVisibleChanged = { bottomBarVisibility.add(it) },
+                onSearchScrollDelta = { searchState.followSearchScroll(it, 100f) },
             )
         }
         rule.runOnIdle {
@@ -261,6 +268,7 @@ class HomeScrollLayoutUiRegressionTest {
                 connection.onPreScroll(Offset(0f, -15f), NestedScrollSource.UserInput),
             )
             assertEquals(-15f, headerOffset.floatValue, 0f)
+            assertEquals(-15f, searchState.searchOffsetPx, 0f)
             assertTrue(tabsCollapsed)
             assertEquals(listOf(false), bottomBarVisibility)
 
@@ -287,8 +295,17 @@ class HomeScrollLayoutUiRegressionTest {
             connection.onPreScroll(Offset(0f, 30f), NestedScrollSource.UserInput)
             assertEquals(-15f, headerOffset.floatValue, 0f)
             assertEquals(1, bottomBarVisibility.size)
+            assertEquals(-15f, searchState.searchOffsetPx, 0f)
+            revealLocked.value = false
+        }
+        rule.runOnIdle {
+            connection.onPreScroll(Offset(0f, -40f), NestedScrollSource.SideEffect)
+            assertEquals(-15f, searchState.searchOffsetPx, 0f)
+            connection.onPreScroll(Offset(0f, 7f), NestedScrollSource.UserInput)
+            assertEquals(-8f, searchState.searchOffsetPx, 0f)
         }
     }
+
     @Test
     fun switchingPagesPreservesHeaderAndUsesOnlyVisiblePageRefreshState() {
         val headerOffset = mutableFloatStateOf(-40f)

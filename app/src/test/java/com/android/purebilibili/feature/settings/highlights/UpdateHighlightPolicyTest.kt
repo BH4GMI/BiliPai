@@ -273,6 +273,28 @@ class UpdateHighlightPolicyTest {
     }
 
     @Test
+    fun builds661And662ShowSupportFirstEvenAfterPreviousHighlightsWereRead() {
+        for (versionCode in listOf(661, 662)) {
+            val highlights = latestReleaseHighlights(versionCode)
+            assertEquals(UpdateHighlightAction.OPEN_DONATE, highlights.first().action)
+            assertTrue(highlights.all { it.introducedVersionCode == versionCode })
+            val previousCode = versionCode - 1
+            val upgraded = prepareUpdateHighlights(
+                history = UpdateHighlightHistory(
+                    lastVersionCode = previousCode,
+                    handledIds = latestReleaseHighlights(previousCode).map { it.id }.toSet(),
+                ),
+                currentVersionCode = versionCode,
+                isExistingInstall = true,
+            )
+            assertEquals(
+                highlights,
+                resolveAutomaticReleaseHighlights(versionCode, upgraded.pendingIds, AppThemeSettings()),
+            )
+        }
+    }
+
+    @Test
     fun build641OffersReleaseHighlightsWithDistinctIconsAndNoCdnTopics() {
         val highlights = latestReleaseHighlights(641)
         assertEquals(7, highlights.size)

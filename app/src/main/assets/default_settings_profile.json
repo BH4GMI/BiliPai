@@ -147,8 +147,8 @@
       "recommend_keep_old_content": true,
       "bottom_bar_order": "HOME,DYNAMIC,HISTORY,PROFILE",
       "bottom_bar_visible_tabs": "HOME,DYNAMIC,HISTORY,PROFILE",
-      "home_header_collapse_mode": 3,
-      "header_collapse_enabled": false,
+      "home_header_collapse_mode": 0,
+      "header_collapse_enabled": true,
       "show_pgc_timeline": false,
       "feed_api_type": 1,
       "feed_sources": "mobile"

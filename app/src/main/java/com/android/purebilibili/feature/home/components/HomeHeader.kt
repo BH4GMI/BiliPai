@@ -2426,10 +2426,431 @@ internal fun HomeHeader(
     val topTabsContent: @Composable (Dp) -> Unit = tabs@{ maxDockWidth ->
         // 高度与布局使用同一像素边界，退场仍可见时保留频道栏。
         if (!tabRowMounted) return@tabs
-        val effectiveTabShadowElevation = if (interactionBudget == HomeInteractionMotionBudget.REDUCED) {
-            AppSpacingTokens.None
-        } else tabShadowElevation
-        val renderTabs: @Composable () -> Unit = {
+        HomeHeaderTopTabsSlot(
+            maxDockWidth = maxDockWidth,
+            interactionBudget = interactionBudget,
+            tabShadowElevation = tabShadowElevation,
+            uiSkinDecoration = uiSkinDecoration,
+            topChromeLiquidGlassEnabled = topChromeLiquidGlassEnabled,
+            currentTabHeight = currentTabHeight,
+            currentTabHeightState = currentTabHeightState,
+            tabAlphaState = tabAlphaState,
+            tabContentAlphaState = tabContentAlphaState,
+            usePlainIllustratedTopTabs = usePlainIllustratedTopTabs,
+            useUnifiedTopPanel = useUnifiedTopPanel,
+            embedTopTabsInUnifiedPanel = embedTopTabsInUnifiedPanel,
+            topChromePolicy = topChromePolicy,
+            tabHorizontalPadding = tabHorizontalPadding,
+            tabVerticalPadding = tabVerticalPadding,
+            tabVerticalOffset = tabVerticalOffset,
+            topTabInnerOwnsFloatingDockShell = topTabInnerOwnsFloatingDockShell,
+            isTabFloating = isTabFloating,
+            tabShape = tabShape,
+            useTopTabBottomBarMatchedDock = useTopTabBottomBarMatchedDock,
+            topTabDockChromeRenderMode = topTabDockChromeRenderMode,
+            effectiveTabChromeRenderMode = effectiveTabChromeRenderMode,
+            hasIllustratedHeader = hasIllustratedHeader,
+            effectiveTabSurfaceColor = effectiveTabSurfaceColor,
+            topTabDockHazeState = topTabDockHazeState,
+            hazeState = hazeState,
+            miuixBackdrop = miuixBackdrop,
+            liquidStyle = liquidStyle,
+            liquidGlassTuning = liquidGlassTuning,
+            bottomBarLiquidGlassPreset = bottomBarLiquidGlassPreset,
+            motionTier = motionTier,
+            tabChromeMotionPolicy = tabChromeMotionPolicy,
+            forceLowBlurBudget = forceLowBlurBudget,
+            tabBorderAlpha = tabBorderAlpha,
+            isLightMode = isLightMode,
+            tabChromeRenderMode = tabChromeRenderMode,
+            topTabsVisible = topTabsVisible,
+            isTopTabsManualCollapseEnabled = isTopTabsManualCollapseEnabled,
+            isHeaderCollapseEnabled = isHeaderCollapseEnabled,
+            isTopTabsAutoCollapseEnabled = isTopTabsAutoCollapseEnabled,
+            topTabsCollapsed = topTabsCollapsed,
+            returnTabRevealFraction = returnTabRevealFraction,
+            onTopTabsCollapsedChange = onTopTabsCollapsedChange,
+            drawTopTabDockChrome = drawTopTabDockChrome,
+            topTabLiquidGlassEnabled = topTabLiquidGlassEnabled,
+            wrapTopTabDockWidth = wrapTopTabDockWidth,
+            topCategories = topCategories,
+            topCategoryKeys = topCategoryKeys,
+            topTabLabelMode = topTabLabelMode,
+            tabRowSavedState = tabRowSavedState,
+            categoryIndex = categoryIndex,
+            onCategorySelected = onCategorySelected,
+            onCategoryReselected = onCategoryReselected,
+            onPartitionClick = onPartitionClick,
+            pagerState = pagerState,
+            homeSettings = homeSettings,
+            resolvedSkinHeaderForeground = resolvedSkinHeaderForeground,
+            integratedCollapsedTopBar = integratedCollapsedTopBar,
+            isTransitionRunning = isTransitionRunning,
+            isTopTabViewportSyncEnabled = isTopTabViewportSyncEnabled,
+            useLegacyHomeTopTabs = useLegacyHomeTopTabs,
+            topActionsBesideTabs = topActionsBesideTabs,
+            user = user,
+            avatarAnchor = avatarAnchor,
+            avatarMotion = avatarMotion,
+            openAvatar = openAvatar,
+            useNativeTopAction = useNativeTopAction,
+            openTopRightAction = openTopRightAction,
+            topRightActionContentDescription = topRightActionContentDescription,
+            topRightActionSize = topRightActionSize,
+            topActionElasticState = topActionElasticState,
+            topActionGlassActive = topActionGlassActive,
+            endActionLandingMotion = endActionLandingMotion,
+            endActionLinkedMotion = endActionLinkedMotion,
+            topRightActionSourceModifier = topRightActionSourceModifier,
+            topRightUnreadBadge = topRightUnreadBadge,
+            topRightUnreadBadgeLayout = topRightUnreadBadgeLayout,
+            endActionBadgeMotion = linkedControlMotion(HomeHeaderControl.END_ACTION),
+            topActionSurfaceModifier = topActionSurfaceModifier,
+            topRightActionIcon = topRightActionIcon,
+            topForegroundColor = topForegroundColor,
+        )
+    }
+
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.android.purebilibili.core.ui.LocalProgressiveTopChromeActive provides false,
+    ) {
+    HomeHeaderControlBounds(
+        modifier = Modifier
+            .fillMaxWidth()
+            .zIndex(10f)
+    ) {
+        val fullTopDockWidth = maxWidth
+        // Plain/native tabs align to the top controls. The bottom-bar-backed dock uses the
+        // full parent width so its width resolver receives the same constraint as the bottom dock.
+        val topControlsContentWidth = resolveHomeTopControlsContentWidthDp(
+            containerWidthDp = maxWidth,
+            chromePolicy = topChromePolicy
+        )
+        materialLayers()
+        // The skin head artwork belongs to the complete pinned header, not only the
+        // search/tabs panel. Drawing it here lets the same crop continue behind the
+        // transparent status bar while the controls remain layered above it.
+        if (!topTrimImagePath.isNullOrBlank()) {
+            HomeHeaderSkinBackdrop(
+                topTrimImagePath = topTrimImagePath,
+                topChromeLiquidGlassEnabled = topChromeLiquidGlassEnabled,
+                pinnedChromeContentHeightProvider = pinnedChromeContentHeightProvider,
+                fallbackTint = uiSkinDecoration?.topAtmosphereTint ?: headerChromeColors.containerColor,
+            )
+        }
+        CompositionLocalProvider(
+            com.android.purebilibili.core.ui.LocalGlobalWallpaperBackdropVisible provides (
+                com.android.purebilibili.core.ui.LocalGlobalWallpaperBackdropVisible.current ||
+                    hasIllustratedHeader
+                )
+        ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = AppSpacingTokens.None) // Reset padding, controlled by spacer
+        ) {
+            Spacer(Modifier.height(statusBarHeight))
+
+            // 2. Search Bar + Avatar + right action
+            // The panel material is a sibling behind the controls: clipping a material ancestor
+            // also clips elastic avatars/actions even when the search row is fully expanded.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(
+                        if (embedTopTabsInUnifiedPanel) {
+                            Modifier.padding(horizontal = unifiedPanelHorizontalPadding)
+                        } else Modifier
+                    )
+            ) {
+                if (embedTopTabsInUnifiedPanel && drawUnifiedTopPanelChrome) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .homeTopChromeSurface(
+                                renderMode = effectiveTopPanelChromeRenderMode,
+                                shape = unifiedPanelShape,
+                                surfaceColor = headerChromeColors.containerColor,
+                                hazeState = hazeState,
+
+                                miuixBackdrop = miuixBackdrop,
+
+                                liquidStyle = liquidStyle,
+                                liquidGlassTuning = liquidGlassTuning,
+                                liquidGlassPreset = bottomBarLiquidGlassPreset,
+                                motionTier = motionTier,
+                                isScrolling = topChromeMotionPolicy.isScrolling,
+                                isTransitionRunning = topChromeMotionPolicy.isTransitionRunning,
+                                forceLowBlurBudget = forceLowBlurBudget,
+                                preferFlatGlass = resolveHomeTopWideChromePreferFlatGlass(
+                                    effectiveTopPanelChromeRenderMode
+                                )
+                            )
+                            .then(
+                                if (
+                                    drawUnifiedTopPanelChrome &&
+                                    !integratedCollapsedTopBar &&
+                                    !useUnifiedLiquidChrome
+                                ) {
+                                    Modifier.border(AppSpacingTokens.Micro * 0.4f, headerChromeColors.borderColor, unifiedPanelShape)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                    )
+                }
+                if (
+                    drawUnifiedTopPanelChrome &&
+                    useUnifiedTopPanel &&
+                    !integratedCollapsedTopBar &&
+                    !useUnifiedLiquidChrome
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                resolveHomeTopUnifiedPanelReadabilityColor(
+                                    isLightMode = isLightMode,
+                                    renderMode = effectiveTopPanelChromeRenderMode
+                                ),
+                                shape = unifiedPanelShape
+                            )
+                    )
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .then(
+                            if (embedTopTabsInUnifiedPanel) {
+                                Modifier.padding(
+                                    horizontal = if (integratedCollapsedTopBar) AppSpacingTokens.None else unifiedPanelInnerPadding,
+                                    vertical = if (renderUnifiedTopPanelChrome) {
+                                        unifiedPanelInnerPadding
+                                    } else {
+                                        AppSpacingTokens.None
+                                    }
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                ) {
+                    if (!hideTopTabs && topLayoutOrder == HomeTopLayoutOrder.TABS_THEN_SEARCH) {
+                        topTabsContent(
+                            if (topTabInnerOwnsFloatingDockShell || useLegacyHomeTopTabs) {
+                                fullTopDockWidth
+                            } else {
+                                topControlsContentWidth
+                            }
+                        )
+                        if (drawTopSearchDivider) {
+                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(searchToTabsSpacingProvider))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(AppSpacingTokens.Micro / 2)
+                                    .drawBehind {
+                                        drawRect(
+                                            headerChromeColors.borderColor.copy(
+                                                alpha = resolveHomeTopUnifiedPanelDividerAlpha(topChromeRenderMode) *
+                                                    revealFractionProvider()
+                                            )
+                                        )
+                                    }
+                            )
+                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(dividerBottomSpacingProvider))
+                        } else {
+                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(searchToTabsSpacingProvider))
+                        }
+                    }
+
+                    // 完全收起时卸载搜索行的局部材质和交互；频道栏与共享顶栏材质在外层。
+                    if (searchRowMounted) {
+                        HomeHeaderSearchControlRow(
+                            searchBarHeightPx = searchBarHeightPx,
+                            searchBarHeightDp = searchBarHeightDp,
+                            revealFractionProvider = revealFractionProvider,
+                            searchRowFullyRevealed = searchRowFullyRevealed,
+                            searchContentTranslationProvider = searchContentTranslationProvider,
+                            embedTopTabsInUnifiedPanel = embedTopTabsInUnifiedPanel,
+                            topChromePolicy = topChromePolicy,
+                            topChromeLiquidGlassEnabled = topChromeLiquidGlassEnabled,
+                            user = user,
+                            avatarAnchor = avatarAnchor,
+                            avatarMotion = avatarMotion,
+                            openAvatar = openAvatar,
+                            edgeButtonShape = edgeButtonShape,
+                            useBottomBarMatchedTopControls = useBottomBarMatchedTopControls,
+                            useUnifiedTopPanel = useUnifiedTopPanel,
+                            useUnifiedLiquidChrome = useUnifiedLiquidChrome,
+                            topChromeRenderMode = topChromeRenderMode,
+                            localTopChromeRenderMode = localTopChromeRenderMode,
+                            headerChromeColors = headerChromeColors,
+                            hazeState = hazeState,
+                            miuixBackdrop = miuixBackdrop,
+                            liquidStyle = liquidStyle,
+                            liquidGlassTuning = liquidGlassTuning,
+                            bottomBarLiquidGlassPreset = bottomBarLiquidGlassPreset,
+                            motionTier = motionTier,
+                            topChromeMotionPolicy = topChromeMotionPolicy,
+                            forceLowBlurBudget = forceLowBlurBudget,
+                            topForegroundColor = topForegroundColor,
+                            bottomBarSearchEnabled = bottomBarSearchEnabled,
+                            nativeMiuixSearch = nativeMiuixSearch,
+                            searchLandingMotion = landingMotion(HomeHeaderControl.SEARCH),
+                            searchAnchor = searchAnchor,
+                            skinSearchImagePath = uiSkinDecoration?.searchCapsuleImagePath,
+                            searchLiquidGlassEnabled = searchLiquidGlassEnabled,
+                            searchChromeMaterialMode = TopTabMaterialMode.PLAIN,
+                            useTopControlBlur = false,
+                            openSearch = openSearch,
+                            searchIcon = topActionIcons.search,
+                            searchIconOpticalScale = searchIconOpticalScale,
+                            isLightMode = isLightMode,
+                            topRightActionSize = topRightActionSize,
+                            topRightUnreadBadgeLayout = topRightUnreadBadgeLayout,
+                            topRightUnreadBadge = topRightUnreadBadge,
+                            endActionLandingMotion = endActionLandingMotion,
+                            useNativeTopAction = useNativeTopAction,
+                            openTopRightAction = openTopRightAction,
+                            topRightActionContentDescription = topRightActionContentDescription,
+                            topActionElasticState = topActionElasticState,
+                            topActionGlassActive = topActionGlassActive,
+                            topRightActionSourceModifier = topRightActionSourceModifier,
+                            endActionLinkedMotion = endActionLinkedMotion,
+                            topActionSurfaceModifier = topActionSurfaceModifier,
+                            topRightActionIcon = topRightActionIcon,
+                            resolvedSkinHeaderForeground = resolvedSkinHeaderForeground,
+                            topActionIconAlpha = topActionIconAlpha,
+                            endActionBadgeMotion = linkedControlMotion(HomeHeaderControl.END_ACTION),
+                        )
+                    }
+
+                    if (!hideTopTabs && topLayoutOrder == HomeTopLayoutOrder.SEARCH_THEN_TABS) {
+                        if (drawTopSearchDivider) {
+                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(searchToTabsSpacingProvider))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(AppSpacingTokens.Micro / 2)
+                                    .drawBehind {
+                                        drawRect(
+                                            headerChromeColors.borderColor.copy(
+                                                alpha = resolveHomeTopUnifiedPanelDividerAlpha(topChromeRenderMode) *
+                                                    revealFractionProvider()
+                                            )
+                                        )
+                                    }
+                            )
+                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(dividerBottomSpacingProvider))
+                        } else {
+                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(searchToTabsSpacingProvider))
+                        }
+
+                        topTabsContent(
+                            if (topTabInnerOwnsFloatingDockShell || useLegacyHomeTopTabs) {
+                                fullTopDockWidth
+                            } else {
+                                topControlsContentWidth
+                            }
+                        )
+                    }
+                }
+            }
+        }
+        }
+    }
+    }
+}
+
+@Composable
+private fun HomeHeaderTopTabsSlot(
+    maxDockWidth: Dp,
+    interactionBudget: HomeInteractionMotionBudget,
+    tabShadowElevation: Dp,
+    uiSkinDecoration: HomeUiSkinDecoration?,
+    topChromeLiquidGlassEnabled: Boolean,
+    currentTabHeight: Dp,
+    currentTabHeightState: State<Dp>,
+    tabAlphaState: State<Float>,
+    tabContentAlphaState: State<Float>,
+    usePlainIllustratedTopTabs: Boolean,
+    useUnifiedTopPanel: Boolean,
+    embedTopTabsInUnifiedPanel: Boolean,
+    topChromePolicy: AppTopChromePolicy,
+    tabHorizontalPadding: Dp,
+    tabVerticalPadding: Dp,
+    tabVerticalOffset: Dp,
+    topTabInnerOwnsFloatingDockShell: Boolean,
+    isTabFloating: Boolean,
+    tabShape: androidx.compose.ui.graphics.Shape,
+    useTopTabBottomBarMatchedDock: Boolean,
+    topTabDockChromeRenderMode: HomeTopChromeRenderMode,
+    effectiveTabChromeRenderMode: HomeTopChromeRenderMode,
+    hasIllustratedHeader: Boolean,
+    effectiveTabSurfaceColor: Color,
+    topTabDockHazeState: HazeState?,
+    hazeState: HazeState?,
+    miuixBackdrop: top.yukonga.miuix.kmp.blur.Backdrop?,
+    liquidStyle: LiquidGlassStyle,
+    liquidGlassTuning: LiquidGlassTuning,
+    bottomBarLiquidGlassPreset: BottomBarLiquidGlassPreset,
+    motionTier: MotionTier,
+    tabChromeMotionPolicy: HomeTopChromeMotionPolicy,
+    forceLowBlurBudget: Boolean,
+    tabBorderAlpha: Float,
+    isLightMode: Boolean,
+    tabChromeRenderMode: HomeTopChromeRenderMode,
+    topTabsVisible: Boolean,
+    isTopTabsManualCollapseEnabled: Boolean,
+    isHeaderCollapseEnabled: Boolean,
+    isTopTabsAutoCollapseEnabled: Boolean,
+    topTabsCollapsed: Boolean,
+    returnTabRevealFraction: Float?,
+    onTopTabsCollapsedChange: (Boolean) -> Unit,
+    drawTopTabDockChrome: Boolean,
+    topTabLiquidGlassEnabled: Boolean,
+    wrapTopTabDockWidth: Boolean,
+    topCategories: List<String>,
+    topCategoryKeys: List<String>,
+    topTabLabelMode: Int,
+    tabRowSavedState: androidx.compose.runtime.saveable.SaveableStateHolder,
+    categoryIndex: Int,
+    onCategorySelected: (Int) -> Unit,
+    onCategoryReselected: (() -> Unit)?,
+    onPartitionClick: () -> Unit,
+    pagerState: androidx.compose.foundation.pager.PagerState?,
+    homeSettings: com.android.purebilibili.core.store.HomeSettings?,
+    resolvedSkinHeaderForeground: Color?,
+    integratedCollapsedTopBar: Boolean,
+    isTransitionRunning: Boolean,
+    isTopTabViewportSyncEnabled: Boolean,
+    useLegacyHomeTopTabs: Boolean,
+    topActionsBesideTabs: Boolean,
+    user: UserState,
+    avatarAnchor: Modifier,
+    avatarMotion: Modifier,
+    openAvatar: () -> Unit,
+    useNativeTopAction: Boolean,
+    openTopRightAction: () -> Unit,
+    topRightActionContentDescription: String,
+    topRightActionSize: Dp,
+    topActionElasticState: com.android.purebilibili.core.ui.components.AppElasticPressState,
+    topActionGlassActive: Boolean,
+    endActionLandingMotion: Modifier,
+    endActionLinkedMotion: Modifier,
+    topRightActionSourceModifier: Modifier,
+    topRightUnreadBadge: String?,
+    topRightUnreadBadgeLayout: HomeTopRightUnreadBadgeLayout,
+    endActionBadgeMotion: Modifier,
+    topActionSurfaceModifier: Modifier,
+    topRightActionIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    topForegroundColor: Color,
+) {
+    val effectiveTabShadowElevation = if (interactionBudget == HomeInteractionMotionBudget.REDUCED) {
+        AppSpacingTokens.None
+    } else tabShadowElevation
+    val renderTabs: @Composable () -> Unit = {
         Box(modifier = Modifier.fillMaxWidth()) {
             uiSkinDecoration?.topTabBackgroundImagePath?.let { tabBackground ->
                 PageAwareAsyncImage(
@@ -2569,37 +2990,453 @@ internal fun HomeHeader(
                 }
             }
         }
-        }
+    }
 
-        if (topActionsBesideTabs) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .homeHeaderDeferredHeight { currentTabHeight }
-                    .padding(horizontal = AppSpacingTokens.Small),
-                verticalAlignment = Alignment.CenterVertically,
+    if (topActionsBesideTabs) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .homeHeaderDeferredHeight { currentTabHeight }
+                .padding(horizontal = AppSpacingTokens.Small),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            HomeTopAvatarButton(
+                touchSize = 48.dp,
+                visualSize = resolveHomeTopAvatarInnerSize(),
+                anchor = avatarAnchor,
+                returnMotion = avatarMotion,
+                onClick = openAvatar,
             ) {
-                HomeTopAvatarButton(
-                    touchSize = 48.dp,
-                    visualSize = resolveHomeTopAvatarInnerSize(),
-                    anchor = avatarAnchor,
-                    returnMotion = avatarMotion,
-                    onClick = openAvatar,
+                Box(
+                    modifier = Modifier.size(resolveHomeTopAvatarInnerSize())
+                        .clip(CircleShape),
                 ) {
-                    Box(
-                        modifier = Modifier.size(resolveHomeTopAvatarInnerSize())
-                            .clip(CircleShape),
-                    ) {
-                        HomeTopAvatarContent(
-                            user = user,
-                            shape = CircleShape,
-                            fallbackBackgroundColor = MaterialTheme.colorScheme.surfaceVariant,
+                    HomeTopAvatarContent(
+                        user = user,
+                        shape = CircleShape,
+                        fallbackBackgroundColor = MaterialTheme.colorScheme.surfaceVariant,
+                    )
+                }
+            }
+            Box(modifier = Modifier.weight(1f)) {
+                renderTabs()
+            }
+            HomeTopRightActionButton(
+                nativeMiuix = useNativeTopAction,
+                onClick = openTopRightAction,
+                contentDescription = topRightActionContentDescription,
+                visualSize = topRightActionSize,
+                elasticState = topActionElasticState,
+                transformInBackdrop = topActionGlassActive,
+                modifier = Modifier.size(48.dp).then(endActionLandingMotion),
+                returnMotion = endActionLinkedMotion,
+                anchor = topRightActionSourceModifier,
+                overlay = {
+                    if (topRightUnreadBadge != null) {
+                        HomeTopUnreadBadge(
+                            text = topRightUnreadBadge,
+                            layout = topRightUnreadBadgeLayout,
+                            borderColor = AppSurfaceTokens.cardContainer(),
+                            modifier = Modifier.align(Alignment.TopEnd)
+                                .then(endActionBadgeMotion),
                         )
                     }
+                },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(topRightActionSize)
+                        .then(topActionSurfaceModifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(
+                        imageVector = topRightActionIcon,
+                        contentDescription = null,
+                        tint = topForegroundColor,
+                        modifier = Modifier.size(resolveHomeTopSettingsIconSize(topChromePolicy)),
+                    )
                 }
-                Box(modifier = Modifier.weight(1f)) {
-                    renderTabs()
+            }
+        }
+    } else {
+        renderTabs()
+    }
+}
+
+@Composable
+private fun HomeHeaderSkinBackdrop(
+    topTrimImagePath: String,
+    topChromeLiquidGlassEnabled: Boolean,
+    pinnedChromeContentHeightProvider: () -> Dp,
+    fallbackTint: Color,
+) {
+    val featherSkinHeaderBottom = topChromeLiquidGlassEnabled
+    val skinHeaderFeatherTail = if (featherSkinHeaderBottom) 24.dp else 0.dp
+    PageAwareAsyncImage(
+        model = File(topTrimImagePath),
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        alignment = Alignment.TopCenter,
+        alpha = if (topChromeLiquidGlassEnabled) 0.86f else if (featherSkinHeaderBottom) 0.92f else 1.0f,
+        modifier = Modifier
+            .fillMaxWidth()
+            .homeHeaderDeferredHeight { pinnedChromeContentHeightProvider() + skinHeaderFeatherTail }
+            .then(
+                if (featherSkinHeaderBottom) {
+                    Modifier
+                        .graphicsLayer {
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            drawRect(
+                                brush = SkinHeaderBottomFeatherBrush,
+                                blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                            )
+                        }
+                } else {
+                    Modifier
                 }
+            )
+            .clearAndSetSemantics {}
+    )
+    if (!featherSkinHeaderBottom) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .homeHeaderDeferredHeight(pinnedChromeContentHeightProvider)
+                .background(
+                    Brush.verticalGradient(
+                        0.00f to Color.Transparent,
+                        0.76f to Color.Transparent,
+                        1.00f to fallbackTint.copy(alpha = 0.28f),
+                    )
+                )
+                .clearAndSetSemantics {}
+        )
+    }
+}
+
+@Composable
+private fun HomeHeaderSearchControlRow(
+    searchBarHeightPx: Float,
+    searchBarHeightDp: Dp,
+    revealFractionProvider: () -> Float,
+    searchRowFullyRevealed: Boolean,
+    searchContentTranslationProvider: () -> Float,
+    embedTopTabsInUnifiedPanel: Boolean,
+    topChromePolicy: AppTopChromePolicy,
+    topChromeLiquidGlassEnabled: Boolean,
+    user: UserState,
+    avatarAnchor: Modifier,
+    avatarMotion: Modifier,
+    openAvatar: () -> Unit,
+    edgeButtonShape: androidx.compose.ui.graphics.Shape,
+    useBottomBarMatchedTopControls: Boolean,
+    useUnifiedTopPanel: Boolean,
+    useUnifiedLiquidChrome: Boolean,
+    topChromeRenderMode: HomeTopChromeRenderMode,
+    localTopChromeRenderMode: HomeTopChromeRenderMode,
+    headerChromeColors: HomeGlassResolvedColors,
+    hazeState: HazeState?,
+    miuixBackdrop: top.yukonga.miuix.kmp.blur.Backdrop?,
+    liquidStyle: LiquidGlassStyle,
+    liquidGlassTuning: LiquidGlassTuning,
+    bottomBarLiquidGlassPreset: BottomBarLiquidGlassPreset,
+    motionTier: MotionTier,
+    topChromeMotionPolicy: HomeTopChromeMotionPolicy,
+    forceLowBlurBudget: Boolean,
+    topForegroundColor: Color,
+    bottomBarSearchEnabled: Boolean,
+    nativeMiuixSearch: Boolean,
+    searchLandingMotion: Modifier,
+    searchAnchor: Modifier,
+    skinSearchImagePath: String?,
+    searchLiquidGlassEnabled: Boolean,
+    searchChromeMaterialMode: TopTabMaterialMode,
+    useTopControlBlur: Boolean,
+    openSearch: () -> Unit,
+    searchIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    searchIconOpticalScale: Float,
+    isLightMode: Boolean,
+    topRightActionSize: Dp,
+    topRightUnreadBadgeLayout: HomeTopRightUnreadBadgeLayout,
+    topRightUnreadBadge: String?,
+    endActionLandingMotion: Modifier,
+    useNativeTopAction: Boolean,
+    openTopRightAction: () -> Unit,
+    topRightActionContentDescription: String,
+    topActionElasticState: com.android.purebilibili.core.ui.components.AppElasticPressState,
+    topActionGlassActive: Boolean,
+    topRightActionSourceModifier: Modifier,
+    endActionLinkedMotion: Modifier,
+    topActionSurfaceModifier: Modifier,
+    topRightActionIcon: androidx.compose.ui.graphics.vector.ImageVector,
+    resolvedSkinHeaderForeground: Color?,
+    topActionIconAlpha: Float,
+    endActionBadgeMotion: Modifier,
+) {
+    val appThemeConfig = com.android.purebilibili.core.ui.LocalAppThemeConfig.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .homeHeaderScrollWindowHeight(
+                fullHeightPx = searchBarHeightPx,
+                revealFractionProvider = revealFractionProvider,
+            )
+            .then(
+                // Only crop while collapsing the search row. At full height,
+                // avatar/action deformation must be allowed outside its layout bounds.
+                if (!searchRowFullyRevealed) {
+                    Modifier.clip(androidx.compose.ui.graphics.RectangleShape)
+                } else Modifier
+            )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .wrapContentHeight(align = Alignment.Top, unbounded = true)
+                .height(searchBarHeightDp)
+                .graphicsLayer {
+                    translationY = searchContentTranslationProvider()
+                }
+                .padding(
+                    horizontal = if (embedTopTabsInUnifiedPanel) {
+                        AppSpacingTokens.None
+                    } else {
+                        resolveHomeTopSearchRowHorizontalPadding(topChromePolicy)
+                    }
+                ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HomeTopAvatarButton(
+                touchSize = resolveHomeTopAvatarOuterSize(),
+                visualSize = resolveHomeTopAvatarInnerSize(),
+                anchor = avatarAnchor,
+                returnMotion = avatarMotion,
+                onClick = openAvatar,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(resolveHomeTopAvatarInnerSize())
+                        .then(
+                            if (useBottomBarMatchedTopControls) {
+                                Modifier
+                            } else {
+                                Modifier.clip(edgeButtonShape)
+                            }
+                        )
+                        .then(
+                            if (useBottomBarMatchedTopControls) {
+                                Modifier.homeTopBottomBarMatchedSurface(
+                                    renderMode = topChromeRenderMode,
+                                    shape = edgeButtonShape,
+                                    hazeState = hazeState,
+                                    miuixBackdrop = miuixBackdrop,
+                                    liquidGlassStyle = liquidStyle,
+                                    liquidGlassTuning = liquidGlassTuning,
+                                    liquidGlassPreset = bottomBarLiquidGlassPreset,
+                                    motionTier = motionTier,
+                                    isTransitionRunning = topChromeMotionPolicy.isTransitionRunning,
+                                    forceLowBlurBudget = forceLowBlurBudget,
+                                    drawShellLens = true,
+                                    shellLensIntensity = resolveFloatingDockGeometryScale(
+                                        resolveHomeTopAvatarInnerSize().value
+                                    ),
+                                    isScrolling = topChromeMotionPolicy.isScrolling
+                                )
+                            } else if (useUnifiedTopPanel) {
+                                if (useUnifiedLiquidChrome) {
+                                    Modifier
+                                        .homeTopChromeSurface(
+                                            renderMode = localTopChromeRenderMode,
+                                            shape = edgeButtonShape,
+                                            surfaceColor = headerChromeColors.containerColor,
+                                            hazeState = hazeState,
+                                            miuixBackdrop = miuixBackdrop,
+                                            liquidStyle = liquidStyle,
+                                            liquidGlassTuning = liquidGlassTuning,
+                                            liquidGlassPreset = bottomBarLiquidGlassPreset,
+                                            motionTier = motionTier,
+                                            isScrolling = topChromeMotionPolicy.isScrolling,
+                                            isTransitionRunning = topChromeMotionPolicy.isTransitionRunning,
+                                            forceLowBlurBudget = forceLowBlurBudget
+                                        )
+                                } else {
+                                    Modifier.border(
+                                        width = AppSpacingTokens.Micro * 0.4f,
+                                        color = headerChromeColors.borderColor.copy(alpha = 0.7f),
+                                        shape = edgeButtonShape
+                                    )
+                                }
+                            } else {
+                                Modifier
+                                    .homeTopChromeSurface(
+                                        renderMode = localTopChromeRenderMode,
+                                        shape = edgeButtonShape,
+                                        surfaceColor = headerChromeColors.containerColor,
+                                        hazeState = hazeState,
+                                        miuixBackdrop = miuixBackdrop,
+                                        liquidStyle = liquidStyle,
+                                        liquidGlassTuning = liquidGlassTuning,
+                                        liquidGlassPreset = bottomBarLiquidGlassPreset,
+                                        motionTier = motionTier,
+                                        isScrolling = topChromeMotionPolicy.isScrolling,
+                                        isTransitionRunning = topChromeMotionPolicy.isTransitionRunning,
+                                        forceLowBlurBudget = forceLowBlurBudget
+                                    )
+                                    .border(AppSpacingTokens.Micro / 2, headerChromeColors.borderColor, edgeButtonShape)
+                            }
+                        )
+                ) {
+                    HomeTopAvatarContent(
+                        user = user,
+                        shape = edgeButtonShape,
+                        fallbackBackgroundColor = if (useUnifiedTopPanel) {
+                            if (useUnifiedLiquidChrome) {
+                                Color.Transparent
+                            } else {
+                                topForegroundColor.copy(alpha = 0.10f)
+                            }
+                        } else {
+                            headerChromeColors.containerColor
+                        },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(resolveHomeTopEdgeControlGap(topChromePolicy, topChromeLiquidGlassEnabled)))
+
+            // Search placement only hides the middle pill. With tabs hidden,
+            // this row still owns the avatar and settings in both materials.
+            if (bottomBarSearchEnabled) {
+                Spacer(modifier = Modifier.weight(1f))
+            } else {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .widthIn(max = AppSpacingTokens.TripleExtraLarge * 13 + AppSpacingTokens.Large)
+                        // 原生搜索入口使用自身高度；玻璃与 MD3 继续使用紧凑边缘控件尺寸。
+                        .height(if (nativeMiuixSearch) top.yukonga.miuix.kmp.basic.SearchBarDefaults.InputFieldMinHeight
+                            else resolveHomeTopEdgeControlHeight())
+                        .then(searchLandingMotion)
+                        .then(searchAnchor),
+                ) {
+                    val searchContainerShape = resolveHomeTopSearchContainerShape(topChromePolicy)
+                    if (!skinSearchImagePath.isNullOrBlank()) {
+                        PageAwareAsyncImage(
+                            model = File(skinSearchImagePath),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            alpha = if (searchLiquidGlassEnabled) 0.42f else 0.90f,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(searchContainerShape)
+                                .clearAndSetSemantics {},
+                        )
+                    }
+                    BottomBarMatchedReusableLiquidDock(
+                        shape = searchContainerShape,
+                        modifier = Modifier.matchParentSize()
+                            .then(
+                                if (useTopControlBlur && !useBottomBarMatchedTopControls) {
+                                    Modifier.homeTopChromeSurface(
+                                        renderMode = HomeTopChromeRenderMode.BLUR,
+                                        shape = resolveHomeTopSearchContainerShape(topChromePolicy),
+                                        surfaceColor = resolveHomeTopUnifiedSearchContainerColor(
+                                            isLightMode = isLightMode,
+                                            renderMode = HomeTopChromeRenderMode.BLUR,
+                                        ),
+                                        hazeState = hazeState,
+                                        miuixBackdrop = miuixBackdrop,
+                                        liquidStyle = liquidStyle,
+                                        liquidGlassTuning = liquidGlassTuning,
+                                        liquidGlassPreset = bottomBarLiquidGlassPreset,
+                                        motionTier = motionTier,
+                                        isScrolling = topChromeMotionPolicy.isScrolling,
+                                        isTransitionRunning = topChromeMotionPolicy.isTransitionRunning,
+                                        forceLowBlurBudget = forceLowBlurBudget,
+                                    )
+                                } else {
+                                    Modifier
+                                }
+                            ),
+                        backdrop = miuixBackdrop,
+                        reuseEnabled = true,
+                        materialEnabled = searchLiquidGlassEnabled,
+                        elasticFeedbackEnabled = true,
+                        elasticFeedbackStrength = com.android.purebilibili.core.ui.components.APP_SEARCH_ELASTIC_FEEDBACK_STRENGTH,
+                        liquidGlassEffectsEnabled =
+                            searchChromeMaterialMode == TopTabMaterialMode.LIQUID_GLASS,
+                        useNeutralLiquidContainer = true,
+                        drawShellLens = true,
+                        shellLensIntensity = resolveFloatingDockGeometryScale(
+                            resolveHomeTopEdgeControlHeight().value
+                        ),
+                        isScrollInProgressProvider = { topChromeMotionPolicy.isScrolling },
+                        // 此入口只有文字和图标，不消费外壳背景；原生回退不受影响。
+                        captureShellForContent = false,
+                    ) { liquidChromeActive ->
+                        if (liquidChromeActive) {
+                            val searchPillInteractionSource = remember { MutableInteractionSource() }
+                            val searchPillPressed by searchPillInteractionSource.collectIsPressedAsState()
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .appActionClickable(
+                                        interactionSource = searchPillInteractionSource,
+                                        role = Role.Button,
+                                        onClick = openSearch,
+                                    )
+                                    .padding(horizontal = resolveHomeTopSearchContentHorizontalPadding(topChromePolicy)),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                HomeTopSearchPillContent(
+                                    searchIcon = searchIcon,
+                                    contentColor = topForegroundColor,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    pressed = searchPillPressed,
+                                    searchIconOpticalScale = searchIconOpticalScale,
+                                )
+                            }
+                        } else {
+                            CompositionLocalProvider(
+                                // 搜索场景独立于全局及顶栏材质；入口按自己的场景选择原生样式。
+                                com.android.purebilibili.core.ui.LocalAppThemeConfig provides
+                                    appThemeConfig.copy(liquidGlassEnabled = searchLiquidGlassEnabled),
+                            ) {
+                                AppSearchEntry(
+                                    onClick = openSearch,
+                                    // 首页只显示图标，其他搜索入口保留默认提示。
+                                    showPlaceholder = false,
+                                    centeredContent = false,
+                                    containerColor = if (useTopControlBlur) {
+                                        Color.Transparent
+                                    } else {
+                                        Color.Unspecified
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.width(resolveHomeTopEdgeControlGap(topChromePolicy, topChromeLiquidGlassEnabled)))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .width(
+                        resolveHomeTopRightActionSlotWidth(
+                            buttonSize = topRightActionSize,
+                            badgeLayout = topRightUnreadBadgeLayout,
+                            hasUnreadBadge = topRightUnreadBadge != null
+                        )
+                    )
+                    .then(endActionLandingMotion)
+            ) {
                 HomeTopRightActionButton(
                     nativeMiuix = useNativeTopAction,
                     onClick = openTopRightAction,
@@ -2607,557 +3444,46 @@ internal fun HomeHeader(
                     visualSize = topRightActionSize,
                     elasticState = topActionElasticState,
                     transformInBackdrop = topActionGlassActive,
-                    modifier = Modifier.size(48.dp).then(endActionLandingMotion),
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .size(topRightActionSize)
+                        .then(topRightActionSourceModifier),
                     returnMotion = endActionLinkedMotion,
-                    anchor = topRightActionSourceModifier,
-                    overlay = {
-                        if (topRightUnreadBadge != null) {
-                            HomeTopUnreadBadge(
-                                text = topRightUnreadBadge,
-                                layout = topRightUnreadBadgeLayout,
-                                borderColor = AppSurfaceTokens.cardContainer(),
-                                modifier = Modifier.align(Alignment.TopEnd)
-                                    .then(linkedControlMotion(HomeHeaderControl.END_ACTION)),
-                            )
-                        }
-                    },
+                    surfaceModifier = topActionSurfaceModifier,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(topRightActionSize)
-                            .then(topActionSurfaceModifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AppIcon(
-                            imageVector = topRightActionIcon,
-                            contentDescription = null,
-                            tint = topForegroundColor,
-                            modifier = Modifier.size(resolveHomeTopSettingsIconSize(topChromePolicy)),
-                        )
-                    }
-                }
-            }
-        } else {
-            renderTabs()
-        }
-    }
-
-    // 顶栏不再启用渐进模糊/渐隐，卡片侧的特效降级标记恒为关闭。
-    androidx.compose.runtime.CompositionLocalProvider(
-        com.android.purebilibili.core.ui.LocalProgressiveTopChromeActive provides false,
-    ) {
-    HomeHeaderControlBounds(
-        modifier = Modifier
-            .fillMaxWidth()
-            .zIndex(10f)
-    ) {
-        val fullTopDockWidth = maxWidth
-        // Plain/native tabs align to the top controls. The bottom-bar-backed dock uses the
-        // full parent width so its width resolver receives the same constraint as the bottom dock.
-        val topControlsContentWidth = resolveHomeTopControlsContentWidthDp(
-            containerWidthDp = maxWidth,
-            chromePolicy = topChromePolicy
-        )
-        materialLayers()
-        // The skin head artwork belongs to the complete pinned header, not only the
-        // search/tabs panel. Drawing it here lets the same crop continue behind the
-        // transparent status bar while the controls remain layered above it.
-        if (!topTrimImagePath.isNullOrBlank()) {
-            val featherSkinHeaderBottom = topChromeLiquidGlassEnabled
-            val skinHeaderFeatherTail = if (featherSkinHeaderBottom) 24.dp else 0.dp
-            PageAwareAsyncImage(
-                model = File(topTrimImagePath),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                alignment = Alignment.TopCenter,
-                alpha = if (featherSkinHeaderBottom) 0.86f else 1.0f,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .homeHeaderDeferredHeight { pinnedChromeContentHeightProvider() + skinHeaderFeatherTail }
-                    .then(
-                        if (featherSkinHeaderBottom) {
-                            Modifier
-                                .graphicsLayer {
-                                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen
-                                }
-                                .drawWithContent {
-                                    drawContent()
-                                    drawRect(
-                                        brush = SkinHeaderBottomFeatherBrush,
-                                        blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-                                    )
-                                }
+                    // Keep the glyph inside the moving shell. Sampling an unmoving
+                    // exported glyph layer shifts/crops it as the consumer stretches.
+                    AppIcon(
+                        topRightActionIcon,
+                        contentDescription = null,
+                        tint = if (!topChromeLiquidGlassEnabled && resolvedSkinHeaderForeground != null) {
+                            resolvedSkinHeaderForeground
+                        } else if (isLightMode) {
+                            topForegroundColor
                         } else {
-                            Modifier
-                        }
-                    )
-                    .clearAndSetSemantics {}
-            )
-            if (!featherSkinHeaderBottom) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .homeHeaderDeferredHeight(pinnedChromeContentHeightProvider)
-                        .background(
-                            Brush.verticalGradient(
-                                0.00f to Color.Transparent,
-                                0.76f to Color.Transparent,
-                                1.00f to (uiSkinDecoration?.topAtmosphereTint
-                                    ?: headerChromeColors.containerColor).copy(alpha = 0.28f),
-                            )
-                        )
-                        .clearAndSetSemantics {}
-                )
-            }
-        }
-        CompositionLocalProvider(
-            com.android.purebilibili.core.ui.LocalGlobalWallpaperBackdropVisible provides (
-                com.android.purebilibili.core.ui.LocalGlobalWallpaperBackdropVisible.current ||
-                    hasIllustratedHeader
-                )
-        ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = AppSpacingTokens.None) // Reset padding, controlled by spacer
-        ) {
-            Spacer(Modifier.height(statusBarHeight))
-
-            // 2. Search Bar + Avatar + right action
-            // The panel material is a sibling behind the controls: clipping a material ancestor
-            // also clips elastic avatars/actions even when the search row is fully expanded.
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(
-                        if (embedTopTabsInUnifiedPanel) {
-                            Modifier.padding(horizontal = unifiedPanelHorizontalPadding)
-                        } else Modifier
-                    )
-            ) {
-                if (embedTopTabsInUnifiedPanel && drawUnifiedTopPanelChrome) {
-                    Box(
-                        modifier = Modifier
-                            .matchParentSize()
-                            .homeTopChromeSurface(
-                                renderMode = effectiveTopPanelChromeRenderMode,
-                                shape = unifiedPanelShape,
-                                surfaceColor = headerChromeContainerColor,
-                                hazeState = hazeState,
-
-                                miuixBackdrop = miuixBackdrop,
-
-                                liquidStyle = liquidStyle,
-                                liquidGlassTuning = liquidGlassTuning,
-                                liquidGlassPreset = bottomBarLiquidGlassPreset,
-                                motionTier = motionTier,
-                                isScrolling = topChromeMotionPolicy.isScrolling,
-                                isTransitionRunning = topChromeMotionPolicy.isTransitionRunning,
-                                forceLowBlurBudget = forceLowBlurBudget,
-                                preferFlatGlass = resolveHomeTopWideChromePreferFlatGlass(
-                                    effectiveTopPanelChromeRenderMode
-                                )
-                            )
-                            .then(
-                                if (
-                                    drawUnifiedTopPanelChrome &&
-                                    !integratedCollapsedTopBar &&
-                                    !useUnifiedLiquidChrome
-                                ) {
-                                    Modifier.border(AppSpacingTokens.Micro * 0.4f, headerChromeColors.borderColor, unifiedPanelShape)
-                                } else {
-                                    Modifier
-                                }
-                            )
+                            topForegroundColor.copy(alpha = topActionIconAlpha)
+                        },
+                        modifier = Modifier.size(
+                            resolveHomeTopSettingsIconSize(topChromePolicy)
+                        ),
                     )
                 }
-                if (
-                    drawUnifiedTopPanelChrome &&
-                    useUnifiedTopPanel &&
-                    !integratedCollapsedTopBar &&
-                    !useUnifiedLiquidChrome
-                ) {
-                    Box(
+                if (topRightUnreadBadge != null) {
+                    HomeTopUnreadBadge(
+                        text = topRightUnreadBadge,
+                        layout = topRightUnreadBadgeLayout,
+                        borderColor = AppSurfaceTokens.cardContainer(),
                         modifier = Modifier
-                            .matchParentSize()
-                            .background(
-                                resolveHomeTopUnifiedPanelReadabilityColor(
-                                    isLightMode = isLightMode,
-                                    renderMode = effectiveTopPanelChromeRenderMode
-                                ),
-                                shape = unifiedPanelShape
+                            .align(Alignment.TopEnd)
+                            .then(endActionBadgeMotion)
+                            .offset(
+                                x = topRightUnreadBadgeLayout.offsetX,
+                                y = topRightUnreadBadgeLayout.offsetY
                             )
                     )
-                }
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (embedTopTabsInUnifiedPanel) {
-                                Modifier.padding(
-                                    horizontal = if (integratedCollapsedTopBar) AppSpacingTokens.None else unifiedPanelInnerPadding,
-                                    vertical = if (renderUnifiedTopPanelChrome) {
-                                        unifiedPanelInnerPadding
-                                    } else {
-                                        AppSpacingTokens.None
-                                    }
-                                )
-                            } else {
-                                Modifier
-                            }
-                        )
-                ) {
-                    if (!hideTopTabs && topLayoutOrder == HomeTopLayoutOrder.TABS_THEN_SEARCH) {
-                        topTabsContent(
-                            if (topTabInnerOwnsFloatingDockShell || useLegacyHomeTopTabs) {
-                                fullTopDockWidth
-                            } else {
-                                topControlsContentWidth
-                            }
-                        )
-                        if (drawTopSearchDivider) {
-                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(searchToTabsSpacingProvider))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(AppSpacingTokens.Micro / 2)
-                                    .drawBehind {
-                                        drawRect(
-                                            headerChromeColors.borderColor.copy(
-                                                alpha = resolveHomeTopUnifiedPanelDividerAlpha(topChromeRenderMode) *
-                                                    revealFractionProvider()
-                                            )
-                                        )
-                                    }
-                            )
-                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(dividerBottomSpacingProvider))
-                        } else {
-                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(searchToTabsSpacingProvider))
-                        }
-                    }
-
-                    // 完全收起时卸载搜索行的局部材质和交互；频道栏与共享顶栏材质在外层。
-                    if (searchRowMounted) Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .homeHeaderScrollWindowHeight(
-                                fullHeightPx = searchBarHeightPx,
-                                revealFractionProvider = revealFractionProvider,
-                            )
-                            .then(
-                                // Only crop while collapsing the search row. At full height,
-                                // avatar/action deformation must be allowed outside its layout bounds.
-                                if (!searchRowFullyRevealed) {
-                                    Modifier.clip(androidx.compose.ui.graphics.RectangleShape)
-                                } else Modifier
-                            )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .wrapContentHeight(align = Alignment.Top, unbounded = true)
-                                .height(searchBarHeightDp)
-                                .graphicsLayer {
-                                    translationY = searchContentTranslationProvider()
-                                }
-                                .padding(
-                                    horizontal = if (embedTopTabsInUnifiedPanel) {
-                                        AppSpacingTokens.None
-                                    } else {
-                                        resolveHomeTopSearchRowHorizontalPadding(topChromePolicy)
-                                    }
-                                ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            HomeTopAvatarButton(
-                                touchSize = resolveHomeTopAvatarOuterSize(),
-                                visualSize = resolveHomeTopAvatarInnerSize(),
-                                anchor = avatarAnchor,
-                                returnMotion = avatarMotion,
-                                onClick = openAvatar,
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(resolveHomeTopAvatarInnerSize())
-                                        .then(
-                                            if (useBottomBarMatchedTopControls) {
-                                                Modifier
-                                            } else {
-                                                Modifier.clip(edgeButtonShape)
-                                            }
-                                        )
-                                        .then(
-                                            if (useBottomBarMatchedTopControls) {
-                                                Modifier.homeTopBottomBarMatchedSurface(
-                                                    renderMode = topChromeRenderMode,
-                                                    shape = edgeButtonShape,
-                                                    hazeState = hazeState,
-                                                    miuixBackdrop = miuixBackdrop,
-                                                    liquidGlassStyle = liquidStyle,
-                                                    liquidGlassTuning = liquidGlassTuning,
-                                                    liquidGlassPreset = bottomBarLiquidGlassPreset,
-                                                    motionTier = motionTier,
-                                                    isTransitionRunning = topChromeMotionPolicy.isTransitionRunning,
-                                                    forceLowBlurBudget = forceLowBlurBudget,
-                                                    drawShellLens = true,
-                                                    shellLensIntensity = resolveFloatingDockGeometryScale(
-                                                        resolveHomeTopAvatarInnerSize().value
-                                                    ),
-                                                    isScrolling = topChromeMotionPolicy.isScrolling
-                                                )
-                                            } else if (useUnifiedTopPanel) {
-                                                if (useUnifiedLiquidChrome) {
-                                                    Modifier
-                                                        .homeTopChromeSurface(
-                                                            renderMode = localTopChromeRenderMode,
-                                                            shape = edgeButtonShape,
-                                                            surfaceColor = headerChromeContainerColor,
-                                                            hazeState = hazeState,
-
-                                                            miuixBackdrop = miuixBackdrop,
-
-                                                            liquidStyle = liquidStyle,
-                                                            liquidGlassTuning = liquidGlassTuning,
-                                                            liquidGlassPreset = bottomBarLiquidGlassPreset,
-                                                            motionTier = motionTier,
-                                                            isScrolling = topChromeMotionPolicy.isScrolling,
-                                                            isTransitionRunning = topChromeMotionPolicy.isTransitionRunning,
-                                                            forceLowBlurBudget = forceLowBlurBudget
-                                                        )
-                                                } else {
-                                                    Modifier.border(
-                                                        width = AppSpacingTokens.Micro * 0.4f,
-                                                        color = headerChromeColors.borderColor.copy(alpha = 0.7f),
-                                                        shape = edgeButtonShape
-                                                    )
-                                                }
-                                            } else {
-                                                Modifier
-                                                    .homeTopChromeSurface(
-                                                        renderMode = localTopChromeRenderMode,
-                                                        shape = edgeButtonShape,
-                                                        surfaceColor = headerChromeContainerColor,
-                                                        hazeState = hazeState,
-
-                                                        miuixBackdrop = miuixBackdrop,
-
-                                                        liquidStyle = liquidStyle,
-                                                        liquidGlassTuning = liquidGlassTuning,
-                                                        liquidGlassPreset = bottomBarLiquidGlassPreset,
-                                                        motionTier = motionTier,
-                                                        isScrolling = topChromeMotionPolicy.isScrolling,
-                                                        isTransitionRunning = topChromeMotionPolicy.isTransitionRunning,
-                                                        forceLowBlurBudget = forceLowBlurBudget
-                                                    )
-                                                    .border(AppSpacingTokens.Micro / 2, headerChromeColors.borderColor, edgeButtonShape)
-                                            }
-                                        )
-                                ) {
-                                    HomeTopAvatarContent(
-                                        user = user,
-                                        shape = edgeButtonShape,
-                                        fallbackBackgroundColor = if (useUnifiedTopPanel) {
-                                            if (useUnifiedLiquidChrome) {
-                                                Color.Transparent
-                                            } else {
-                                                topForegroundColor.copy(alpha = 0.10f)
-                                            }
-                                        } else {
-                                            headerChromeContainerColor
-                                        },
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(resolveHomeTopEdgeControlGap(topChromePolicy, topChromeLiquidGlassEnabled)))
-
-                            // Search placement only hides the middle pill. With tabs hidden,
-                            // this row still owns the avatar and settings in both materials.
-                            if (bottomBarSearchEnabled) {
-                                Spacer(modifier = Modifier.weight(1f))
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .widthIn(max = AppSpacingTokens.TripleExtraLarge * 13 + AppSpacingTokens.Large)
-                                        // 原生搜索入口使用自身高度；玻璃与 MD3 继续使用紧凑边缘控件尺寸。
-                                        .height(if (nativeMiuixSearch) top.yukonga.miuix.kmp.basic.SearchBarDefaults.InputFieldMinHeight
-                                            else resolveHomeTopEdgeControlHeight())
-                                        .then(landingMotion(HomeHeaderControl.SEARCH))
-                                        .then(searchAnchor),
-                                ) {
-                                    val searchContainerShape = resolveHomeTopSearchContainerShape(topChromePolicy)
-                                    val skinSearchImagePath = uiSkinDecoration?.searchCapsuleImagePath
-                                    if (!skinSearchImagePath.isNullOrBlank()) {
-                                        PageAwareAsyncImage(
-                                            model = File(skinSearchImagePath),
-                                            contentDescription = null,
-                                            contentScale = ContentScale.Crop,
-                                            alpha = if (searchLiquidGlassEnabled) 0.42f else 0.90f,
-                                            modifier = Modifier
-                                                .matchParentSize()
-                                                .clip(searchContainerShape)
-                                                .clearAndSetSemantics {},
-                                        )
-                                    }
-                                    BottomBarMatchedReusableLiquidDock(
-                                        shape = searchContainerShape,
-                                        modifier = Modifier.matchParentSize(),
-                                        backdrop = miuixBackdrop,
-                                        reuseEnabled = true,
-                                        materialEnabled = searchLiquidGlassEnabled,
-                                        elasticFeedbackEnabled = true,
-                                        elasticFeedbackStrength = com.android.purebilibili.core.ui.components.APP_SEARCH_ELASTIC_FEEDBACK_STRENGTH,
-                                        liquidGlassEffectsEnabled = searchLiquidGlassEnabled,
-                                        useNeutralLiquidContainer = true,
-                                        drawShellLens = true,
-                                        shellLensIntensity = resolveFloatingDockGeometryScale(
-                                            resolveHomeTopEdgeControlHeight().value
-                                        ),
-                                        isScrollInProgressProvider = { topChromeMotionPolicy.isScrolling },
-                                        // 此入口只有文字和图标，不消费外壳背景；原生回退不受影响。
-                                        captureShellForContent = false,
-                                    ) { liquidChromeActive ->
-                                        if (liquidChromeActive) {
-                                            val searchPillInteractionSource = remember { MutableInteractionSource() }
-                                            val searchPillPressed by searchPillInteractionSource.collectIsPressedAsState()
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxSize()
-                                                    .appActionClickable(
-                                                        interactionSource = searchPillInteractionSource,
-                                                        role = Role.Button,
-                                                        onClick = openSearch,
-                                                    )
-                                                    .padding(horizontal = resolveHomeTopSearchContentHorizontalPadding(topChromePolicy)),
-                                                contentAlignment = Alignment.CenterStart,
-                                            ) {
-                                                HomeTopSearchPillContent(
-                                                    searchIcon = topActionIcons.search,
-                                                    contentColor = topForegroundColor,
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                    pressed = searchPillPressed,
-                                                    searchIconOpticalScale = searchIconOpticalScale,
-                                                )
-                                            }
-                                        } else {
-                                            CompositionLocalProvider(
-                                                // 搜索场景独立于全局及顶栏材质；入口按自己的场景选择原生样式。
-                                                com.android.purebilibili.core.ui.LocalAppThemeConfig provides
-                                                    appThemeConfig.copy(liquidGlassEnabled = searchLiquidGlassEnabled),
-                                            ) {
-                                                AppSearchEntry(
-                                                    onClick = openSearch,
-                                                    // 首页只显示图标，其他搜索入口保留默认提示。
-                                                    showPlaceholder = false,
-                                                    centeredContent = false,
-                                                    // 实色顶栏下入口使用自身不透明容器。
-                                                    containerColor = Color.Unspecified,
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(resolveHomeTopEdgeControlGap(topChromePolicy, topChromeLiquidGlassEnabled)))
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .width(
-                                        resolveHomeTopRightActionSlotWidth(
-                                            buttonSize = topRightActionSize,
-                                            badgeLayout = topRightUnreadBadgeLayout,
-                                            hasUnreadBadge = topRightUnreadBadge != null
-                                        )
-                                    )
-                                    .then(endActionLandingMotion)
-                            ) {
-                                HomeTopRightActionButton(
-                                    nativeMiuix = useNativeTopAction,
-                                    onClick = openTopRightAction,
-                                    contentDescription = topRightActionContentDescription,
-                                    visualSize = topRightActionSize,
-                                    elasticState = topActionElasticState,
-                                    transformInBackdrop = topActionGlassActive,
-                                    modifier = Modifier
-                                        .align(Alignment.CenterStart)
-                                        .size(topRightActionSize)
-                                        .then(topRightActionSourceModifier),
-                                    returnMotion = endActionLinkedMotion,
-                                    surfaceModifier = topActionSurfaceModifier,
-                                ) {
-                                    // Keep the glyph inside the moving shell. Sampling an unmoving
-                                    // exported glyph layer shifts/crops it as the consumer stretches.
-                                    AppIcon(
-                                        topRightActionIcon,
-                                        contentDescription = null,
-                                        tint = if (!topChromeLiquidGlassEnabled && resolvedSkinHeaderForeground != null) {
-                                            resolvedSkinHeaderForeground
-                                        } else if (isLightMode) {
-                                            topForegroundColor
-                                        } else {
-                                            topForegroundColor.copy(alpha = topActionIconAlpha)
-                                        },
-                                        modifier = Modifier.size(
-                                            resolveHomeTopSettingsIconSize(topChromePolicy)
-                                        ),
-                                    )
-                                }
-                                if (topRightUnreadBadge != null) {
-                                    HomeTopUnreadBadge(
-                                        text = topRightUnreadBadge,
-                                        layout = topRightUnreadBadgeLayout,
-                                        borderColor = AppSurfaceTokens.cardContainer(),
-                                        modifier = Modifier
-                                            .align(Alignment.TopEnd)
-                                            .then(linkedControlMotion(HomeHeaderControl.END_ACTION))
-                                            .offset(
-                                                x = topRightUnreadBadgeLayout.offsetX,
-                                                y = topRightUnreadBadgeLayout.offsetY
-                                            )
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (!hideTopTabs && topLayoutOrder == HomeTopLayoutOrder.SEARCH_THEN_TABS) {
-                        if (drawTopSearchDivider) {
-                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(searchToTabsSpacingProvider))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(AppSpacingTokens.Micro / 2)
-                                    .drawBehind {
-                                        drawRect(
-                                            headerChromeColors.borderColor.copy(
-                                                alpha = resolveHomeTopUnifiedPanelDividerAlpha(topChromeRenderMode) *
-                                                    revealFractionProvider()
-                                            )
-                                        )
-                                    }
-                            )
-                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(dividerBottomSpacingProvider))
-                        } else {
-                            Spacer(modifier = Modifier.homeHeaderDeferredHeight(searchToTabsSpacingProvider))
-                        }
-
-                        topTabsContent(
-                            if (topTabInnerOwnsFloatingDockShell || useLegacyHomeTopTabs) {
-                                fullTopDockWidth
-                            } else {
-                                topControlsContentWidth
-                            }
-                        )
-                    }
                 }
             }
         }
-        }
-    }
     }
 }
 

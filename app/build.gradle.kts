@@ -157,8 +157,8 @@ android {
         targetSdk = 37
         // 版本名按发行计划确定；versionCode 每次发布单调 +1
         // 规范：docs/wiki/VERSIONING.md · 更新日志：CHANGELOG.md
-        versionCode = 660
-        versionName = "0.12.8"
+        versionCode = 662
+        versionName = "0.12.9"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -310,7 +310,11 @@ android {
                 "BiliPaiHardcodedSurface",
             )
             val selectedIssues = when (ciChecks) {
-                "performance" -> setOf("BiliPaiFrameBlurAllocation", "BiliPaiModelStability")
+                "performance" -> setOf(
+                    "BiliPaiFrameBlurAllocation",
+                    "BiliPaiOversizedComposable",
+                    "BiliPaiModelStability",
+                )
                 "style" -> styleIssues
                 else -> throw GradleException("bili.ciChecks must be performance or style")
             }
