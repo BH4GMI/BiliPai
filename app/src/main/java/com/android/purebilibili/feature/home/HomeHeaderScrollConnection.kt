@@ -32,6 +32,8 @@ internal data class HomeHeaderScrollConfiguration(
     val liquidGlassEnabled: Boolean,
     val hideType: HomeBarHideType,
     val collapseMode: CommonListHeaderCollapseMode = CommonListHeaderCollapseMode.SHOW_ON_REVERSE_SCROLL,
+    /** 搜索行是否随滚动收放；与顶部标签行的隐藏策略互不影响。 */
+    val searchCollapseEnabled: Boolean = collapseEnabled,
 ) {
     val coordinatesChrome: Boolean
         get() = collapseEnabled || (bottomBarAutoHideEnabled && !useSideNavigation) || liquidGlassEnabled
@@ -51,6 +53,7 @@ internal fun rememberHomeHeaderScrollConnection(
     onHeaderOffsetChanged: (Float, Boolean) -> Unit,
     onTabsCollapsedChanged: (Boolean) -> Unit,
     onBottomBarVisibleChanged: (Boolean) -> Unit,
+    onSearchScrollDelta: (Float) -> Unit = {},
     refreshInteractionActiveProvider: () -> Boolean = { false },
 ): NestedScrollConnection {
     val currentRefreshInteractionActive = rememberUpdatedState(refreshInteractionActiveProvider)
@@ -58,6 +61,7 @@ internal fun rememberHomeHeaderScrollConnection(
     val currentOnHeaderOffsetChanged = rememberUpdatedState(onHeaderOffsetChanged)
     val currentOnTabsCollapsedChanged = rememberUpdatedState(onTabsCollapsedChanged)
     val currentOnBottomBarVisibleChanged = rememberUpdatedState(onBottomBarVisibleChanged)
+    val currentOnSearchScrollDelta = rememberUpdatedState(onSearchScrollDelta)
     return remember(
         configuration,
         pagerState,
@@ -80,6 +84,11 @@ internal fun rememberHomeHeaderScrollConnection(
                     return Offset.Zero
                 }
                 if (source == NestedScrollSource.UserInput) lastUserVerticalDelta = available.y
+                // 搜索行直接按滚动位移线性收放：不等待反向恢复判定、回顶或回弹动画，
+                // 手指走多少像素就收缩/展开多少像素，任意位置都能停在中间态。
+                if (configuration.searchCollapseEnabled) {
+                    currentOnSearchScrollDelta.value(available.y)
+                }
                 val currentEntry = resolveHomeTopTabEntryOrNull(
                     topTabEntries,
                     pagerState.currentPage,

@@ -38,6 +38,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel as composeViewModel
 import com.android.purebilibili.core.ui.components.PageAwareAsyncImage
 import com.android.purebilibili.core.ui.components.PageAwareAsyncImage as AsyncImage
 import com.android.purebilibili.core.store.TokenManager
+import com.android.purebilibili.core.store.rememberCommentPostingEnabled
 import com.android.purebilibili.core.ui.*
 import com.android.purebilibili.core.ui.components.*
 import com.android.purebilibili.core.util.FormatUtils
@@ -206,6 +207,8 @@ private fun BgmDetailContent(
     StatusBarScrollableContent(listState)
     val detail = state.detail
     val canComment = detail?.musicComment?.oid?.let { it > 0 } == true && detail?.flowAttr?.noComment != true
+    // 发送评论总开关关闭时，BGM 页的"写评论"入口不渲染，评论区保持只读。
+    val commentPostingEnabled = rememberCommentPostingEnabled()
     val nowPlayingAvoidance = if (rememberNowPlayingBarOverlayVisible()) {
         NowPlayingBarOverlayAvoidancePadding
     } else {
@@ -240,7 +243,7 @@ private fun BgmDetailContent(
             }
         },
         floatingActionButton = {
-            if (canComment && !showVideos && !state.loading) {
+            if (canComment && commentPostingEnabled && !showVideos && !state.loading) {
                 AppButton(
                     onClick = onCompose,
                     modifier = Modifier.heightIn(min = 48.dp),
@@ -306,7 +309,9 @@ private fun BgmDetailContent(
                                         comments.repliesError != null -> { AppText(comments.repliesError); AppTextButton(onClick = onLoadMore) { AppText(stringResource(R.string.w13_retry)) } }
                                         comments.replies.isEmpty() -> {
                                             EmptyState(message = stringResource(R.string.w13_aud_no_comments_yet))
-                                            AppTextButton(onClick = onCompose, modifier = Modifier.heightIn(min = 48.dp)) { AppText(stringResource(R.string.w13_write_comment)) }
+                                            if (commentPostingEnabled) {
+                                                AppTextButton(onClick = onCompose, modifier = Modifier.heightIn(min = 48.dp)) { AppText(stringResource(R.string.w13_write_comment)) }
+                                            }
                                         }
                                         !comments.isRepliesEnd -> AppTextButton(onClick = onLoadMore) { AppText(stringResource(R.string.w13_load_more)) }
                                         else -> AppText(stringResource(R.string.w13_aud_no_more_comments), style = MaterialTheme.typography.bodySmall)

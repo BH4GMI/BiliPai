@@ -4,10 +4,8 @@ import com.android.purebilibili.data.model.response.RelatedVideo
 import com.android.purebilibili.data.model.response.ViewPoint
 import com.android.purebilibili.feature.video.progress.PbpRidgeDensity
 import com.android.purebilibili.feature.video.progress.PbpRidgeSample
-import com.android.purebilibili.feature.video.ui.components.FullscreenDrawerTab
 import com.android.purebilibili.feature.video.ui.components.resolveEndScreenCountdownSeconds
 import com.android.purebilibili.feature.video.ui.components.resolveEndScreenNextVideo
-import com.android.purebilibili.feature.video.ui.components.resolveFullscreenDrawerInitialTab
 import com.android.purebilibili.feature.video.ui.components.shouldShowEndScreenNextCard
 import com.android.purebilibili.feature.video.ui.section.formatPinchZoomRestoreLabel
 import com.android.purebilibili.feature.video.ui.section.resolveAdjacentChapterTarget
@@ -371,18 +369,6 @@ class VideoProgressScrubbingPolicyTest {
         )
         assertEquals("BV1queued", resolved?.bvid)
         assertEquals("队列里的视频", resolved?.title)
-    }
-
-    @Test
-    fun `fullscreen drawer defaults to queue tab when only queued items exist`() {
-        assertEquals(
-            FullscreenDrawerTab.RELATED,
-            resolveFullscreenDrawerInitialTab(hasRelatedVideos = true, hasQueuedItems = true),
-        )
-        assertEquals(
-            FullscreenDrawerTab.QUEUE,
-            resolveFullscreenDrawerInitialTab(hasRelatedVideos = false, hasQueuedItems = true),
-        )
     }
 
     @Test

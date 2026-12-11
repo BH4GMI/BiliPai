@@ -87,6 +87,7 @@ import com.android.purebilibili.core.ui.AdaptiveLoadingIndicator
 import com.android.purebilibili.core.ui.rememberAppClearIcon
 import com.android.purebilibili.core.ui.rememberAppCommentIcon
 import com.android.purebilibili.core.store.TokenManager
+import com.android.purebilibili.core.store.rememberCommentPostingEnabled
 import com.android.purebilibili.core.ui.AppModalBottomSheet
 import top.yukonga.miuix.kmp.blur.Backdrop as MiuixBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -314,6 +315,8 @@ fun DynamicCommentSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
     val avatarPushEnabled = rememberCommentAvatarPushEnabled()
+    // 发送评论总开关关闭时，评论弹层只保留浏览能力。
+    val commentPostingEnabled = rememberCommentPostingEnabled()
     // 骨架槽位数按可视高度估算：铺满首屏，数据到达时列表不会被撑长或缩短。
     val commentSkeletonSlotCount = resolveDynamicCommentSkeletonSlotCount(
         viewportHeightDp = LocalConfiguration.current.screenHeightDp,
@@ -727,18 +730,21 @@ fun DynamicCommentSheet(
                 }
 
                 val liquidGlassEnabled = LocalAppThemeConfig.current.liquidGlassEnabled
-                DynamicCommentEntryBar(
-                    onClick = onOpenComposer,
-                    liquidGlassEnabled = liquidGlassEnabled,
-                    backdrop = commentChromeBackdrop,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(AppSurfaceTokens.surfaceContainer())
-                        .padding(
-                            horizontal = AppSpacingTokens.Large,
-                            vertical = AppSpacingTokens.Medium,
-                        ),
-                )
+                // 发送评论总开关关闭时，弹层底部的评论输入入口不渲染，列表保持只读。
+                if (commentPostingEnabled) {
+                    DynamicCommentEntryBar(
+                        onClick = onOpenComposer,
+                        liquidGlassEnabled = liquidGlassEnabled,
+                        backdrop = commentChromeBackdrop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(AppSurfaceTokens.surfaceContainer())
+                            .padding(
+                                horizontal = AppSpacingTokens.Large,
+                                vertical = AppSpacingTokens.Medium,
+                            ),
+                    )
+                }
                 }
             }
         }

@@ -317,9 +317,7 @@
     <string name="tips_11_content">关闭“趣味彩蛋”后，不再显示刷新、点赞等操作的趣味提示。</string>
     <string name="tips_12_title">12. 链接默认打开可一步到位</string>
     <string name="tips_12_content">在设置中配置「默认打开链接」后，点到 B 站链接可更稳定地直达应用内页面。</string>
-    <string name="tips_13_title">13. 横屏底部上滑看更多推荐与待播队列</string>
-    <string name="tips_13_content">横屏全屏播放时从屏幕底边上滑（或点按底部上滑提示），可展开更多推荐与待播队列，下滑即可收起。</string>
-    <string name="tips_14_title">14. 拖动进度条上滑进入精准时间轴</string>
+    <string name="tips_14_title">13. 拖动进度条上滑进入精准时间轴</string>
     <string name="tips_14_content">按住进度条拖动时手指向上滑动，即可切换为逐秒微调的精准时间轴胶片带，向下滑回退出。</string>
     <string name="permission_network_access">网络访问</string>
     <string name="permission_network_access_description">加载视频、图片和用户数据</string>

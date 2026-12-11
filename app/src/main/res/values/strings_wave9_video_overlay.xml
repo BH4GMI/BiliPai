@@ -496,8 +496,6 @@
     <string name="w9v_gesture_long_press_desc">触发临时倍速，松手即恢复原速</string>
     <string name="w9v_gesture_pinch">双指缩放 / 调速</string>
     <string name="w9v_gesture_pinch_desc">捏合缩放，放大后双指拖动画面，未放大时双指滑动调速</string>
-    <string name="w9v_gesture_swipe_bottom_up">底边上滑</string>
-    <string name="w9v_gesture_swipe_bottom_up_desc">全屏下展开更多推荐与待播队列</string>
     <string name="w9v_ab_current_range">当前区间</string>
     <string name="w9v_ab_set_a">设当前时间为 A 点</string>
     <string name="w9v_ab_set_b">设当前时间为 B 点</string>

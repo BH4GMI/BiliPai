@@ -376,11 +376,6 @@
     <string name="w10v_custom_timer">自定义定时</string>
     <string name="w10v_hour_label">小时</string>
     <string name="w10v_minute_label">分钟</string>
-    <string name="w10v_swipe_up_queue">上滑待播队列</string>
-    <string name="w10v_swipe_up_related">上滑更多推荐</string>
-    <string name="w10v_queue_count_fmt">待播队列 (%1$d)</string>
-    <string name="w10v_clear_queue">清空待播</string>
-    <string name="w10v_swipe_down_hide">下滑收起</string>
     <string name="w10v_up_with_mid_fmt">UP主%1$d</string>
     <string name="w10v_fb_gore">恐怖血腥</string>
     <string name="w10v_fb_vulgar">色情低俗</string>
@@ -639,7 +634,7 @@
     <string name="w10v_play_video">播放视频</string>
     <string name="w10v_lang_zh">中文</string>
     <string name="w10v_lang_en">英文</string>
-    <string name="w10v_gesture_bar_hint">左右滑进度 · 左亮度右音量 · 长按倍速 · 底边上滑看推荐</string>
+    <string name="w10v_gesture_bar_hint">左右滑进度 · 左亮度右音量 · 长按倍速</string>
     <string name="w10v_no_exportable_danmaku">当前暂无可导出的弹幕</string>
     <string name="w10v_exported_danmaku_fmt">已导出 %1$d 条弹幕至 %2$s</string>
     <string name="w10v_export_danmaku_fail_fmt">导出弹幕失败：%1$s</string>

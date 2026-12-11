@@ -1727,7 +1727,7 @@ data class DanmakuSettings(
 
 data class AppNavigationSettings(
     val bottomBarVisibilityMode: SettingsManager.BottomBarVisibilityMode = SettingsManager.BottomBarVisibilityMode.ALWAYS_VISIBLE,
-    val orderedVisibleTabIds: List<String> = listOf("HOME", "DYNAMIC", "HISTORY", "LISTEN_VIDEO", "PROFILE"),
+    val orderedVisibleTabIds: List<String> = listOf("HOME", "DYNAMIC", "HISTORY", "PROFILE"),
     val bottomBarItemColors: Map<String, Int> = emptyMap(),
     val bottomBarItemLabels: Map<String, String> = emptyMap(),
     val tabletUseSidebar: Boolean = false,
@@ -1742,8 +1742,8 @@ data class AppNavigationSettings(
     val liquidIndicatorWobbleEnabled: Boolean = true,
     val liquidIndicatorDynamicLengthEnabled: Boolean = true,
     // 编辑器保留原始配置，不能用运行时过滤后的可见项或生效策略反写用户选择。
-    val bottomBarOrder: List<String> = listOf("HOME", "DYNAMIC", "HISTORY", "LISTEN_VIDEO", "PROFILE"),
-    val bottomBarVisibleTabs: Set<String> = setOf("HOME", "DYNAMIC", "HISTORY", "LISTEN_VIDEO", "PROFILE"),
+    val bottomBarOrder: List<String> = listOf("HOME", "DYNAMIC", "HISTORY", "PROFILE"),
+    val bottomBarVisibleTabs: Set<String> = setOf("HOME", "DYNAMIC", "HISTORY", "PROFILE"),
     val savedBottomBarVisibilityMode: SettingsManager.BottomBarVisibilityMode = bottomBarVisibilityMode,
     val phoneDockPlacement: com.android.purebilibili.core.store.navigation.PhoneDockPlacement =
         com.android.purebilibili.core.store.navigation.PhoneDockPlacement.Horizontal,
@@ -1751,34 +1751,6 @@ data class AppNavigationSettings(
         com.android.purebilibili.core.store.navigation.SidebarPlacement.Left,
     val startupBottomTabId: String = "",
 )
-
-internal data class BottomTabMigrationResult(
-    val order: List<String>,
-    val visible: Set<String>,
-    val markComplete: Boolean
-)
-
-internal fun resolveListenVideoBottomTabMigration(
-    order: List<String>,
-    visible: Set<String>,
-    migrationComplete: Boolean
-): BottomTabMigrationResult {
-    if (migrationComplete) {
-        return BottomTabMigrationResult(order, visible, markComplete = false)
-    }
-    if ("LISTEN_VIDEO" in order || "LISTEN_VIDEO" in visible || visible.size >= 5) {
-        return BottomTabMigrationResult(order, visible, markComplete = true)
-    }
-    val insertionIndex = order.indexOf("PROFILE").takeIf { it >= 0 } ?: order.size
-    val migratedOrder = order.toMutableList().apply {
-        add(insertionIndex, "LISTEN_VIDEO")
-    }
-    return BottomTabMigrationResult(
-        order = migratedOrder,
-        visible = visible + "LISTEN_VIDEO",
-        markComplete = true
-    )
-}
 
 data class HomeTopTabSettings(
     val orderIds: List<String> = listOf("RECOMMEND", "FOLLOW", "POPULAR", "LIVE", "GAME"),
@@ -1911,7 +1883,6 @@ data class PlayerInteractionSettings(
     val progressFineScrubbingEnabled: Boolean = true,
     val progressSnapAndOriginCancelEnabled: Boolean = true,
     val progressRelativeDragEnabled: Boolean = false,
-    val fullscreenSwipeUpMoreEnabled: Boolean = true,
     val endScreenNextCountdownEnabled: Boolean = true,
     val endScreenNextPromptMode: EndScreenNextPromptMode = EndScreenNextPromptMode.BOTTOM_RIGHT_COUNTDOWN,
     val pinchZoomSnapAndBadgeEnabled: Boolean = true,

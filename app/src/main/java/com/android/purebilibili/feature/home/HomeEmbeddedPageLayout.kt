@@ -17,7 +17,7 @@ internal fun rememberHomeEmbeddedPageTopPadding(
     statusBarHeight: Dp,
     tabRowHeight: Dp,
     tabsCollapsed: Boolean,
-    headerOffsetProvider: () -> Float,
+    chromeOffsetProvider: () -> Float,
 ): State<Dp> {
     val density = LocalDensity.current
     val collapsedTabInset = animateDpAsState(
@@ -25,12 +25,12 @@ internal fun rememberHomeEmbeddedPageTopPadding(
         animationSpec = AppMotionTokens.emphasizedSpec(),
         label = "homeEmbeddedTabInset",
     )
-    return remember(density, expandedTopPadding, statusBarHeight, collapsedTabInset, headerOffsetProvider) {
+    return remember(density, expandedTopPadding, statusBarHeight, collapsedTabInset, chromeOffsetProvider) {
         derivedStateOf {
             with(density) {
                 resolveHomeEmbeddedPageTopPaddingPx(
                     expandedTopPaddingPx = expandedTopPadding.toPx(),
-                    headerOffsetPx = headerOffsetProvider(),
+                    headerOffsetPx = chromeOffsetProvider(),
                     collapsedTabInsetPx = collapsedTabInset.value.toPx(),
                     minimumTopPaddingPx = statusBarHeight.toPx(),
                 ).toDp()

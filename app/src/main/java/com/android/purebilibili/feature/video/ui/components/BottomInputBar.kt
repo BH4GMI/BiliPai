@@ -81,6 +81,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.purebilibili.core.store.AppNavigationSettings
 import com.android.purebilibili.core.store.HomeSettings
 import com.android.purebilibili.core.store.SettingsManager
+import com.android.purebilibili.core.store.rememberCommentPostingEnabled
 import com.android.purebilibili.core.store.resolveGlobalLiquidGlassReuseEnabled
 import com.android.purebilibili.core.theme.calculateContrastRatio
 import com.android.purebilibili.core.ui.rememberAppBookmarkIcon
@@ -238,6 +239,9 @@ internal fun BottomInputBar(
     val autoHideOnScroll = appNavigationSettings.bottomBarVisibilityMode ==
         SettingsManager.BottomBarVisibilityMode.SCROLL_HIDE
     val isVisible = rememberCommentBarScrollVisible(autoHideOnScroll, scrollPositionProvider = scrollPositionProvider)
+    // 发送评论总开关关闭时只剩非评论入口：普通底栏整体不渲染，玻璃合并栏保留互动按钮。
+    val commentPostingEnabled = rememberCommentPostingEnabled()
+    if (!floatingLiquidGlass && !commentPostingEnabled) return
     if (!floatingLiquidGlass) {
         val reduceMotion = LocalSystemReduceMotion.current
         AnimatedVisibility(
@@ -295,6 +299,8 @@ internal fun BottomInputBar(
             showActionButtons = showActionButtons && !compactCommentButton,
             availableWidthDp = availableWidthDp,
         )
+        // 评论入口关闭且没有互动按钮可保留时，整条玻璃栏不再渲染。
+        if (!commentPostingEnabled && !effectiveShowActionButtons) return@BoxWithConstraints
         val compactOnScroll = effectiveShowActionButtons &&
             appNavigationSettings.bottomBarVisibilityMode == SettingsManager.BottomBarVisibilityMode.ALWAYS_VISIBLE &&
             rememberSettingsHomeConfiguration().linkedDockMergeOnScrollEnabled
@@ -324,6 +330,7 @@ internal fun BottomInputBar(
                 onCommentClick = onCommentClick,
                 isScrollInProgressProvider = isScrollInProgressProvider,
                 showActionButtons = effectiveShowActionButtons,
+                showCommentEntry = commentPostingEnabled,
                 compactCommentButton = compactCommentButton,
                 mergeProgress = mergeProgress,
                 mergeTowardStart = compactOnScroll,
@@ -382,6 +389,7 @@ private fun FloatingLiquidBottomInputBar(
     onCommentClick: () -> Unit,
     isScrollInProgressProvider: () -> Boolean,
     showActionButtons: Boolean = true,
+    showCommentEntry: Boolean = true,
     compactCommentButton: Boolean,
     mergeProgress: (() -> Float)?,
     mergeTowardStart: Boolean,
@@ -426,40 +434,45 @@ private fun FloatingLiquidBottomInputBar(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // 胶囊按各自高度缩放透镜。融合时操作胶囊把轮廓交给回复胶囊。
-                BottomBarMatchedReusableLiquidDock(
-                    shape = shellShape,
-                    // Wrap the whole shell, not just its clickable content.
-                    modifier = when {
-                        compactCommentButton -> Modifier
-                        showActionButtons -> Modifier.weight(COMMENT_DOCK_REPLY_WEIGHT)
-                        else -> Modifier.fillMaxWidth()
-                    }.height(replyHeight).then(replyMotion),
-                    backdrop = backdrop,
-                    reuseEnabled = true,
-                    materialEnabled = true,
-                    useNeutralLiquidContainer = true,
-                    captureShellForContent = false,
-                    elasticFeedbackEnabled = interactionsEnabled,
-                    drawShellLens = true,
-                    shellLensIntensity = resolveFloatingDockGeometryScale(replyHeight.value),
-                    isScrollInProgressProvider = isScrollInProgressProvider,
-                ) {
-                    CommentEntryBarContent(
-                        textColor = inputTextColor,
-                        iconSize = 20.dp,
-                        iconSpacing = 6.dp,
-                        textStyle = MaterialTheme.typography.bodyMedium,
-                        modifier = (if (compactCommentButton) Modifier.fillMaxHeight() else Modifier.fillMaxSize())
-                            .appActionClickable(enabled = interactionsEnabled, role = Role.Button) { onCommentClick() }
-                            .padding(horizontal = if (showActionButtons) 12.dp else 16.dp),
-                    )
+                if (showCommentEntry) {
+                    BottomBarMatchedReusableLiquidDock(
+                        shape = shellShape,
+                        // Wrap the whole shell, not just its clickable content.
+                        modifier = when {
+                            compactCommentButton -> Modifier
+                            showActionButtons -> Modifier.weight(COMMENT_DOCK_REPLY_WEIGHT)
+                            else -> Modifier.fillMaxWidth()
+                        }.height(replyHeight).then(replyMotion),
+                        backdrop = backdrop,
+                        reuseEnabled = true,
+                        materialEnabled = true,
+                        useNeutralLiquidContainer = true,
+                        captureShellForContent = false,
+                        elasticFeedbackEnabled = interactionsEnabled,
+                        drawShellLens = true,
+                        shellLensIntensity = resolveFloatingDockGeometryScale(replyHeight.value),
+                        isScrollInProgressProvider = isScrollInProgressProvider,
+                    ) {
+                        CommentEntryBarContent(
+                            textColor = inputTextColor,
+                            iconSize = 20.dp,
+                            iconSpacing = 6.dp,
+                            textStyle = MaterialTheme.typography.bodyMedium,
+                            modifier = (if (compactCommentButton) Modifier.fillMaxHeight() else Modifier.fillMaxSize())
+                                .appActionClickable(enabled = interactionsEnabled, role = Role.Button) { onCommentClick() }
+                                .padding(horizontal = if (showActionButtons) 12.dp else 16.dp),
+                        )
+                    }
                 }
 
                 if (showActionButtons) {
                     BottomBarMatchedReusableLiquidDock(
                         shape = shellShape,
-                        modifier = Modifier
-                            .weight(COMMENT_DOCK_ACTIONS_WEIGHT)
+                        modifier = if (showCommentEntry) {
+                            Modifier.weight(COMMENT_DOCK_ACTIONS_WEIGHT)
+                        } else {
+                            Modifier.fillMaxWidth()
+                        }
                             .height(44.dp)
                             .then(actionMotion)
                             .commentDockActionSemantics(actionsEnabled),

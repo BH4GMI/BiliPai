@@ -586,10 +586,7 @@ fun AppNavigation(
     }
     // Read the persisted order before mounting the pager: page 0 is the user's first tab.
     val navigationSettingsFlow = remember(context) {
-        kotlinx.coroutines.flow.flow<AppNavigationSettings?> {
-            NavigationSettingsStore.ensureListenVideoBottomTabMigration(context)
-            SettingsManager.getAppNavigationSettings(context).collect { emit(it) }
-        }
+        SettingsManager.getAppNavigationSettings(context)
     }
     val resolvedAppNavigationSettings by navigationSettingsFlow
         .collectAsStateWithLifecycle(initialValue = null)

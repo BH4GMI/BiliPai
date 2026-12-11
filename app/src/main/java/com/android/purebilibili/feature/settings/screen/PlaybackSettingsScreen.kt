@@ -1921,6 +1921,8 @@ private fun PlaybackInteractionSettingsSection(
         .collectAsStateWithLifecycle(initialValue = true)
     val commentFraudDetectionEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getCommentFraudDetectionEnabled(context) }
         .collectAsStateWithLifecycle(initialValue = false)
+    val commentPostingEnabled by remember(context) { com.android.purebilibili.core.store.SettingsManager.getCommentPostingEnabled(context) }
+        .collectAsStateWithLifecycle(initialValue = false)
     val commentAvatarPushEnabled by remember(context) { SettingsManager.getCommentAvatarPushEnabled(context) }
         .collectAsStateWithLifecycle(initialValue = false)
     val subReplyPreviewLikesEnabled by remember(context) { SettingsManager.getSubReplyPreviewLikesEnabled(context) }
@@ -2612,6 +2614,22 @@ SettingsItemAnchor("playback.comment_collapsed_reply_preview_limit") {
             )
             }
         AppPreferenceDivider()
+            SettingsItemAnchor("playback.comment_posting_enabled") {
+                AppSwitchPreference(
+                    icon = rememberSettingsSemanticIcon(SettingsIconRole.INTERACTION_COMMENT),
+                    title = playbackSettingTitle("playback.comment_posting_enabled", context),
+                    subtitle = stringResource(R.string.pb_comment_posting_subtitle),
+                    checked = commentPostingEnabled,
+                    onCheckedChange = { enabled ->
+                        scope.launch {
+                            com.android.purebilibili.core.store.SettingsManager
+                                .setCommentPostingEnabled(context, enabled)
+                        }
+                    },
+                    iconTint = AppContentColors.secondaryText()
+                )
+            }
+        AppPreferenceDivider()
             SettingsItemAnchor("playback.comment_avatar_push_enabled") {
                 AppSwitchPreference(
                     icon = rememberSettingsSemanticIcon(SettingsIconRole.COMMENT_AVATAR_PUSH),
@@ -2821,7 +2839,6 @@ internal enum class PlaybackFullscreenGroup(private vararg val settingIds: Strin
         "playback.set_system_brightness_enabled",
         "playback.fullscreen_swipe_seek_enabled",
         "playback.swipe_seek_seconds",
-        "playback.fullscreen_swipe_up_more_enabled",
         "playback.pinch_zoom_snap_and_badge_enabled",
     ),
     ORIENTATION(
@@ -3469,26 +3486,6 @@ SettingsItemAnchor("playback.portrait_player_collapse_mode") {
                 onSelectionChange = { seconds ->
                     scope.launch { SettingsManager.setSwipeSeekSeconds(context, seconds) }
                 },
-            )
-        }
-        val fullscreenSwipeUpMoreEnabled by remember(context) {
-            SettingsManager.getFullscreenSwipeUpMoreEnabled(context)
-        }.collectAsStateWithLifecycle(initialValue = true)
-        AppPreferenceDivider()
-        SettingsItemAnchor("playback.fullscreen_swipe_up_more_enabled") {
-            AppSwitchPreference(
-                icon = rememberSettingsSemanticIcon(SettingsIconRole.FULLSCREEN_SWIPE_UP_MORE),
-                title = playbackSettingTitle("playback.fullscreen_swipe_up_more_enabled", context),
-                subtitle = if (fullscreenSwipeUpMoreEnabled) {
-                    stringResource(R.string.pb_fs_swipe_up_more_on)
-                } else {
-                    stringResource(R.string.pb_fs_swipe_up_more_off)
-                },
-                checked = fullscreenSwipeUpMoreEnabled,
-                onCheckedChange = { enabled ->
-                    scope.launch { SettingsManager.setFullscreenSwipeUpMoreEnabled(context, enabled) }
-                },
-                iconTint = AppContentColors.secondaryText(),
             )
         }
         val pinchZoomSnapAndBadgeEnabled by remember(context) {

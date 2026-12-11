@@ -18,7 +18,12 @@ class HomeHeaderScrollStateTest {
     @Test
     fun invalidatedScrollDoesNotRevealTheNextPagesHeader() = runTest {
         val globalOffset = mutableFloatStateOf(0f)
-        val state = HomeHeaderScrollState(mutableFloatStateOf(0f), mutableStateOf(false), globalOffset)
+        val state = HomeHeaderScrollState(
+            mutableFloatStateOf(0f),
+            mutableFloatStateOf(0f),
+            mutableStateOf(false),
+            globalOffset,
+        )
         val releaseScroll = CompletableDeferred<Unit>()
         var requestIsCurrent = true
         val request = launch {
@@ -50,7 +55,10 @@ class HomeHeaderScrollStateTest {
     @Test
     fun alreadyInvalidRequestDoesNotScrollOrChangeHeader() = runTest {
         val state = HomeHeaderScrollState(
-            mutableFloatStateOf(-48f), mutableStateOf(true), mutableFloatStateOf(20f),
+            mutableFloatStateOf(-48f),
+            mutableFloatStateOf(-48f),
+            mutableStateOf(true),
+            mutableFloatStateOf(20f),
         )
         var scrolled = false
         state.withScrollToTopLock(requestIsCurrent = { false }) {
@@ -68,7 +76,10 @@ class HomeHeaderScrollStateTest {
     @Test
     fun headerWaitsForLeadingCardAndFollowsItsRemainingScroll() = runTest {
         val state = HomeHeaderScrollState(
-            mutableFloatStateOf(-60f), mutableStateOf(true), mutableFloatStateOf(20f),
+            mutableFloatStateOf(-60f),
+            mutableFloatStateOf(-60f),
+            mutableStateOf(true),
+            mutableFloatStateOf(20f),
         )
         val remainingScrollPx = mutableStateOf<Int?>(null)
         val finished = CompletableDeferred<Unit>()

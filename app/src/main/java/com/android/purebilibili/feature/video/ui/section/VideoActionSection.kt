@@ -39,11 +39,9 @@ import androidx.compose.ui.unit.sp
 import com.android.purebilibili.R
 import com.android.purebilibili.core.ui.rememberAppCoinIcon
 import com.android.purebilibili.core.ui.rememberAppCommentIcon
-import com.android.purebilibili.core.ui.rememberAppDownloadIcon
 import com.android.purebilibili.core.ui.rememberAppLikeFilledIcon
 import com.android.purebilibili.core.ui.rememberAppLikeIcon
 import com.android.purebilibili.core.ui.rememberAppShareIcon
-import com.android.purebilibili.core.ui.rememberAppWatchLaterIcon
 import com.android.purebilibili.core.util.FormatUtils
 import com.android.purebilibili.feature.video.ui.components.FavoriteFolderMenuControl
 import com.android.purebilibili.feature.video.ui.components.favoriteFolderMenuSource
@@ -66,7 +64,6 @@ import com.android.purebilibili.feature.video.ui.feedback.VideoActionCountReques
 import com.android.purebilibili.feature.video.ui.feedback.VideoActionCountText
 import kotlinx.coroutines.launch
 import com.android.purebilibili.feature.video.ui.feedback.rememberVideoTriplePressState
-import com.android.purebilibili.feature.video.ui.feedback.downloadActionAnchor
 import com.android.purebilibili.feature.video.ui.feedback.favoriteActionAnchor
 import com.android.purebilibili.feature.video.ui.feedback.likeBurstAnchor
 import com.android.purebilibili.feature.video.ui.feedback.resolveVideoDetailActionActiveColors
@@ -127,16 +124,12 @@ fun ActionButtonsRow(
     likeStatusKnown: Boolean = false,
     isDisliked: Boolean = false,
     coinCount: Int = 0,
-    downloadProgress: Float = -1f,  //  -1 = 未下载, 0-1 = 进度, 1 = 已完成
-    isInWatchLater: Boolean = false,  //  稍后再看状态
     onFavoriteClick: () -> Unit = {},
     onLikeClick: () -> Unit = {},
     onDislikeClick: () -> Unit = {},
     onCoinClick: () -> Unit = {},
     onTripleClick: () -> Unit = {},
     onCommentClick: () -> Unit,
-    onDownloadClick: () -> Unit = {},  //  下载点击
-    onWatchLaterClick: () -> Unit = {},  //  稍后再看点击
     onFavoriteLongClick: () -> Unit = {}, // [New] 长按收藏
     onShareClick: () -> Unit = {},
     showCommentAction: Boolean = true,
@@ -170,9 +163,7 @@ fun ActionButtonsRow(
     }
 
     val shareIcon = rememberAppShareIcon()
-    val watchLaterIcon = rememberAppWatchLaterIcon()
-    val downloadIcon = rememberAppDownloadIcon()
-    val actionCount = 7 + if (showCommentAction) 1 else 0 // like/dislike/coin/fav/share/watchLater/cache[+comment]
+    val actionCount = 5 + if (showCommentAction) 1 else 0 // like/dislike/coin/fav/share[+comment]
     val itemSpacing = resolveVideoDetailActionRowItemSpacing(actionCount)
     val buttonHorizontalPadding = resolveVideoDetailActionButtonHorizontalPadding(actionCount)
 
@@ -347,53 +338,6 @@ fun ActionButtonsRow(
                         isActive = false,
                         activeColor = activeColors.primaryAction,
                         onClick = anchoredShare,
-                        horizontalPadding = buttonHorizontalPadding
-                    )
-                }
-            }
-
-            //  稍后再看
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                BiliActionButton(
-                    icon = watchLaterIcon,
-                    text = stringResource(if (isInWatchLater) R.string.w10v_added_short else R.string.w10v_watch_later_short),
-                    isActive = isInWatchLater,
-                    activeColor = activeColors.watchLater,
-                    onClick = onWatchLaterClick,
-                    horizontalPadding = buttonHorizontalPadding
-                )
-            }
-
-            //  Download
-            val downloadText = when {
-                downloadProgress >= 1f -> stringResource(R.string.w10v_cached_short)
-                downloadProgress >= 0f -> "${(downloadProgress * 100).toInt()}%"
-                else -> stringResource(R.string.w10v_cache_short)
-            }
-            val isDownloaded = downloadProgress >= 1f
-            val isDownloading = downloadProgress in 0f..0.99f
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 48.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(modifier = Modifier.downloadActionAnchor()) {
-                    BiliActionButton(
-                        icon = if (isDownloaded) Icons.Outlined.Check else downloadIcon,
-                        text = downloadText,
-                        isActive = isDownloaded || isDownloading,
-                        activeColor = if (isDownloaded) {
-                            activeColors.downloaded
-                        } else {
-                            activeColors.downloadInProgress
-                        },
-                        onClick = onDownloadClick,
                         horizontalPadding = buttonHorizontalPadding
                     )
                 }

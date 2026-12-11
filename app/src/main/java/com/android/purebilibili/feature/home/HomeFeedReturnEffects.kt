@@ -82,6 +82,8 @@ internal fun HomeFeedReturnEffects(
         if (state.pendingAnchor !== restoreAnchor) return@LaunchedEffect
         if (restorePlan.restoreHeader) {
             headerScrollState.setOffsetImmediately(restoreAnchor.headerOffsetPx)
+            // 搜索行与顶栏恢复同一折叠位置，避免返回后出现「标签收起、搜索仍展开」的错位。
+            headerScrollState.setSearchOffsetImmediately(restoreAnchor.headerOffsetPx)
         }
         state.consumeAnchor(restoreAnchor)
     }

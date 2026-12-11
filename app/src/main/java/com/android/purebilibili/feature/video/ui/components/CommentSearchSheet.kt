@@ -77,6 +77,7 @@ import com.android.purebilibili.core.ui.blur.LocalFloatingChromeBackdrop
 import com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource
 import com.android.purebilibili.core.util.FormatUtils
 import com.android.purebilibili.core.ui.LocalDetailedCommentTimeEnabled
+import com.android.purebilibili.core.store.rememberCommentPostingEnabled
 import com.android.purebilibili.data.model.response.ReplyItem
 import com.android.purebilibili.feature.video.viewmodel.FullCommentSearchUiState
 import com.android.purebilibili.feature.home.components.bottomBarMatchedCaptureOverflow
@@ -189,6 +190,8 @@ fun CommentSearchSheet(
     val listState = rememberLazyListState()
     val avatarPushEnabled = rememberCommentAvatarPushEnabled()
     val glassActive = LocalAppThemeConfig.current.liquidGlassEnabled
+    // 发送评论总开关关闭时，搜索结果点击改走浏览，不打开回复输入。
+    val commentPostingEnabled = rememberCommentPostingEnabled()
     // 玻璃筛选栏在弹层窗口内独立采样，结果行使用实色卡片；不为它们保留导航树录制。
     // 原生路径保留页面背景来源；玻璃筛选控件在弹层窗口内单独采样。
     val sheetBackdrop = miuixBackdrop ?: LocalFloatingChromeBackdrop.current
@@ -466,8 +469,11 @@ fun CommentSearchSheet(
                                         onDismiss()
                                         if (entry.isSubReply && entry.rootReply != null) {
                                             onSubReplyClick(entry.rootReply, entry.reply.rpid)
-                                        } else {
+                                        } else if (commentPostingEnabled) {
                                             onCommentClick(entry.reply)
+                                        } else {
+                                            // 发送关闭时改为浏览该评论所在楼层，不打开回复入口。
+                                            onSubReplyClick(entry.reply, 0L)
                                         }
                                     },
                                     onCopy = {

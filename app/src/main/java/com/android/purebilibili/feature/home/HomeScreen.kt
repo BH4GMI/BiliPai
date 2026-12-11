@@ -1350,11 +1350,13 @@ internal fun HomeScreen(
         resolveHomeTopPresetStyle(topChromePolicy, homeSettings.topTabLabelMode)
     }
     val homeTopSearchMetrics = resolveHomeTopSearchRowMetrics(
-        // 与顶栏搜索场景使用相同测量，避免原生入口变高后内容预留与折叠距离仍用旧值。
-        configuredHeight = if (appUiStyle == com.android.purebilibili.core.theme.AppUiStyle.MIUIX &&
-            !homeSettings.homeSearchGlassEnabled
-        ) maxOf(homeTopPresetStyle.searchBarHeight, top.yukonga.miuix.kmp.basic.SearchBarDefaults.InputFieldMinHeight)
-            else homeTopPresetStyle.searchBarHeight,
+        // 与顶栏搜索场景使用相同测量：顶栏固定实色后 MIUIX 恒用原生搜索入口，
+        // 预留高度与折叠距离必须同样包含其更高的输入框，否则收放会提前饱和。
+        configuredHeight = if (appUiStyle == com.android.purebilibili.core.theme.AppUiStyle.MIUIX) {
+            maxOf(homeTopPresetStyle.searchBarHeight, top.yukonga.miuix.kmp.basic.SearchBarDefaults.InputFieldMinHeight)
+        } else {
+            homeTopPresetStyle.searchBarHeight
+        },
         configuredTabsSpacing = homeTopPresetStyle.searchToTabsSpacing,
         bottomBarSearchEnabled = homeSettings.isBottomBarSearchEnabled,
         hideTopTabs = effectiveHomeSettings.hideTopTabs,
@@ -1376,6 +1378,15 @@ internal fun HomeScreen(
         extraSpacing = homeTopPresetStyle.searchCollapseExtraSpacing,
         hideTopTabs = effectiveHomeSettings.hideTopTabs,
     )
+    // 搜索行自身收放使用与 HomeHeader 一致的 1:1 距离（不含预设额外空档），
+    // 两端必须同源，否则钳制范围大于映射范围会在展开末端留下死区。
+    val searchRevealDistancePx = with(density) {
+        resolveHomeTopSearchRevealDistance(
+            searchBarHeight = searchBarHeightDp,
+            searchToTabsSpacing = searchToTabsSpacingDp,
+            hideTopTabs = effectiveHomeSettings.hideTopTabs,
+        ).toPx()
+    }
     val floatingDockLift = if (effectiveHomeSettings.hideTopTabs) {
         AppSpacingTokens.None
     } else {
@@ -1422,6 +1433,7 @@ internal fun HomeScreen(
     LaunchedEffect(headerCollapseMode) {
         if (appliedHeaderCollapseMode != homeSettings.homeHeaderCollapseMode) {
             headerScrollState.setOffsetImmediately(0f)
+            headerScrollState.setSearchOffsetImmediately(0f)
             headerScrollState.tabsCollapsed = false
             appliedHeaderCollapseMode = homeSettings.homeHeaderCollapseMode
         }
@@ -1433,9 +1445,9 @@ internal fun HomeScreen(
     }
     LaunchedEffect(pendingMemoryRecovery?.id, headerCollapseMode, headerAutoCollapseDistancePx) {
         val saved = pendingMemoryRecovery ?: return@LaunchedEffect
-        headerScrollState.setOffsetImmediately(
-            (saved.headerOffsetDp * density.density).coerceIn(-headerAutoCollapseDistancePx, 0f),
-        )
+        val savedOffsetPx = saved.headerOffsetDp * density.density
+        headerScrollState.setOffsetImmediately(savedOffsetPx.coerceIn(-headerAutoCollapseDistancePx, 0f))
+        headerScrollState.setSearchOffsetImmediately(savedOffsetPx.coerceIn(-searchRevealDistancePx, 0f))
         headerScrollState.tabsCollapsed = saved.tabsCollapsed && collapseTabsOnScroll
     }
     val embeddedPageTopPadding = rememberHomeEmbeddedPageTopPadding(
@@ -1443,7 +1455,7 @@ internal fun HomeScreen(
         statusBarHeight = statusBarHeight,
         tabRowHeight = tabRowHeightDp,
         tabsCollapsed = headerScrollState.tabsCollapsed,
-        headerOffsetProvider = headerOffsetProvider,
+        chromeOffsetProvider = headerScrollState.searchOffsetProvider,
     )
 
     // [Feature] Bottom Bar Auto-Hide (based on scroll hide mode)
@@ -1490,6 +1502,7 @@ internal fun HomeScreen(
             } else {
                 CommonListHeaderCollapseMode.SHOW_ON_REVERSE_SCROLL
             },
+            searchCollapseEnabled = collapseSearchOnScroll,
         ),
         pagerState = pagerState,
         topTabEntries = topTabEntries,
@@ -1518,6 +1531,9 @@ internal fun HomeScreen(
         },
         onTabsCollapsedChanged = { headerScrollState.tabsCollapsed = it },
         onBottomBarVisibleChanged = bottomBarVisibleState,
+        onSearchScrollDelta = { deltaPx ->
+            headerScrollState.followSearchScroll(deltaPx, searchRevealDistancePx)
+        },
     )
     val latestHomePopularSubCategory by rememberUpdatedState(popularSubCategory)
     LaunchedEffect(pagerState) {
@@ -1622,7 +1638,10 @@ internal fun HomeScreen(
         useRegularHomeGrid = useRegularHomeGrid,
         gridStates = gridStates,
         homeStartupElapsedAt = homeStartupElapsedAt,
-        onResetHeader = { headerScrollState.setOffsetImmediately(0f) },
+        onResetHeader = {
+            headerScrollState.setOffsetImmediately(0f)
+            headerScrollState.setSearchOffsetImmediately(0f)
+        },
         onScrollReset = { globalScrollOffset.floatValue = 0f },
     )
 
@@ -2566,6 +2585,7 @@ internal fun HomeScreen(
                                          onMemoryRecoveryConsumed = { id, located ->
                                              if (!located) {
                                                  headerScrollState.setOffsetImmediately(0f)
+                                                 headerScrollState.setSearchOffsetImmediately(0f)
                                                  headerScrollState.tabsCollapsed = false
                                              }
                                              viewModel.consumeMemoryRecovery(id)
@@ -2840,7 +2860,7 @@ internal fun HomeScreen(
                 com.android.purebilibili.navigation3.BiliPaiNavKey.Search()
             }
             HomeHeader(
-            headerOffsetProvider = headerOffsetProvider,
+            searchOffsetProvider = headerScrollState.searchOffsetProvider,
             isHeaderCollapseEnabled = collapseSearchOnScroll,
             isTopTabsAutoCollapseEnabled = collapseTabsOnScroll,
             isTopTabsManualCollapseEnabled = false,
@@ -2859,11 +2879,12 @@ internal fun HomeScreen(
             onCategoryReselected = ::requestHomeScrollToTop,
             onPartitionClick = onPartitionClick,
             // isScrollingUp = isHeaderVisible, // [Removed] logic moved to offset
-            hazeState = readyHomeHaze.takeIf { headerUsesHomeHaze },
+            // 首页顶栏固定实色，不接入需要采样背景的磨砂/液态玻璃材质。
+            hazeState = null,
             isRefreshing = isRefreshing,
             pullProgress = 0f, // [Fix] Outer header doesn't track inner pull state
             pagerState = pagerState,
-            miuixBackdrop = readyHomeMiuixBackdrop,
+            miuixBackdrop = null,
             homeSettings = effectiveHomeSettings,
             topTabsVisible = !effectiveHomeSettings.hideTopTabs,
             topTabsCollapsed = topTabsCollapsedForHeader,

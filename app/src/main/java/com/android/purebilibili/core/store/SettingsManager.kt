@@ -524,12 +524,15 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
     internal val KEY_BOTTOM_BAR_ORDER = stringPreferencesKey("bottom_bar_order")  // 逗号分隔的项目顺序
     internal val KEY_BOTTOM_BAR_VISIBLE_TABS = stringPreferencesKey("bottom_bar_visible_tabs")  // 逗号分隔的可见项目
     internal val KEY_BOTTOM_BAR_ITEM_COLORS = stringPreferencesKey("bottom_bar_item_colors")  //  格式: HOME:0,DYNAMIC:1,...
-    private const val DEFAULT_BOTTOM_BAR_ORDER = "HOME,DYNAMIC,HISTORY,LISTEN_VIDEO,PROFILE"
-    private const val DEFAULT_BOTTOM_BAR_VISIBLE_TABS = "HOME,DYNAMIC,HISTORY,LISTEN_VIDEO,PROFILE"
+    private const val DEFAULT_BOTTOM_BAR_ORDER = "HOME,DYNAMIC,HISTORY,PROFILE"
+    private const val DEFAULT_BOTTOM_BAR_VISIBLE_TABS = "HOME,DYNAMIC,HISTORY,PROFILE"
     // 评论默认排序（2=最新,3=最热）
     internal val KEY_COMMENT_DEFAULT_SORT_MODE = intPreferencesKey("comment_default_sort_mode")
     internal val KEY_COMMENT_FRAUD_DETECTION_ENABLED =
         booleanPreferencesKey("comment_fraud_detection_enabled")
+    /** 评论与回复的发送能力总开关；关闭后只浏览不发送。 */
+    internal val KEY_COMMENT_POSTING_ENABLED =
+        booleanPreferencesKey("comment_posting_enabled")
     private val KEY_AUTO_CACHE_CLEAR_INTERVAL = intPreferencesKey("auto_cache_clear_interval_days")
     private val KEY_AUTO_CACHE_CLEAR_THRESHOLD_GB = intPreferencesKey("auto_cache_clear_threshold_gb")
     internal val KEY_COMMENT_AVATAR_PUSH_ENABLED =
@@ -873,7 +876,6 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
             progressFineScrubbingEnabled = preferences[KEY_PROGRESS_FINE_SCRUBBING_ENABLED] ?: true,
             progressSnapAndOriginCancelEnabled = preferences[KEY_PROGRESS_SNAP_AND_ORIGIN_CANCEL_ENABLED] ?: true,
             progressRelativeDragEnabled = preferences[KEY_PROGRESS_RELATIVE_DRAG_ENABLED] ?: false,
-            fullscreenSwipeUpMoreEnabled = preferences[KEY_FULLSCREEN_SWIPE_UP_MORE_ENABLED] ?: true,
             endScreenNextPromptMode = resolveEndScreenNextPromptMode(
                 storedModeValue = preferences[KEY_END_SCREEN_NEXT_PROMPT_MODE],
                 legacyNextWatchHintEnabled = preferences[KEY_NEXT_WATCH_HINT_ENABLED],
@@ -3137,7 +3139,7 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
     }
 
     fun getHomePublishTimeVisible(context: Context): Flow<Boolean> = context.settingsDataStore.data
-        .map { preferences -> preferences[KEY_HOME_PUBLISH_TIME_VISIBLE] ?: true }.distinctUntilChanged()
+        .map { preferences -> preferences[KEY_HOME_PUBLISH_TIME_VISIBLE] ?: false }.distinctUntilChanged()
 
     suspend fun setHomePublishTimeVisible(context: Context, value: Boolean) {
         context.settingsDataStore.edit { preferences ->
@@ -5334,6 +5336,16 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
         }
     }
 
+    fun getCommentPostingEnabled(context: Context): Flow<Boolean> =
+        context.settingsDataStore.data
+            .map { preferences -> preferences[KEY_COMMENT_POSTING_ENABLED] ?: false }.distinctUntilChanged()
+
+    suspend fun setCommentPostingEnabled(context: Context, enabled: Boolean) {
+        context.settingsDataStore.edit { preferences ->
+            preferences[KEY_COMMENT_POSTING_ENABLED] = enabled
+        }
+    }
+
     fun getAutoCacheClearInterval(context: Context): Flow<AutoCacheClearInterval> =
         context.settingsDataStore.data.map { preferences ->
             val days = preferences[KEY_AUTO_CACHE_CLEAR_INTERVAL] ?: AutoCacheClearInterval.NEVER.days
@@ -7092,8 +7104,6 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
         booleanPreferencesKey("progress_snap_and_origin_cancel_enabled")
     internal val KEY_PROGRESS_RELATIVE_DRAG_ENABLED =
         booleanPreferencesKey("progress_relative_drag_enabled")
-    internal val KEY_FULLSCREEN_SWIPE_UP_MORE_ENABLED =
-        booleanPreferencesKey("fullscreen_swipe_up_more_enabled")
     internal val KEY_END_SCREEN_NEXT_COUNTDOWN_ENABLED =
         booleanPreferencesKey("end_screen_next_countdown_enabled")
     internal val KEY_PINCH_ZOOM_SNAP_AND_BADGE_ENABLED =
@@ -7664,15 +7674,6 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
     suspend fun setProgressRelativeDragEnabled(context: Context, enabled: Boolean) {
         context.settingsDataStore.edit { preferences ->
             preferences[KEY_PROGRESS_RELATIVE_DRAG_ENABLED] = enabled
-        }
-    }
-
-    fun getFullscreenSwipeUpMoreEnabled(context: Context): Flow<Boolean> = context.settingsDataStore.data
-        .map { preferences -> preferences[KEY_FULLSCREEN_SWIPE_UP_MORE_ENABLED] ?: true }.distinctUntilChanged()
-
-    suspend fun setFullscreenSwipeUpMoreEnabled(context: Context, enabled: Boolean) {
-        context.settingsDataStore.edit { preferences ->
-            preferences[KEY_FULLSCREEN_SWIPE_UP_MORE_ENABLED] = enabled
         }
     }
 

@@ -300,6 +300,7 @@
     <string name="w16a_sdesc_center_fs">於畫面中央上下滑動進入或退出全螢幕；關閉後中央縱向滑動不再觸發全螢幕切換</string>
     <string name="w16a_sdesc_click_play">控制進入一般影片、動畫及影劇詳情時是否自動播放；關閉後點封面上的播放按鈕起播，後續仍可連續播放</string>
     <string name="w16a_sdesc_cmt_fraud">發送成功後自動檢查評論是否正常顯示</string>
+    <string name="w16a_sdesc_cmt_posting">關閉後隱藏評論輸入與回覆入口，只瀏覽評論不發送</string>
     <string name="w16a_sdesc_avatar_push">頭像隨捲動吸附於頂部並依評論邊界推擠，回捲即恢復；支援評論、回覆與搜尋結果</string>
     <string name="w16a_sdesc_trans_method">手動選擇測試介面，檢視目前可用介面與近期播放入口使用的介面</string>
     <string name="w16a_sdesc_sub_likes">於樓中樓預覽內文末尾顯示按讚圖示與數量，點擊可按讚或取消；關閉後隱藏</string>
@@ -354,7 +355,6 @@
     <string name="w16a_sdesc_fine_scrub">拖動進度條時向上滑動展開連續縮圖膠片帶進入精細時間軸；關閉後維持單幀氣泡</string>
     <string name="w16a_sdesc_snap_scrub">拖動進度條經過章節或高能峰值時輕振磁吸，拖回起點附近放手可取消跳轉</string>
     <string name="w16a_sdesc_rel_scrub">拖動進度條時以目前位置為起點依手勢位移微調；點擊進度條仍可直達目標位置</string>
-    <string name="w16a_sdesc_fs_swipe_up">橫向全螢幕底部向上滑動呼出橫向推薦抽屜，無需退出全螢幕即可切換播放</string>
     <string name="w16a_sdesc_pinch_snap">雙指縮放接近鋪滿螢幕倍率時自動吸附並提示，還原按鈕同步顯示倍率</string>
     <string name="w16a_sdesc_2f_chap">於有章節標記的影片中，雙指雙擊右側跳下一章、左側回上一章；關閉後不觸發</string>
     <string name="w16a_sdesc_port_min">直向非全螢幕時於畫面中央下滑收起播放頁；開啟全螢幕手勢反向時自動讓位</string>

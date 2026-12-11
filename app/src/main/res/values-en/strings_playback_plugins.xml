@@ -79,6 +79,7 @@
     <string name="pb_title_comment_collapsed_reply_preview_limit">Comment reply preview</string>
     <string name="pb_title_sub_reply_loaded_count_enabled">Show loaded reply count</string>
     <string name="pb_title_comment_fraud_detection_enabled">Comment visibility check</string>
+    <string name="pb_title_comment_posting_enabled">Posting comments and replies</string>
     <string name="pb_title_comment_avatar_push_enabled">Push comment author avatar</string>
     <string name="pb_title_sub_reply_preview_likes_enabled">Show likes in reply preview</string>
     <string name="pb_title_comment_member_decorations_enabled">Comment member decorations</string>
@@ -100,7 +101,6 @@
     <string name="pb_title_set_system_brightness_enabled">Adjust system brightness</string>
     <string name="pb_title_fullscreen_swipe_seek_enabled">Fixed-seconds horizontal swipe seek</string>
     <string name="pb_title_swipe_seek_seconds">Swipe seek seconds</string>
-    <string name="pb_title_fullscreen_swipe_up_more_enabled">Swipe up for recommendations in fullscreen</string>
     <string name="pb_title_pinch_zoom_snap_and_badge_enabled">Pinch-to-fill snap &amp; zoom badge</string>
     <string name="pb_title_auto_rotate_enabled">Auto-rotate screen</string>
     <string name="pb_title_landscape_hold_enabled">Hold landscape orientation</string>
@@ -331,6 +331,7 @@
     <string name="pb_reply_limit_count">%1$d</string>
     <string name="pb_reply_loaded_subtitle">Show loaded count after total replies</string>
     <string name="pb_comment_fraud_subtitle">Auto-check comment visibility 8s after posting</string>
+    <string name="pb_comment_posting_subtitle">When off, comment inputs and reply entries are hidden and comments stay read-only</string>
     <string name="pb_avatar_push_subtitle">Sticky author avatar while scrolling long comments and replies</string>
     <string name="pb_preview_likes_subtitle">Show like icon and count at the end of previewed sub-replies</string>
     <string name="pb_member_decor_subtitle">Show fan badges, nameplates, and comment cards</string>
@@ -379,8 +380,6 @@
     <string name="pb_swipe_seek_fixed">One full-width swipe seeks %1$ds regardless of duration</string>
     <string name="pb_swipe_seek_dynamic">Seek amount scales with total video duration</string>
     <string name="pb_swipe_seek_sec_subtitle">Seconds jumped per screen-width swipe in fixed mode</string>
-    <string name="pb_fs_swipe_up_more_on">Swipe up from bottom in landscape fullscreen for related drawer</string>
-    <string name="pb_fs_swipe_up_more_off">Disable bottom swipe-up recommendations drawer</string>
     <string name="pb_pinch_snap_on">Auto-snap near fill ratio and display live zoom scale on reset button</string>
     <string name="pb_pinch_snap_off">Keep standard free pinch zoom without snapping</string>
     <string name="pb_auto_rotate_playback">Rotate player with device while keeping tablet/foldable split layout</string>

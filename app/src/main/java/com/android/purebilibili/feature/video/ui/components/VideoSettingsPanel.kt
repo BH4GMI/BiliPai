@@ -869,7 +869,6 @@ internal fun VideoSettingsPanel(
                                     context.getString(R.string.w9v_gesture_swipe_right_ud) to context.getString(R.string.w9v_gesture_swipe_right_ud_desc),
                                     context.getString(R.string.w9v_gesture_long_press) to context.getString(R.string.w9v_gesture_long_press_desc),
                                     context.getString(R.string.w9v_gesture_pinch) to context.getString(R.string.w9v_gesture_pinch_desc),
-                                    context.getString(R.string.w9v_gesture_swipe_bottom_up) to context.getString(R.string.w9v_gesture_swipe_bottom_up_desc),
                                 )
                             }
                             gestureCheatSheet.forEach { (gestureTitle, gestureDesc) ->

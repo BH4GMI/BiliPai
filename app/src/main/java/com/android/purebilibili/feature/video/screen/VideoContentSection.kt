@@ -2085,6 +2085,8 @@ internal fun LandscapeCommentPanel(
             onSortModeChange(mode)
         }
     }
+    // 发送评论总开关关闭时，横屏评论面板底部的固定"写评论"入口不渲染。
+    val commentPostingEnabled = com.android.purebilibili.core.store.rememberCommentPostingEnabled()
 
     com.android.purebilibili.core.ui.adaptive.AppHingeSafeSidePanel(
         isStart = isOnLeft,
@@ -2249,7 +2251,7 @@ internal fun LandscapeCommentPanel(
                     }
                     // 固定入口独占底部空间，列表最后一条评论不会被输入入口覆盖。
                     // 子评论沿用线程自己的回复入口，避免把回复误发为顶层评论。
-                    if (threadContent == null) {
+                    if (threadContent == null && commentPostingEnabled) {
                         AppHorizontalDivider()
                         AppTextButton(
                             onClick = onRootCommentClick,
@@ -2421,16 +2423,12 @@ private fun VideoHeaderContent(
                 likeStatusKnown = likeStatusKnown,
                 isDisliked = isDisliked,
                 coinCount = coinCount,
-                downloadProgress = downloadProgress,
-                isInWatchLater = isInWatchLater,
                 onFavoriteClick = onFavoriteClick,
                 onLikeClick = onLikeClick,
                 onDislikeClick = onDislikeClick,
                 onCoinClick = onCoinClick,
                 onTripleClick = onTripleClick,
                 onCommentClick = onCommentClick,
-                onDownloadClick = onDownloadClick,
-                onWatchLaterClick = onWatchLaterClick,
                 onFavoriteLongClick = onFavoriteLongClick,
                 onShareClick = onShareClick,
                 showCommentAction = false,

@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.android.purebilibili.core.ui.AppContentColors
+import com.android.purebilibili.core.store.rememberCommentPostingEnabled
 import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.AppSpacingTokens
 import com.android.purebilibili.core.ui.ContainerLevel
@@ -114,6 +115,9 @@ internal fun DynamicCommentEntryBar(
     glassHeight: Dp = DynamicCommentBarSpec.Glass.height,
     enabled: Boolean = true,
 ) {
+    // 发送评论总开关关闭时，动态的评论输入入口整体不渲染。
+    val commentPostingEnabled = rememberCommentPostingEnabled()
+    if (!commentPostingEnabled) return
     val dimensions = if (liquidGlassEnabled) DynamicCommentBarSpec.Glass else DynamicCommentBarSpec.Native
     val shape = resolveSharedBottomBarCapsuleShape()
     val textColor = resolveBottomInputBarPlaceholderTextColor(
@@ -242,6 +246,8 @@ internal fun DynamicDetailCommentBar(
     }
     val minimumCommentWidth = commentLabelWidth + dimensions.commentChromeWidth
     val actionSlotsWidth = actionHeight * actions.size
+    // 发送评论总开关关闭时只保留互动按钮，评论入口不渲染且操作栏占满整行。
+    val commentPostingEnabled = rememberCommentPostingEnabled()
 
     BoxWithConstraints(modifier = modifier) {
         val availableActionWidth = maxWidth - minimumCommentWidth - dockGap
@@ -259,23 +265,25 @@ internal fun DynamicDetailCommentBar(
             horizontalArrangement = Arrangement.spacedBy(dockGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DynamicCommentEntryBar(
-                onClick = onComment,
-                liquidGlassEnabled = liquidGlassEnabled,
-                backdrop = backdrop,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = commentInset)
-                    .then(replyMotion),
-                containerColor = containerColor,
-                isScrollInProgressProvider = isScrollInProgressProvider,
-                glassHeight = DynamicCommentBarSpec.DetailGlassCommentHeight,
-                enabled = interactionsEnabled,
-            )
-            val actionModifier = if (compact) {
-                Modifier.size(actionHeight)
-            } else {
-                Modifier.width(actionWidth).height(actionHeight)
+            if (commentPostingEnabled) {
+                DynamicCommentEntryBar(
+                    onClick = onComment,
+                    liquidGlassEnabled = liquidGlassEnabled,
+                    backdrop = backdrop,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = commentInset)
+                        .then(replyMotion),
+                    containerColor = containerColor,
+                    isScrollInProgressProvider = isScrollInProgressProvider,
+                    glassHeight = DynamicCommentBarSpec.DetailGlassCommentHeight,
+                    enabled = interactionsEnabled,
+                )
+            }
+            val actionModifier = when {
+                !commentPostingEnabled -> Modifier.fillMaxWidth().height(actionHeight)
+                compact -> Modifier.size(actionHeight)
+                else -> Modifier.width(actionWidth).height(actionHeight)
             }
             val actionContent: @Composable () -> Unit = {
                 if (compact) {

@@ -7,6 +7,7 @@ import com.android.purebilibili.core.ui.common.copyPlainTextToClipboard
 import com.android.purebilibili.core.ui.components.VideoStatusBadges
 import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.ClientAiSummaryIcon
+import com.android.purebilibili.core.ui.rememberAppCommentIcon
 import com.android.purebilibili.core.ui.rememberAppDownloadIcon
 import com.android.purebilibili.feature.download.BatchDownloadReportDialog
 import com.android.purebilibili.feature.download.FeedBatchDownloadModalHost
@@ -104,6 +105,7 @@ import com.android.purebilibili.core.ui.transition.videoCardSourceBoundsInRoot
 import com.android.purebilibili.core.ui.transition.VideoCardSourceChromeSnapshot
 import com.android.purebilibili.core.ui.transition.VideoCardSourceCoverPresentation
 import com.android.purebilibili.core.ui.transition.VideoCardSourceLayout
+import com.android.purebilibili.data.model.VideoCardSecondaryStatKind
 import com.android.purebilibili.data.model.VideoCardStatsTexts
 import com.android.purebilibili.data.model.resolveVideoCardStatsTexts
 import com.android.purebilibili.data.model.response.VideoItem
@@ -2432,6 +2434,12 @@ private fun BoxScope.VideoCardCoverBadges(
     coverOverlayTextStyle: TextStyle,
 ) {
     val (durationText, primaryStatText, secondaryStatText) = cardTexts
+    // 次统计有可能是评论数（优先）或弹幕数，图标必须跟随实际口径。
+    val secondaryStatIcon = if (cardTexts.secondaryStatKind == VideoCardSecondaryStatKind.DANMAKU) {
+        Icons.Outlined.Subtitles
+    } else {
+        rememberAppCommentIcon()
+    }
     val statusLabels = video.statusLabels
     val videoStatusLabels = remember(statusLabels, sponsorStatusLabel, premiumBadgeLabel) {
         (if (sponsorStatusLabel == null) statusLabels else statusLabels + sponsorStatusLabel)
@@ -2558,7 +2566,7 @@ private fun BoxScope.VideoCardCoverBadges(
                             borderColor = coverPillColors.borderColor
                         ) {
                             AppIcon(
-                                imageVector = Icons.Outlined.Subtitles,
+                                imageVector = secondaryStatIcon,
                                 contentDescription = null,
                                 modifier = Modifier.size(AppSpacingTokens.Small + AppSpacingTokens.Micro),
                                 tint = MediaContrastPalette.Foreground.copy(alpha = 0.90f)

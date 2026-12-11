@@ -808,15 +808,30 @@ internal class LongPressSlideSpeedSessionState(
     var lastObservedManualSpeed by mutableFloatStateOf(initialObservedSpeed)
     var hasObservedInitialManualSpeed by mutableStateOf(false)
 
+    /**
+     * 长按倍速松手后播放器会恢复到原倍速；这次速度变化属于手势收尾，
+     * 不是用户显式切换倍速，不能弹出「已有倍速」的浮层。
+     */
+    private var pendingRestoredSpeed: Float? = null
+
     fun onLongPressStart(appliedSpeed: Float, nowMs: Long) {
         isSlidingSpeed = false
         lastAppliedSpeed = appliedSpeed
         lastAppliedAtMs = nowMs
         manualFeedbackVisible = false
+        pendingRestoredSpeed = null
     }
 
-    fun onLongPressEnd() {
+    fun onLongPressEnd(restoredSpeed: Float? = null) {
         isSlidingSpeed = false
+        pendingRestoredSpeed = restoredSpeed
+    }
+
+    /** 观测到的倍速变化若正是松手恢复的目标值，则吞掉这次手动切换浮层。 */
+    fun consumeRestoredSpeedMatch(observedSpeed: Float): Boolean {
+        val expected = pendingRestoredSpeed ?: return false
+        pendingRestoredSpeed = null
+        return kotlin.math.abs(observedSpeed - expected) <= RESTORED_SPEED_MATCH_EPSILON
     }
 
     fun flushPendingSpeedIfNeeded(currentSpeed: Float, applySpeed: (Float) -> Unit) {
@@ -933,6 +948,8 @@ internal fun BindLongPressSlideSpeedEffects(
         }
         if (kotlin.math.abs(observedPlaybackSpeed - session.lastObservedManualSpeed) > 0.01f) {
             session.lastObservedManualSpeed = observedPlaybackSpeed
+            // 松手恢复原倍速是手势收尾，不当作手动切换倍速，避免浮层显示回落的 1 倍速。
+            if (session.consumeRestoredSpeedMatch(observedPlaybackSpeed)) return@LaunchedEffect
             session.manualFeedbackSpeed = observedPlaybackSpeed
             session.manualFeedbackVisible = true
             session.manualFeedbackGeneration += 1L

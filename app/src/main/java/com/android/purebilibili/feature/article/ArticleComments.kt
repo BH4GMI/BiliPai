@@ -10,6 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.purebilibili.core.store.TokenManager
+import com.android.purebilibili.core.store.rememberCommentPostingEnabled
 import com.android.purebilibili.core.ui.components.*
 import com.android.purebilibili.data.repository.ArticleDetailUiModel
 import com.android.purebilibili.feature.dynamic.DynamicViewModel
@@ -38,6 +39,8 @@ internal fun rememberArticleCommentContent(
     val likeComment = rememberDynamicCommentLikeAction(viewModel::likeComment)
     fun notify(message: String) = AppStatusPillBus.showOrToast(context, message)
     val menuCallbacks = viewModel.replyMenuCallbacks(::notify)
+    // 发送评论总开关关闭时，文章评论只保留浏览与刷新入口。
+    val commentPostingEnabled = rememberCommentPostingEnabled()
     return {
         item(key = "article-comments-header") {
             Column {
@@ -51,7 +54,9 @@ internal fun rememberArticleCommentContent(
                     )
                 }
                 Row {
-                    AppTextButton(onClick = viewModel::openCommentComposer) { AppText(stringResource(R.string.w15_art_post_comment), tapToCopyEnabled = false) }
+                    if (commentPostingEnabled) {
+                        AppTextButton(onClick = viewModel::openCommentComposer) { AppText(stringResource(R.string.w15_art_post_comment), tapToCopyEnabled = false) }
+                    }
                     AppTextButton(onClick = viewModel::refreshComments, enabled = !loading && !state.isRefreshing) {
                         AppText(stringResource(if (state.isRefreshing) R.string.w15_refreshing else R.string.w15_art_refresh_comments), tapToCopyEnabled = false)
                     }

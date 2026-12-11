@@ -340,9 +340,9 @@ internal fun Modifier.verticalPriorityHorizontalPagerSwipe(
                         maximumPositionThresholdPx = maximumPositionThresholdPx,
                         minimumFlingVelocityPxPerSecond = minimumFlingVelocityPx,
                     )
-                    val positionBeforeSettle = state.currentPage + state.currentPageOffsetFraction
-                    boundaryFeedback.beforeScroll()
                     val animationSpec = latestSettleAnimationSpec.value
+                    // 翻页落点确定即给出触感：把反馈从翻页动画结束挪到抬手瞬间。
+                    if (targetPage != gestureStartPage) boundaryFeedback.notifyPageCommitted()
                     if (animationSpec == null) {
                         state.animateScrollToPage(targetPage)
                     } else {
@@ -374,8 +374,6 @@ internal fun Modifier.verticalPriorityHorizontalPagerSwipe(
                             state.animateScrollToPage(targetPage, animationSpec = animationSpec)
                         }
                     }
-                    val positionAfterSettle = state.currentPage + state.currentPageOffsetFraction
-                    boundaryFeedback.afterScroll(positionAfterSettle - positionBeforeSettle, moved = true)
                 }
             }
 

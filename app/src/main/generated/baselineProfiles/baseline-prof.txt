@@ -34098,7 +34098,6 @@ PLcom/android/purebilibili/core/store/PlayerInteractionSettings;->getEndScreenNe
 PLcom/android/purebilibili/core/store/PlayerInteractionSettings;->getFixedFullscreenAspectRatio()Lcom/android/purebilibili/core/store/FullscreenAspectRatio;
 PLcom/android/purebilibili/core/store/PlayerInteractionSettings;->getFullscreenGestureReverse()Z
 PLcom/android/purebilibili/core/store/PlayerInteractionSettings;->getFullscreenSwipeSeekEnabled()Z
-PLcom/android/purebilibili/core/store/PlayerInteractionSettings;->getFullscreenSwipeUpMoreEnabled()Z
 PLcom/android/purebilibili/core/store/PlayerInteractionSettings;->getGestureSensitivity()F
 PLcom/android/purebilibili/core/store/PlayerInteractionSettings;->getHiResLongPressCompatHintShown()Z
 PLcom/android/purebilibili/core/store/PlayerInteractionSettings;->getLongPressSpeed()F
@@ -66285,9 +66284,6 @@ PLcom/android/purebilibili/feature/video/ui/components/FavoriteFolderMenuSourceK
 PLcom/android/purebilibili/feature/video/ui/components/FavoriteFolderMenuSourceKt;->favoriteFolderMenuSource(Landroidx/compose/ui/Modifier;Lcom/android/purebilibili/feature/video/ui/components/FavoriteFolderMenuControl;Landroidx/compose/runtime/Composer;II)Landroidx/compose/ui/Modifier;
 PLcom/android/purebilibili/feature/video/ui/components/FavoriteFolderMenuSourceKt;->getLocalFavoriteFolderMenuAnchor()Landroidx/compose/runtime/ProvidableCompositionLocal;
 PLcom/android/purebilibili/feature/video/ui/components/FavoriteFolderMenuSourceKt;->rememberFavoriteFolderMenuAnchor(Landroidx/compose/runtime/Composer;I)Lcom/android/purebilibili/feature/video/ui/components/FavoriteFolderMenuAnchor;
-PLcom/android/purebilibili/feature/video/ui/components/FullscreenDrawerTab;->$values()[Lcom/android/purebilibili/feature/video/ui/components/FullscreenDrawerTab;
-PLcom/android/purebilibili/feature/video/ui/components/FullscreenDrawerTab;-><clinit>()V
-PLcom/android/purebilibili/feature/video/ui/components/FullscreenDrawerTab;-><init>(Ljava/lang/String;I)V
 PLcom/android/purebilibili/feature/video/ui/components/FullscreenMoreMenuEntry;->$values()[Lcom/android/purebilibili/feature/video/ui/components/FullscreenMoreMenuEntry;
 PLcom/android/purebilibili/feature/video/ui/components/FullscreenMoreMenuEntry;-><clinit>()V
 PLcom/android/purebilibili/feature/video/ui/components/FullscreenMoreMenuEntry;-><init>(Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;)V
@@ -66402,14 +66398,8 @@ PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOver
 PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt$$ExternalSyntheticLambda23;-><init>()V
 PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt$$ExternalSyntheticLambda24;-><init>(Lcom/android/purebilibili/data/model/response/RelatedVideo;Ljava/lang/Integer;ZZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;)V
 PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt$$ExternalSyntheticLambda3;-><init>(Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Z)V
-PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt$FullscreenSwipeUpRelatedDrawer$4$1;-><init>(ZLandroidx/compose/animation/core/Animatable;Lkotlin/coroutines/Continuation;)V
-PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt$FullscreenSwipeUpRelatedDrawer$4$1;->create(Ljava/lang/Object;Lkotlin/coroutines/Continuation;)Lkotlin/coroutines/Continuation;
-PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt$FullscreenSwipeUpRelatedDrawer$4$1;->invokeSuspend(Ljava/lang/Object;)Ljava/lang/Object;
 PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt;->EndScreenUpNextCountdownCard(ZLcom/android/purebilibili/data/model/response/RelatedVideo;Ljava/lang/Integer;ZZLkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
-PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt;->FullscreenSwipeUpDrawerHint(ZZLkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
-PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt;->FullscreenSwipeUpRelatedDrawer(ZLjava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Ljava/util/List;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt;->resolveEndScreenNextVideo(Ljava/lang/String;Ljava/util/List;Lcom/android/purebilibili/feature/video/player/PlaylistItem;)Lcom/android/purebilibili/data/model/response/RelatedVideo;
-PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt;->resolveFullscreenDrawerInitialTab(ZZ)Lcom/android/purebilibili/feature/video/ui/components/FullscreenDrawerTab;
 PLcom/android/purebilibili/feature/video/ui/components/PlayerUpNextAndDrawerOverlaysKt;->shouldShowEndScreenNextCard(ZZZZLcom/android/purebilibili/data/model/response/RelatedVideo;Ljava/lang/Integer;ZZ)Z
 PLcom/android/purebilibili/feature/video/ui/components/PlayerViewportRefreshController$$ExternalSyntheticLambda0;-><init>(Lcom/android/purebilibili/feature/video/ui/components/PlayerViewportRefreshController;)V
 PLcom/android/purebilibili/feature/video/ui/components/PlayerViewportRefreshController$$ExternalSyntheticLambda0;->onLayoutChange(Landroid/view/View;IIIIIIII)V

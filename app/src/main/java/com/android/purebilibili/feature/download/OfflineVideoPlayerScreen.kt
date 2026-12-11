@@ -37,8 +37,6 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import com.android.purebilibili.core.ui.components.appVerticalScroll as verticalScroll
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
@@ -1626,37 +1624,6 @@ fun OfflineVideoPlayerScreen(
                             seekFeedbackVisible = true
                         },
                     )
-                }
-                .pointerInput(
-                    player, isFullscreen, isScreenLocked, playbackFailure, canOpenEpisodeSheet,
-                    playerInteractionSettings.fullscreenSwipeUpMoreEnabled,
-                ) {
-                    if (!isFullscreen || isScreenLocked || playbackFailure != null || !canOpenEpisodeSheet ||
-                        !playerInteractionSettings.fullscreenSwipeUpMoreEnabled
-                    ) return@pointerInput
-                    val halfWidthPx = 160.dp.toPx()
-                    val zoneHeightPx = FULLSCREEN_PLAYER_BOTTOM_GESTURE_EXCLUSION_DP.dp.toPx()
-                    val triggerDistancePx = 20.dp.toPx()
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        if (showControls || showEpisodeSheet ||
-                            down.position.y < size.height - zoneHeightPx ||
-                            abs(down.position.x - size.width / 2f) > halfWidthPx
-                        ) return@awaitEachGesture
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            if (event.changes.size != 1) break
-                            val change = event.changes.single()
-                            if (!change.pressed || change.isConsumed) break
-                            val drag = change.position - down.position
-                            if (drag.y < -triggerDistancePx && abs(drag.y) > abs(drag.x)) {
-                                change.consume()
-                                playerSeekHaptic(com.android.purebilibili.core.util.HapticType.LIGHT)
-                                showEpisodeSheet = true
-                                break
-                            }
-                        }
-                    }
                 }
                 .then(
                     if (!task.isAudioOnly && playbackFailure == null) Modifier.videoPlayerMultiTouchGestures(

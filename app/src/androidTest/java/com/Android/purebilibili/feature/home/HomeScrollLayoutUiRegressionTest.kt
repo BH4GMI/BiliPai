@@ -152,7 +152,7 @@ class HomeScrollLayoutUiRegressionTest {
             statusBarHeight = 24.dp,
             tabRowHeight = 40.dp,
             tabsCollapsed = false,
-            headerOffsetProvider = offsetProvider,
+            chromeOffsetProvider = offsetProvider,
         )
         HomeEmbeddedPageContent(padding) { topPadding ->
             Text("顶部留白：${topPadding.value.toInt()}")

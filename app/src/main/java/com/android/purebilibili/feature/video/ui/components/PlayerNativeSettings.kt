@@ -201,7 +201,6 @@ internal fun PlayerSettingsRow(
         "右侧上下滑动", ctx.getString(com.android.purebilibili.R.string.w9v_gesture_swipe_right_ud) -> Icons.Outlined.VolumeUp
         "长按画面", ctx.getString(com.android.purebilibili.R.string.w9v_gesture_long_press) -> Icons.Outlined.Speed
         "双指缩放 / 调速", ctx.getString(com.android.purebilibili.R.string.w9v_gesture_pinch) -> Icons.Outlined.Fullscreen
-        "底边上滑", ctx.getString(com.android.purebilibili.R.string.w9v_gesture_swipe_bottom_up) -> Icons.Outlined.ExpandLess
         "举报", ctx.getString(com.android.purebilibili.R.string.w9v_entry_report) -> Icons.Outlined.ErrorOutline
         FullscreenActionCountSettings.TITLE, ctx.getString(com.android.purebilibili.R.string.w9v_entry_action_counts) ->
             ImageVector.vectorResource(com.android.purebilibili.R.drawable.ic_settings_action_counts_24)

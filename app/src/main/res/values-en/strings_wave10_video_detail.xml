@@ -376,11 +376,6 @@
     <string name="w10v_custom_timer">Custom timer</string>
     <string name="w10v_hour_label">Hours</string>
     <string name="w10v_minute_label">Minutes</string>
-    <string name="w10v_swipe_up_queue">Swipe up for queue</string>
-    <string name="w10v_swipe_up_related">Swipe up for related</string>
-    <string name="w10v_queue_count_fmt">Queue (%1$d)</string>
-    <string name="w10v_clear_queue">Clear queue</string>
-    <string name="w10v_swipe_down_hide">Swipe down to close</string>
     <string name="w10v_up_with_mid_fmt">Creator %1$d</string>
     <string name="w10v_fb_gore">Violence / Gore</string>
     <string name="w10v_fb_vulgar">Vulgar / Adult</string>
@@ -639,7 +634,7 @@
     <string name="w10v_play_video">Play video</string>
     <string name="w10v_lang_zh">Chinese</string>
     <string name="w10v_lang_en">English</string>
-    <string name="w10v_gesture_bar_hint">Swipe: seek · L/R: bright/vol · Hold: speed · Up: related</string>
+    <string name="w10v_gesture_bar_hint">Swipe: seek · L/R: bright/vol · Hold: speed</string>
     <string name="w10v_no_exportable_danmaku">No danmaku available to export</string>
     <string name="w10v_exported_danmaku_fmt">Exported %1$d danmaku to %2$s</string>
     <string name="w10v_export_danmaku_fail_fmt">Failed to export danmaku: %1$s</string>

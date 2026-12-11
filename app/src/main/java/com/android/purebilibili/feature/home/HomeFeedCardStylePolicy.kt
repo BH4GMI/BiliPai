@@ -51,8 +51,11 @@ internal fun resolveHomeFeedCoverAspectRatio(
     }
 }
 
-/** 4:3 官方紧凑比例下卡片采用克制的小圆角（8dp），减少对封面四角的裁切。 */
-internal const val HOME_FEED_OFFICIAL_CARD_CORNER_DP = 8
+/**
+ * 网格视频卡统一的小圆角（首页推荐、分类、每周必看、搜索结果、列表共用）。
+ * 封面是整卡的主导元素，采用接近方形的 6dp，减少四角对封面的裁切。
+ */
+internal const val HOME_FEED_CARD_CORNER_DP = 6
 
 /** 列数为 1 时是否使用左封面右文字。大封面继续走通栏封面在上的网格卡片。 */
 internal fun useHorizontalSingleColumnCard(
@@ -76,9 +79,8 @@ internal fun resolveHomeFeedCardLayout(
         gridColumns = gridColumns,
         widthSizeClass = widthSizeClass,
     )
-    // 网格采用应用的 4dp 间距刻度。原生 Miuix 的外边距和卡间距统一，
-    // 其他样式保留既有紧凑网格。
-    val gridSpacingDp = if (nativeMiuix) 8 else 6
+    // 网格采用应用的 4dp 间距刻度，收紧留白让卡片本身更大。
+    val gridSpacingDp = 4
     return HomeFeedCardLayout(
         coverAspectRatio = coverAspectRatio,
         outerPaddingDp = gridSpacingDp,
@@ -89,6 +91,6 @@ internal fun resolveHomeFeedCardLayout(
             HomeFeedCardStyle.BILIPAI -> 8
         },
         density = density,
-        cardCornerOverrideDp = if (style == HomeFeedCardStyle.OFFICIAL) HOME_FEED_OFFICIAL_CARD_CORNER_DP else null,
+        cardCornerOverrideDp = HOME_FEED_CARD_CORNER_DP,
     )
 }

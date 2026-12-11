@@ -56,6 +56,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.store.TokenManager
+import com.android.purebilibili.core.store.rememberCommentPostingEnabled
 import com.android.purebilibili.data.model.response.EmotePackage
 import com.android.purebilibili.data.repository.CommentRepository
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -662,6 +663,7 @@ fun VideoCommentSheetHost(
         onDeleteShadowBanned = commentViewModel::deleteCommentForFraudResult,
     )
     val menuCallbacks = remember(commentViewModel) { commentViewModel.replyMenuCallbacks() }
+    val commentPostingEnabled = rememberCommentPostingEnabled()
     val useBuiltInComposer = onRootCommentClick == null || onReplyClick == null
     var showBuiltInComposer by rememberSaveable(aid, commentType) { mutableStateOf(false) }
     var builtInEmotePackages by remember { mutableStateOf<List<EmotePackage>>(emptyList()) }
@@ -682,6 +684,8 @@ fun VideoCommentSheetHost(
         }
     }
     fun openBuiltInComposer(reply: ReplyItem? = null) {
+        // 内置输入弹层同样受发送总开关约束：关闭时不建立输入会话。
+        if (!commentPostingEnabled) return
         if (TokenManager.sessDataCache.isNullOrBlank()) {
             AppStatusPillBus.showOrToast(context, context.getString(R.string.vp_cmt_login_required))
             return
@@ -1085,6 +1089,8 @@ internal fun VideoCommentMainList(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val appearance = rememberVideoCommentAppearance()
+    // 发送评论总开关关闭时，列表顶部的"写评论"入口不渲染；列表保持只读。
+    val commentPostingEnabled = rememberCommentPostingEnabled()
     val commentGlassEnabled = com.android.purebilibili.core.ui.LocalAppThemeConfig.current.liquidGlassEnabled
     val commentChromeBackdropSource = if (commentGlassEnabled) {
         com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource()
@@ -1174,21 +1180,23 @@ internal fun VideoCommentMainList(
                             )
                         }
                     }
-                    item {
-                        AppSurface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            color = appearance.composerHintBackgroundColor,
-                            shape = AppShapes.container(ContainerLevel.Card),
-                            onClick = onRootCommentClick
-                        ) {
-                            AppText(
-                                text = stringResource(R.string.vp_cmt_input_placeholder),
-                                color = appearance.secondaryTextColor,
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                            )
+                    if (commentPostingEnabled) {
+                        item {
+                            AppSurface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                color = appearance.composerHintBackgroundColor,
+                                shape = AppShapes.container(ContainerLevel.Card),
+                                onClick = onRootCommentClick
+                            ) {
+                                AppText(
+                                    text = stringResource(R.string.vp_cmt_input_placeholder),
+                                    color = appearance.secondaryTextColor,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                )
+                            }
                         }
                     }
                     if (repliesError != null) {

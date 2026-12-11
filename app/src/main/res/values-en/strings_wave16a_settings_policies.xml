@@ -300,6 +300,7 @@
     <string name="w16a_sdesc_center_fs">Swipe up or down in the center of the player to toggle fullscreen; disabled when off</string>
     <string name="w16a_sdesc_click_play">Controls whether videos, anime, films, and TV series start playing when opened. With this off, tap Play on the cover to start. Autoplay can still continue afterward.</string>
     <string name="w16a_sdesc_cmt_fraud">Automatically verifies whether your newly posted comment is publicly visible</string>
+    <string name="w16a_sdesc_cmt_posting">Hides comment inputs and reply entries so comments stay read-only</string>
     <string name="w16a_sdesc_avatar_push">Pins and smoothly pushes comment avatars along the header as you scroll comments and replies</string>
     <string name="w16a_sdesc_trans_method">Manually select transition test API and inspect available or recently used methods</string>
     <string name="w16a_sdesc_sub_likes">Shows like icons and counts in inline reply previews; hides them when disabled</string>
@@ -354,7 +355,6 @@
     <string name="w16a_sdesc_fine_scrub">Slide up while scrubbing to expand a thumbnail filmstrip for fine-grained seeking</string>
     <string name="w16a_sdesc_snap_scrub">Subtle haptic snap at chapters/peaks while scrubbing; release near start point to cancel</string>
     <string name="w16a_sdesc_rel_scrub">Scrubs relative to current position instead of jumping directly to finger coordinates</string>
-    <string name="w16a_sdesc_fs_swipe_up">Swipe up from bottom in landscape fullscreen to browse related videos without exiting fullscreen</string>
     <string name="w16a_sdesc_pinch_snap">Snaps near fill-screen zoom with an indicator badge and live scale reset button</string>
     <string name="w16a_sdesc_2f_chap">Two-finger double-tap left/right to jump between video chapters when available</string>
     <string name="w16a_sdesc_port_min">Swipe down on the center portrait player to minimize; yields if fullscreen gesture is reversed</string>

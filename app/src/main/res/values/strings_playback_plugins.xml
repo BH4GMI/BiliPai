@@ -79,6 +79,7 @@
     <string name="pb_title_comment_collapsed_reply_preview_limit">评论回复预览</string>
     <string name="pb_title_sub_reply_loaded_count_enabled">显示已加载回复数</string>
     <string name="pb_title_comment_fraud_detection_enabled">评论发送检测</string>
+    <string name="pb_title_comment_posting_enabled">发送评论与回复</string>
     <string name="pb_title_comment_avatar_push_enabled">评论头像推挤</string>
     <string name="pb_title_sub_reply_preview_likes_enabled">楼中楼预览点赞数</string>
     <string name="pb_title_comment_member_decorations_enabled">评论区个性装扮</string>
@@ -100,7 +101,6 @@
     <string name="pb_title_set_system_brightness_enabled">调节系统亮度</string>
     <string name="pb_title_fullscreen_swipe_seek_enabled">固定秒数滑动调进度</string>
     <string name="pb_title_swipe_seek_seconds">滑动跳转秒数</string>
-    <string name="pb_title_fullscreen_swipe_up_more_enabled">全屏上滑推荐抽屉</string>
     <string name="pb_title_pinch_zoom_snap_and_badge_enabled">双指缩放铺满吸附与倍率提示</string>
     <string name="pb_title_auto_rotate_enabled">自动横竖屏切换</string>
     <string name="pb_title_landscape_hold_enabled">横屏保持</string>
@@ -331,6 +331,7 @@
     <string name="pb_reply_limit_count">%1$d条</string>
     <string name="pb_reply_loaded_subtitle">在回复总数后显示当前已加载的条数</string>
     <string name="pb_comment_fraud_subtitle">评论发送成功 8 秒后自动检查可见性</string>
+    <string name="pb_comment_posting_subtitle">关闭后隐藏评论输入与回复入口，只浏览不发送</string>
     <string name="pb_avatar_push_subtitle">滚动长评论时，作者头像吸顶跟随显示；支持评论、回复与搜索结果</string>
     <string name="pb_preview_likes_subtitle">在楼中楼预览正文末尾显示点赞图标和数量，点击可点赞或取消</string>
     <string name="pb_member_decor_subtitle">显示粉丝牌、铭牌和装扮卡片；关闭后评论区更清爽</string>
@@ -379,8 +380,6 @@
     <string name="pb_swipe_seek_fixed">滑动一屏跳转 %1$d 秒，不随视频时长变化</string>
     <string name="pb_swipe_seek_dynamic">滑动幅度随视频总时长变化</string>
     <string name="pb_swipe_seek_sec_subtitle">固定模式下滑动一屏的跳转秒数，实际幅度同时受手势灵敏度影响</string>
-    <string name="pb_fs_swipe_up_more_on">横屏全屏底部上滑可呼出横向推荐视频抽屉</string>
-    <string name="pb_fs_swipe_up_more_off">关闭后全屏底部上滑不再呼出推荐抽屉</string>
     <string name="pb_pinch_snap_on">双指接近铺满倍率时自动吸附并提示，还原按钮显示实时放大倍数</string>
     <string name="pb_pinch_snap_off">关闭后保持原有纯自由缩放与还原按钮</string>
     <string name="pb_auto_rotate_playback">跟随设备方向旋转播放页，并保留平板/展开态折叠屏分栏布局</string>

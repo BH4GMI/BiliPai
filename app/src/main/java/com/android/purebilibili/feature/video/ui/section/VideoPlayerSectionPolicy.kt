@@ -707,6 +707,9 @@ internal const val LONG_PRESS_CONTINUOUS_SPEED_STEP_DP = 14f
 internal const val LONG_PRESS_CONTINUOUS_SPEED_APPLY_THROTTLE_MS = 55L
 internal const val LONG_PRESS_CONTINUOUS_SPEED_HAPTIC_THROTTLE_MS = 45L
 
+/** 松手恢复原倍速时，观测值与恢复目标值的容差，用于识别这次速度变化来自手势收尾。 */
+internal const val RESTORED_SPEED_MATCH_EPSILON = 0.01f
+
 internal fun resolveLongPressSlideSpeed(
     initialSpeed: Float,
     accumulatedDragXPx: Float,

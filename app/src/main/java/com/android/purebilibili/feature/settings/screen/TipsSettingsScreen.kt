@@ -171,12 +171,6 @@ internal fun TipsSettingsScreen(
                 },
             ),
             TipEntry(
-                iconResId = glyphs.selectResource(R.drawable.ph_caret_up_24, R.drawable.ms_keyboard_arrow_up_24),
-                iconTint = rememberedSecondaryTextColor,
-                titleResId = R.string.tips_13_title,
-                contentResId = R.string.tips_13_content,
-            ),
-            TipEntry(
                 iconResId = glyphs.selectResource(R.drawable.ph_vibrate_24, R.drawable.ms_touch_app_fill_24),
                 iconTint = rememberedSecondaryTextColor,
                 titleResId = R.string.tips_14_title,

@@ -42,6 +42,22 @@ internal fun resolveHomeTopSearchScrollDistance(
 }
 
 /**
+ * 搜索行 1:1 收放距离：只统计真正消失的高度（搜索行 + 与标签行的间距）。
+ *
+ * 收起距离必须与实际消失的顶栏高度一致，否则滚动位移与收起高度不成正比，
+ * 会在展开/收起的末端留下手指已移动、顶栏却不再变化的死区。
+ */
+internal fun resolveHomeTopSearchRevealDistance(
+    searchBarHeight: Dp,
+    searchToTabsSpacing: Dp,
+    hideTopTabs: Boolean,
+): Dp = if (searchBarHeight > 0.dp) {
+    searchBarHeight + (if (hideTopTabs) 0.dp else searchToTabsSpacing)
+} else {
+    0.dp
+}
+
+/**
  * 顶 Tab 与首个内容的紧凑收紧量。
  *
  * 顶部 Dock 的槽位沿用底栏 Dock 的 64dp 壳高,而 MD3 非玻璃下的可见下划线行明显矮于

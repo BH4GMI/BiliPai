@@ -90,6 +90,7 @@ import com.android.purebilibili.core.util.LocalWindowSizeClass
 import com.android.purebilibili.data.model.response.MentionSearchUser
 import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.ContainerLevel
+import com.android.purebilibili.core.store.rememberCommentPostingEnabled
 import androidx.compose.ui.res.stringResource
 import com.android.purebilibili.R
 import androidx.compose.ui.platform.LocalContext
@@ -269,6 +270,10 @@ fun CommentInputDialog(
     showSyncToDynamic: Boolean = true,
     showProgressInsert: Boolean = true,
 ) {
+    // 发送评论总开关关闭时输入弹层一律不展开：竖屏全屏、详情页、番剧、BGM 等
+    // 所有调用方共用这一处判定，页面只负责隐藏各自的可见入口。
+    val commentPostingEnabled = rememberCommentPostingEnabled()
+    val effectiveVisible = visible && commentPostingEnabled
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.screenWidthDp > configuration.screenHeightDp
     val isTablet = LocalWindowSizeClass.current.isTablet
@@ -333,13 +338,13 @@ fun CommentInputDialog(
 
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    var dismissRequested by remember(draftKey, visible) { mutableStateOf(false) }
-    val inputActive = visible && !dismissRequested
+    var dismissRequested by remember(draftKey, effectiveVisible) { mutableStateOf(false) }
+    val inputActive = effectiveVisible && !dismissRequested
     val panelMotion = rememberInputPanelMotion(inputActive) {
         if (dismissRequested) onDismiss()
     }
     val dismissDialog: () -> Unit = {
-        if (visible && !dismissRequested) {
+        if (effectiveVisible && !dismissRequested) {
             imeHandoff.clearHandoff()
             keyboardController?.hide()
             focusManager.clearFocus(force = true)
@@ -387,8 +392,8 @@ fun CommentInputDialog(
 
 
     // 重置状态
-    LaunchedEffect(visible, draftKey) {
-        if (!visible) {
+    LaunchedEffect(effectiveVisible, draftKey) {
+        if (!effectiveVisible) {
             // 外部关闭（例如导航离开详情页）也要立即撤销输入焦点，避免输入光标
             // 在弹层退场期间继续显示在播放详情页上。
             if (inputWasVisible) {

@@ -83,6 +83,12 @@ class ScrollBoundaryFeedback internal constructor(
         }
     }
 
+    /** 翻页落点已确定：立即给出与边界相同的触感，不等翻页动画结束。 */
+    fun notifyPageCommitted() {
+        lastHitWasForward = null
+        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+    }
+
     /** 正值沿内容前进。即使抵达边界后位移为零，仍使用手势的剩余位移判断方向。 */
     fun afterScroll(delta: Float, moved: Boolean) {
         if (delta == 0f) return

@@ -311,9 +311,7 @@
     <string name="tips_11_content">關閉“趣味彩蛋”後，不再顯示重新整理、按讚等操作的趣味提示。</string>
     <string name="tips_12_title">12. 連結預設開啟可一步到位</string>
     <string name="tips_12_content">在設定中配置「預設開啟連結」後，點到 B 站連結可更穩定地直達應用程式內頁面。</string>
-    <string name="tips_13_title">13. 橫螢幕底部上滑看更多推薦與待播隊列</string>
-    <string name="tips_13_content">橫螢幕全螢幕播放時從螢幕底邊上滑（或輕觸底部上滑提示），可展開更多推薦與待播隊列，下滑即可收起。</string>
-    <string name="tips_14_title">14. 拖動進度條上滑進入精準時間軸</string>
+    <string name="tips_14_title">13. 拖動進度條上滑進入精準時間軸</string>
     <string name="tips_14_content">按住進度條拖動時手指向上滑動，即可切換為逐秒微調的精準時間軸膠片帶，向下滑回退出。</string>
     <string name="permission_network_access">網路存取</string>
     <string name="permission_network_access_description">載入影片、圖片和使用者資料</string>

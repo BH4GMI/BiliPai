@@ -95,6 +95,7 @@ import coil3.imageLoader
 //  已改用 AppContentColors.accent()
 import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.store.DataSaverState
+import com.android.purebilibili.core.store.rememberCommentPostingEnabled
 import com.android.purebilibili.core.ui.components.LocalContentImageSettings
 import com.android.purebilibili.core.ui.components.rememberContentImageDimFilter
 import com.android.purebilibili.core.util.withBiliImageQuality
@@ -814,6 +815,7 @@ internal fun buildReplyActionSheetActions(
     canQueryAuthorHistory: Boolean = false,
     canToggleReplyPreview: Boolean = false,
     canMarkAi: Boolean = false,
+    canReply: Boolean = true,
 ): List<ReplyActionSheetAction> {
     return buildList {
         add(ReplyActionSheetAction.COPY_ALL)
@@ -830,7 +832,7 @@ internal fun buildReplyActionSheetActions(
         if (canShare) {
             add(ReplyActionSheetAction.SHARE)
         }
-        add(ReplyActionSheetAction.REPLY)
+        if (canReply) add(ReplyActionSheetAction.REPLY)
         if (canMarkAi) add(ReplyActionSheetAction.AI_FEEDBACK)
         if (canBlockUser) {
             add(ReplyActionSheetAction.BLOCK_USER)
@@ -1625,6 +1627,9 @@ fun ReplyItemView(
     onAvatarClick: (String) -> Unit
 ) {
     val lfmtContext = androidx.compose.ui.platform.LocalContext.current
+    // 发送评论总开关关闭时，回复按钮与长按菜单里的"回复"动作一并收口（含楼中楼预览行）。
+    val commentPostingEnabled = rememberCommentPostingEnabled()
+    val effectiveOnReplyClick = onReplyClick.takeIf { commentPostingEnabled }
     val replyShareContext = com.android.purebilibili.feature.share.LocalReplyShareContext.current
     var showImagePreview by remember(item.oid, item.rpid) { mutableStateOf(false) }
     if (showImagePreview) {
@@ -1639,7 +1644,8 @@ fun ReplyItemView(
     val isUpComment = upMid > 0 && item.mid == upMid
     val showResolvedIdentityDecorations = shouldShowReplyIdentityDecorations(showIdentityDecorations)
     // 右上角菜单的全局开关只控制"回复"快捷按钮本身，楼中楼预览不受影响。
-    val replyButtonVisible = com.android.purebilibili.core.ui.LocalCommentReplyPreviewVisible.current
+    val replyButtonVisible = com.android.purebilibili.core.ui.LocalCommentReplyPreviewVisible.current &&
+        commentPostingEnabled
     val hasFilteredBody = item.aiBotFolded || item.repeatedReplyFolded
     var filteredBodyExpanded by remember(item.rpid, hasFilteredBody) { mutableStateOf(false) }
     val collapseFilteredBody = hasFilteredBody && !filteredBodyExpanded
@@ -1959,6 +1965,7 @@ fun ReplyItemView(
             canCheckFraud = onCheckFraudClick != null,
             // 楼中楼详情页的行也复用同一开关：控制其下方"回复"快捷按钮的显示。
             canToggleReplyPreview = true,
+            canReply = commentPostingEnabled,
             canReport = onReportClick != null,
             canShare = shouldSupportReplyShare(item),
             canBlockUser = shouldShowReplyBlockUserAction(replyMemberMid, accountIdentity.mid),
@@ -1982,7 +1989,7 @@ fun ReplyItemView(
                 shareReplyComment()
             },
             onReply = {
-                onReplyClick?.invoke() ?: onSubClick(previewRoot, 0L)
+                effectiveOnReplyClick?.invoke() ?: onSubClick(previewRoot, 0L)
             },
             onBlockUser = {
                 confirmBlockUser = true
@@ -2107,8 +2114,8 @@ fun ReplyItemView(
                 onClick = appActionWithFeedback {
                     if (enableAiFeedback) {
                         openBodyTapActions()
-                    } else if (onReplyClick != null && !hideSubPreview) {
-                        onReplyClick()
+                    } else if (effectiveOnReplyClick != null && !hideSubPreview) {
+                        effectiveOnReplyClick()
                     } else if (openThreadFromRootClick) {
                         onSubClick(previewRoot, 0L)
                     } else {
@@ -2353,7 +2360,7 @@ fun ReplyItemView(
                                         item = item.copy(like = displayLikeCount, action = if (effectiveIsLiked) 1 else 0),
                                         isLiked = effectiveIsLiked,
                                         onLikeClick = effectiveOnLikeClick,
-                                        onReplyClick = onReplyClick,
+                                        onReplyClick = effectiveOnReplyClick,
                                         detailedTimeEnabled = detailedCommentTimeEnabled,
                                         commentTimeFormatter = { ts, detailed -> com.android.purebilibili.core.util.LocalizedFormatUtils.formatCommentTime(lfmtContext, ts, detailed) },
                                     )
@@ -2389,7 +2396,7 @@ fun ReplyItemView(
                         ReplyTextAction(
                             label = stringResource(R.string.vp_cmt_act_reply),
                             appearance = appearance,
-                            onClick = { onReplyClick?.invoke() ?: onSubClick(previewRoot, 0L) }
+                            onClick = { effectiveOnReplyClick?.invoke() ?: onSubClick(previewRoot, 0L) }
                         )
                     }
 
@@ -3802,6 +3809,7 @@ internal fun ReplyActionSheet(
     canBlockUser: Boolean = false,
     canCopyUsername: Boolean = true,
     canToggleReplyPreview: Boolean = false,
+    canReply: Boolean = true,
     topActionLabel: String? = null,
     allowedActions: Set<ReplyActionSheetAction>? = null,
     onDismiss: () -> Unit,
@@ -3846,6 +3854,7 @@ internal fun ReplyActionSheet(
         canBlockUser,
         canCopyUsername,
         canToggleReplyPreview,
+        canReply,
         topActionLabel,
         allowedActions,
     ) {
@@ -3859,6 +3868,7 @@ internal fun ReplyActionSheet(
             canQueryAuthorHistory = canQueryAuthorHistory,
             canToggleReplyPreview = canToggleReplyPreview,
             canMarkAi = canMarkAi,
+            canReply = canReply,
         ).filter { action -> allowedActions == null || action in allowedActions }
     }
     val actionItems: @Composable () -> Unit = {

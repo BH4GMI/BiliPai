@@ -126,8 +126,6 @@ import android.media.AudioManager
 import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -607,17 +605,12 @@ internal fun BoxScope.VideoPlayerJumpAheadChip(
 
 @Composable
 private fun BoxScope.VideoPlayerUpNextAndDrawerOverlays(
-    bvid: String,
     uiState: VideoPlaybackUiState,
     isFullscreen: Boolean,
     isPortraitFullscreen: Boolean,
     isInPipMode: Boolean,
     isScreenLocked: Boolean,
     controlsVisible: State<Boolean>,
-    hasBottomCenterHintSpace: Boolean,
-    fullscreenSwipeUpMoreEnabled: Boolean,
-    showFullscreenRelatedDrawer: Boolean,
-    onShowFullscreenRelatedDrawerChange: (Boolean) -> Unit,
     playbackCompletionBehavior: com.android.purebilibili.core.store.PlaybackCompletionBehavior,
     endScreenNextCountdownEnabled: Boolean,
     endScreenCountdownDismissed: Boolean,
@@ -625,40 +618,9 @@ private fun BoxScope.VideoPlayerUpNextAndDrawerOverlays(
     endScreenNextVideo: com.android.purebilibili.data.model.response.RelatedVideo?,
     endScreenCountdownSeconds: Int?,
     queuedNextItem: com.android.purebilibili.feature.video.player.PlaylistItem?,
-    relatedVideos: List<com.android.purebilibili.data.model.response.RelatedVideo>,
-    queuedPlaylist: List<com.android.purebilibili.feature.video.player.PlaylistItem>,
     onRelatedVideoClick: (String, android.os.Bundle?) -> Unit,
 ) {
     val showControls by controlsVisible
-    var fullscreenDrawerHintVisible by remember(bvid) { mutableStateOf(false) }
-    LaunchedEffect(
-        isFullscreen,
-        showControls,
-        isScreenLocked,
-        hasBottomCenterHintSpace,
-        fullscreenSwipeUpMoreEnabled,
-        showFullscreenRelatedDrawer,
-        isInPipMode,
-        isPortraitFullscreen,
-        relatedVideos.isNotEmpty(),
-        queuedPlaylist.isNotEmpty(),
-    ) {
-        val shouldShowHint = isFullscreen &&
-            showControls &&
-            !isScreenLocked &&
-            hasBottomCenterHintSpace &&
-            fullscreenSwipeUpMoreEnabled &&
-            !showFullscreenRelatedDrawer &&
-            !isInPipMode &&
-            !isPortraitFullscreen &&
-            (relatedVideos.isNotEmpty() || queuedPlaylist.isNotEmpty())
-        fullscreenDrawerHintVisible = shouldShowHint
-        if (shouldShowHint) {
-            delay(5_000L)
-            fullscreenDrawerHintVisible = false
-        }
-    }
-
     val endScreenAllowsAutoNext = playbackCompletionBehavior !=
         com.android.purebilibili.core.store.PlaybackCompletionBehavior.REPEAT_ONE &&
         playbackCompletionBehavior !=
@@ -675,7 +637,7 @@ private fun BoxScope.VideoPlayerUpNextAndDrawerOverlays(
         enabled = endScreenNextCountdownEnabled,
         isInPipMode = isInPipMode,
         isScreenLocked = isScreenLocked,
-        dismissed = endScreenCountdownDismissed || showFullscreenRelatedDrawer,
+        dismissed = endScreenCountdownDismissed,
         nextVideo = endScreenNextVideo,
         countdownSeconds = endScreenCountdownSeconds,
         allowAutoNext = endScreenAllowsAutoNext,
@@ -727,42 +689,6 @@ private fun BoxScope.VideoPlayerUpNextAndDrawerOverlays(
                 )
             }
             .zIndex(123f),
-    )
-
-    com.android.purebilibili.feature.video.ui.components.FullscreenSwipeUpDrawerHint(
-        visible = fullscreenDrawerHintVisible,
-        hasQueuedItems = queuedPlaylist.isNotEmpty(),
-        onClick = { onShowFullscreenRelatedDrawerChange(true) },
-        onSwipeUp = { onShowFullscreenRelatedDrawerChange(true) },
-        modifier = Modifier
-            .align(Alignment.BottomCenter)
-            .padding(bottom = 4.dp)
-            .zIndex(124f),
-    )
-
-    com.android.purebilibili.feature.video.ui.components.FullscreenSwipeUpRelatedDrawer(
-        visible = showFullscreenRelatedDrawer && isFullscreen && fullscreenSwipeUpMoreEnabled && !isInPipMode,
-        relatedVideos = relatedVideos,
-        queuedItems = queuedPlaylist,
-        currentBvid = bvid,
-        onVideoClick = { video ->
-            onShowFullscreenRelatedDrawerChange(false)
-            onRelatedVideoClick(video.bvid, null)
-        },
-        onQueueItemClick = { item ->
-            onShowFullscreenRelatedDrawerChange(false)
-            if (item.bvid != bvid) {
-                onRelatedVideoClick(item.bvid, null)
-            }
-        },
-        onRemoveQueueItem = { index ->
-            com.android.purebilibili.feature.video.player.PlaylistManager.removeQueueItem(index)
-        },
-        onClearUpcomingQueue = {
-            com.android.purebilibili.feature.video.player.PlaylistManager.clearUpcomingQueue()
-        },
-        onDismiss = { onShowFullscreenRelatedDrawerChange(false) },
-        modifier = Modifier.zIndex(125f),
     )
 }
 
@@ -943,11 +869,6 @@ private fun VideoPlayerSectionContent(
     val onlineCount = state.onlineCount
     val currentPlayMode = state.currentPlayMode
     val relatedVideos = state.relatedVideos
-    val detailRelatedVisibility = com.android.purebilibili.feature.video.screen.rememberDetailRelatedVisibility()
-    val fullscreenDrawerVideos = fullscreenDrawerRelatedVideos(
-        showRelatedPreference = detailRelatedVisibility == com.android.purebilibili.feature.video.screen.DetailRelatedVisibility.VISIBLE,
-        videos = relatedVideos,
-    )
     val ugcSeason = state.ugcSeason
     val isFollowed = state.isFollowed
     val followStatusKnown = state.followStatusKnown
@@ -1201,7 +1122,6 @@ private fun VideoPlayerSectionContent(
     val autoExitFullscreenMode = playerInteractionSettings.autoExitFullscreenMode
     val longPressSpeedSlideMode = playerInteractionSettings.longPressSpeedSlideMode
     val doubleTapJumpAheadEnabled = playerInteractionSettings.doubleTapJumpAheadEnabled
-    val fullscreenSwipeUpMoreEnabled = playerInteractionSettings.fullscreenSwipeUpMoreEnabled
     val endScreenNextCountdownEnabled = com.android.purebilibili.core.store.shouldShowBottomRightEndScreenCountdown(
         playerInteractionSettings.endScreenNextPromptMode
     )
@@ -1284,8 +1204,6 @@ private fun VideoPlayerSectionContent(
     var jumpAheadCandidate by jumpAheadCandidateState
     val jumpAheadGenerationState = remember(bvid) { mutableLongStateOf(0L) }
     var jumpAheadGeneration by jumpAheadGenerationState
-    val showFullscreenRelatedDrawerState = remember(bvid) { mutableStateOf(false) }
-    var showFullscreenRelatedDrawer by showFullscreenRelatedDrawerState
     var endScreenCountdownDismissed by remember(bvid) { mutableStateOf(false) }
     var endScreenCountdownSeconds by remember(bvid) { mutableStateOf<Int?>(null) }
     var zoomSnapHintText by remember(bvid) { mutableStateOf<String?>(null) }
@@ -1298,16 +1216,6 @@ private fun VideoPlayerSectionContent(
     }
     val queuedPlaylist by com.android.purebilibili.feature.video.player.PlaylistManager.playlist
         .collectAsStateWithLifecycle()
-    val isExternalPlaylist by com.android.purebilibili.feature.video.player.PlaylistManager.isExternalPlaylist
-        .collectAsStateWithLifecycle()
-    val isUserEditedPlaylist by com.android.purebilibili.feature.video.player.PlaylistManager.isUserEdited
-        .collectAsStateWithLifecycle()
-    val fullscreenDrawerQueue = fullscreenDrawerQueuedPlaylist(
-        showRelatedPreference = detailRelatedVisibility == com.android.purebilibili.feature.video.screen.DetailRelatedVisibility.VISIBLE,
-        isExternalPlaylist = isExternalPlaylist,
-        isUserEdited = isUserEditedPlaylist,
-        queuedPlaylist = queuedPlaylist,
-    )
     val queuedCurrentIndex by com.android.purebilibili.feature.video.player.PlaylistManager.currentIndex
         .collectAsStateWithLifecycle()
     val queuedNextItem = remember(bvid, queuedPlaylist, queuedCurrentIndex) {
@@ -1619,9 +1527,6 @@ private fun VideoPlayerSectionContent(
             ) && isScreenLocked
         ) {
             isScreenLocked = false
-        }
-        if (!isFullscreen || isInPipMode || isScreenLocked) {
-            showFullscreenRelatedDrawer = false
         }
     }
     LaunchedEffect(isScreenLocked, showControlsState) {
@@ -2175,7 +2080,7 @@ private fun VideoPlayerSectionContent(
         lockedLongPressSpeed = originalPlaybackParameters.speed
         applyLongPressPlaybackParameters(originalPlaybackParameters)
         isLongPressing = false
-        longPressSlideSession.onLongPressEnd()
+        longPressSlideSession.onLongPressEnd(restoredSpeed = originalPlaybackParameters.speed)
         longPressSpeedFeedbackVisible = false
         totalDragDistanceY = 0f
         totalDragDistanceX = 0f
@@ -2193,23 +2098,26 @@ private fun VideoPlayerSectionContent(
 
     fun finishLongPressSpeedGesture(gestureEnded: Boolean) {
         if (!isLongPressing) return
-        if (
-            shouldRestorePlaybackParametersAfterLongPressRelease(
-                wasLongPressing = isLongPressing,
-                longPressSpeedLocked = longPressSpeedLocked,
-                gestureEnded = gestureEnded
-            )
-        ) {
+        val restoresOriginalSpeed = shouldRestorePlaybackParametersAfterLongPressRelease(
+            wasLongPressing = isLongPressing,
+            longPressSpeedLocked = longPressSpeedLocked,
+            gestureEnded = gestureEnded
+        )
+        if (restoresOriginalSpeed) {
             applyLongPressPlaybackParameters(originalPlaybackParameters)
         }
         isLongPressing = false
-        longPressSlideSession.onLongPressEnd()
+        longPressSlideSession.onLongPressEnd(
+            restoredSpeed = if (restoresOriginalSpeed) originalPlaybackParameters.speed else null
+        )
         longPressSpeedFeedbackVisible = false
         totalDragDistanceY = 0f
         totalDragDistanceX = 0f
         longPressSpeedStartedAtMs = 0L
         longPressSpeedStartX = -1f
         longPressSpeedStartY = -1f
+        // 松手补一次释放触感，与按下的长按触感首尾成对。
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.GestureEnd)
         if (gestureMode != VideoGestureMode.Seek) {
             gestureMode = VideoGestureMode.None
             isGestureVisible = false
@@ -2318,7 +2226,7 @@ private fun VideoPlayerSectionContent(
         val keyboardFocusRequester = rememberPlayerKeyboardFocusRequester(
             shouldRequestFocus = playerVisualWorkActive && !isInPipMode && !isPortraitFullscreen &&
                 !suppressTransientOverlaysForTransition && !danmakuComposerVisible &&
-                !landscapeCommentPanelVisible && !showEndDrawer && !showFullscreenRelatedDrawer,
+                !landscapeCommentPanelVisible && !showEndDrawer,
         )
         rootModifier = rootModifier
             .focusGroup()
@@ -2636,18 +2544,6 @@ private fun VideoPlayerSectionContent(
                 haptic = haptic,
                 seekSceneHaptic = seekSceneHaptic,
                 commitExplicitSeek = { commitExplicitSeek(it) },
-            )
-            .withPlayerDrawerGesture(
-                bvid = bvid,
-                isFullscreen = isFullscreen,
-                fullscreenSwipeUpMoreEnabled = fullscreenSwipeUpMoreEnabled,
-                showControlsState = showControlsState,
-                isScreenLockedState = isScreenLockedState,
-                isInPipMode = isInPipMode,
-                hasDrawerVideos = fullscreenDrawerVideos.isNotEmpty(),
-                hasDrawerQueue = fullscreenDrawerQueue.isNotEmpty(),
-                showFullscreenRelatedDrawerState = showFullscreenRelatedDrawerState,
-                haptic = haptic,
             )
     ) {
         val scope = rememberCoroutineScope()  //  用于设置弹幕开关
@@ -3589,17 +3485,12 @@ private fun VideoPlayerSectionContent(
         )
 
         VideoPlayerUpNextAndDrawerOverlays(
-            bvid = bvid,
             uiState = uiState,
             isFullscreen = isFullscreen,
             isPortraitFullscreen = isPortraitFullscreen,
             isInPipMode = isInPipMode,
             isScreenLocked = isScreenLocked,
             controlsVisible = showControlsState,
-            hasBottomCenterHintSpace = (state.viewportWidthDpOverride ?: configuration.screenWidthDp) >= 560,
-            fullscreenSwipeUpMoreEnabled = fullscreenSwipeUpMoreEnabled,
-            showFullscreenRelatedDrawer = showFullscreenRelatedDrawer,
-            onShowFullscreenRelatedDrawerChange = { showFullscreenRelatedDrawer = it },
             playbackCompletionBehavior = playbackCompletionBehavior,
             endScreenNextCountdownEnabled = endScreenNextCountdownEnabled,
             endScreenCountdownDismissed = endScreenCountdownDismissed,
@@ -3607,8 +3498,6 @@ private fun VideoPlayerSectionContent(
             endScreenNextVideo = endScreenNextVideo,
             endScreenCountdownSeconds = endScreenCountdownSeconds,
             queuedNextItem = queuedNextItem,
-            relatedVideos = fullscreenDrawerVideos,
-            queuedPlaylist = fullscreenDrawerQueue,
             onRelatedVideoClick = onRelatedVideoClick,
         )
 
@@ -4303,7 +4192,7 @@ private fun VideoPlayerFirstFullscreenGestureHint(
             modifier = Modifier.clickable { showFirstFullscreenGestureHint = false },
         ) {
             AppText(
-                text = "左右滑进度 · 左亮度右音量 · 长按倍速 · 底边上滑看推荐",
+                text = stringResource(R.string.w10v_gesture_bar_hint),
                 color = Color.White,
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -5545,78 +5434,6 @@ private fun Modifier.withPlayerTapGestures(
                 }
             }
         )
-    }
-}
-
-private fun Modifier.withPlayerDrawerGesture(
-    bvid: String,
-    isFullscreen: Boolean,
-    fullscreenSwipeUpMoreEnabled: Boolean,
-    showControlsState: MutableState<Boolean>,
-    isScreenLockedState: State<Boolean>,
-    isInPipMode: Boolean,
-    hasDrawerVideos: Boolean,
-    hasDrawerQueue: Boolean,
-    showFullscreenRelatedDrawerState: MutableState<Boolean>,
-    haptic: HapticFeedback,
-): Modifier {
-    val isScreenLocked by isScreenLockedState
-    var showControls by showControlsState
-    var showFullscreenRelatedDrawer by showFullscreenRelatedDrawerState
-    return pointerInput(
-        bvid,
-        isFullscreen,
-        fullscreenSwipeUpMoreEnabled,
-        showControlsState,
-        isScreenLocked,
-        isInPipMode,
-        showFullscreenRelatedDrawer,
-        hasDrawerVideos,
-        hasDrawerQueue,
-    ) {
-        if (
-            !isFullscreen ||
-            !fullscreenSwipeUpMoreEnabled ||
-            isScreenLocked ||
-            isInPipMode ||
-            showFullscreenRelatedDrawer ||
-            (!hasDrawerVideos && !hasDrawerQueue)
-        ) {
-            return@pointerInput
-        }
-        val halfWidthPx = 160.dp.toPx()
-        val zoneHeightPx = 64.dp.toPx()
-        val triggerDistancePx = 20.dp.toPx()
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false)
-            if (showControls) return@awaitEachGesture
-            val inBottomCenterZone =
-                down.position.y >= size.height - zoneHeightPx &&
-                kotlin.math.abs(down.position.x - size.width / 2f) <= halfWidthPx
-            if (!inBottomCenterZone) return@awaitEachGesture
-            var dragX = 0f
-            var dragY = 0f
-            var lastPosition = down.position
-            while (true) {
-                val event = awaitPointerEvent()
-                if (event.changes.size != 1) break
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                if (!change.pressed || showControls) break
-                val delta = change.position - lastPosition
-                lastPosition = change.position
-                dragX += delta.x
-                dragY += delta.y
-                if (dragY < -triggerDistancePx && kotlin.math.abs(dragY) > kotlin.math.abs(dragX)) {
-                    change.consume()
-                    showControls = false
-                    showFullscreenRelatedDrawer = true
-                    haptic.performHapticFeedback(
-                        androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove
-                    )
-                    break
-                }
-            }
-        }
     }
 }
 

@@ -3468,6 +3468,7 @@ private fun VideoPageItem(
                 applyPortraitTemporaryPlaybackParameters(longPressOriginPlaybackParameters)
                 isLongPressing = false
                 showLongPressSpeedFeedback = false
+                portraitLockHaptic(HapticType.LIGHT)
             },
             onStartLongPress = { origin, applied ->
                 longPressOriginPlaybackParameters = origin

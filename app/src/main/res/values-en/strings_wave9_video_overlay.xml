@@ -496,8 +496,6 @@
     <string name="w9v_gesture_long_press_desc">Temporary speed boost while holding</string>
     <string name="w9v_gesture_pinch">Two-finger pinch / speed</string>
     <string name="w9v_gesture_pinch_desc">Pinch to zoom, pan when zoomed, or swipe for speed</string>
-    <string name="w9v_gesture_swipe_bottom_up">Swipe up from bottom</string>
-    <string name="w9v_gesture_swipe_bottom_up_desc">Open more recommendations &amp; queue in fullscreen</string>
     <string name="w9v_ab_current_range">Current loop</string>
     <string name="w9v_ab_set_a">Set current time as A</string>
     <string name="w9v_ab_set_b">Set current time as B</string>

@@ -46,7 +46,6 @@ class BundledDefaultSettingsProfileTest {
             "resume_playback_prompt_enabled",
             "space_played_video_locate_prompt_enabled",
             "completion_keepsake_prompt_enabled",
-            "background_playback_enabled",
             "auto_play",
             "auto_highest_quality",
             "live_auto_mini_player_enabled",
@@ -56,11 +55,12 @@ class BundledDefaultSettingsProfileTest {
         }
         assertEquals(JsonPrimitive(0), profile.sections.playback["end_screen_next_prompt_mode"])
         assertEquals(JsonPrimitive(true), profile.sections.playback["click_to_play"])
-        assertEquals(JsonPrimitive(true), profile.sections.playback["stop_playback_on_exit"])
+        assertEquals(JsonPrimitive(false), profile.sections.playback["stop_playback_on_exit"])
+        assertEquals(JsonPrimitive(true), profile.sections.playback["background_playback_enabled"])
         assertEquals(JsonPrimitive(1), profile.sections.playback["playback_completion_behavior"])
         assertEquals(JsonPrimitive(true), profile.sections.playback["hw_decode"])
-        assertEquals(JsonPrimitive(80), profile.sections.playback["wifi_default_quality"])
-        assertEquals(JsonPrimitive(64), profile.sections.playback["mobile_default_quality"])
+        assertEquals(JsonPrimitive(126), profile.sections.playback["wifi_default_quality"])
+        assertEquals(JsonPrimitive(80), profile.sections.playback["mobile_default_quality"])
         assertEquals(JsonPrimitive(400), profile.sections.playback["live_wifi_quality"])
         assertEquals(JsonPrimitive(250), profile.sections.playback["live_mobile_quality"])
     }
