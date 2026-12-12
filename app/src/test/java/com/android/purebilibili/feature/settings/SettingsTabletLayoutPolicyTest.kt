@@ -58,10 +58,10 @@ class SettingsTabletLayoutPolicyTest {
             File("src/main/java/com/android/purebilibili/feature/settings/screen/SettingsTabletShell.kt")
         ).first { it.exists() }.readText()
 
-        assertTrue(source.contains("AppSplitLayout("))
+        assertTrue(source.contains("ThreePaneScaffoldValue("))
         assertTrue(source.contains("LazyColumn("))
         assertTrue(source.contains("rightPane"))
-        assertTrue(source.contains("if (!selected)"))
+        assertTrue(source.contains("if (!selected || isNestedInCategory)"))
         assertTrue(source.contains("onCategoryClick(category)"))
     }
 }

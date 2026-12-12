@@ -99,11 +99,12 @@ class ProfileLayoutPolicyTest {
             resolveProfileDockClearanceDp(null, 64f, 8f, 12f),
         )
         assertEquals(
-            ProfileDockClearanceDp(leftDp = 0f, rightDp = 84f),
+            // dock 宽度 + 边缘内边距 + dock 与内容的 8dp 间隙 + 安全边距。
+            ProfileDockClearanceDp(leftDp = 0f, rightDp = 92f),
             resolveProfileDockClearanceDp(false, 64f, 8f, 12f),
         )
         assertEquals(
-            ProfileDockClearanceDp(leftDp = 80f, rightDp = 0f),
+            ProfileDockClearanceDp(leftDp = 88f, rightDp = 0f),
             resolveProfileDockClearanceDp(true, 60f, 8f, 12f),
         )
     }

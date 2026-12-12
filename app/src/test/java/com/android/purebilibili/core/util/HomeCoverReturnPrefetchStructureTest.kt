@@ -1,6 +1,6 @@
 package com.android.purebilibili.core.util
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -8,19 +8,16 @@ import kotlin.test.assertTrue
 class HomeCoverReturnPrefetchStructureTest {
 
     @Test
-    fun appNavigationTriggersPrefetchOnGestureAndCommit() {
-        val source = appNavigationSource()
+    fun appNavigationTriggersPrefetchOnCommit() {
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/navigation/AppNavigation.kt"
+        )
 
-        assertTrue(source.contains("onNativeVideoBackProgress = { _, _, progress ->"))
-        assertTrue(source.contains("if (progress > 0f) {"))
+        // 手势中途进度回调（onNativeVideoBackProgress）已移除：返回预热改由共享元素
+        // 提交回调兜底触发，普通返回（顶部按钮）同样覆盖。
         assertTrue(source.contains("maybePrefetchHomeCoversForVideoReturn()"))
-        // 返回提交兜底：普通返回(顶部按钮)也预热
         assertTrue(source.contains("onPrepareVideoCardSharedReturn = {"))
+        assertFalse(source.contains("onNativeVideoBackProgress"))
         assertFalse(source.contains("shouldUseClassicBackForVideoSharedElementReturn("))
     }
-
-    private fun appNavigationSource(): String = listOf(
-        File("app/src/main/java/com/android/purebilibili/navigation/AppNavigation.kt"),
-        File("src/main/java/com/android/purebilibili/navigation/AppNavigation.kt")
-    ).first { it.exists() }.readText()
 }

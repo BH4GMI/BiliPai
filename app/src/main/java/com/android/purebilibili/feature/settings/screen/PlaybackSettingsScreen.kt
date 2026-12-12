@@ -3479,6 +3479,7 @@ SettingsItemAnchor("playback.portrait_player_collapse_mode") {
         SettingsItemAnchor("playback.swipe_seek_seconds") {
             SettingsSingleChoicePreference(
                 title = playbackSettingTitle("playback.swipe_seek_seconds", context),
+                icon = rememberSettingsSemanticIcon(SettingsIconRole.SWIPE_SEEK),
                 subtitle = stringResource(R.string.pb_swipe_seek_sec_subtitle),
                 enabled = fullscreenSwipeSeekEnabled,
                 options = listOf(5, 10, 15, 30, 60, 90, 120, 300).map { AppSegmentOption(it, stringResource(R.string.pb_seconds_short, it)) },

@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -31,18 +32,27 @@ import org.junit.jupiter.api.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SeasonSeriesDetailViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val store = ViewModelStore()
+    private val undeclaredCalls = mutableListOf<String>()
+    private var expectedUndeclaredCalls = emptyList<String>()
     private lateinit var viewModel: SeasonSeriesDetailViewModel
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(dispatcher)
         mockkObject(TokenManager, NetworkModule, FavoriteRepository)
+        coEvery {
+            FavoriteRepository.getFavoriteList(any(), any(), any(), any(), any(), any(), any(), any())
+        } coAnswers { rejectUndeclaredPage("getFavoriteList", secondArg()) }
+        coEvery {
+            FavoriteRepository.getFavoriteSeasonList(any(), any())
+        } coAnswers { rejectUndeclaredPage("getFavoriteSeasonList", secondArg()) }
         mockkStatic(Toast::class)
         every { Toast.makeText(any(), any<CharSequence>(), any()) } returns mockk(relaxed = true)
         every { TokenManager.accountIdentity } returns MutableStateFlow(AccountSessionIdentity(101L, 1L))
@@ -55,8 +65,40 @@ class SeasonSeriesDetailViewModelTest {
     @AfterEach
     fun tearDown() {
         store.clear()
-        unmockkAll()
-        Dispatchers.resetMain()
+        try {
+            dispatcher.scheduler.runCurrent()
+        } finally {
+            unmockkAll()
+            Dispatchers.resetMain()
+        }
+        assertEquals(expectedUndeclaredCalls, undeclaredCalls)
+    }
+
+    private fun rejectUndeclaredPage(method: String, page: Int): Nothing {
+        val call = "$method(page=$page)"
+        undeclaredCalls += call
+        error("Undeclared favorite repository call: $call")
+    }
+
+    private suspend fun getNewestFolderPage(page: Int) = FavoriteRepository.getFavoriteList(
+        mediaId = 900L,
+        pn = page,
+        ps = 20,
+        keyword = null,
+        order = "mtime",
+        type = 0,
+        tid = 0,
+        platform = "web",
+    )
+
+    @Test
+    fun `undeclared favorites page is rejected before reaching the repository implementation`() = runTest(dispatcher) {
+        expectedUndeclaredCalls = listOf("getFavoriteSeasonList(page=1)")
+        viewModel.init("favorite_season", 900L, 202L, "教程")
+        runCurrent()
+
+        assertEquals("Undeclared favorite repository call: getFavoriteSeasonList(page=1)", viewModel.uiState.value.error)
+        assertFalse(viewModel.uiState.value.isLoading)
     }
 
     @Test
@@ -96,6 +138,7 @@ class SeasonSeriesDetailViewModelTest {
         runCurrent()
 
         assertEquals(firstPage, viewModel.uiState.value.items)
+        assertSame(firstPage, viewModel.uiState.value.items)
         assertEquals("第二页失败", viewModel.uiState.value.loadMoreError)
         assertTrue(viewModel.hasMoreState.value)
         assertEquals(1, viewModel.favoriteDetailProgressState.value.currentPage)
@@ -152,7 +195,7 @@ class SeasonSeriesDetailViewModelTest {
     @Test
     fun `server owner prevents a foreign favorite folder from being removed or moved`() = runTest(dispatcher) {
         runCurrent()
-        coEvery { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 1) } returns
+        coEvery { getNewestFolderPage(1) } returns
             Result.success(resources(1..2, hasMore = false).copy(info = FavoriteInfo(mid = 202L)))
         viewModel.init("favorite", 900L, 101L, "他人的收藏夹")
         runCurrent()
@@ -169,14 +212,15 @@ class SeasonSeriesDetailViewModelTest {
     fun `oldest first traverses forty one resources from last page and explicitly retries failures`() = runTest(dispatcher) {
         runCurrent()
         val info = FavoriteInfo(id = 900L, mid = 101L, title = "收藏夹", media_count = 41)
-        coEvery { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 1) } returns
+        coEvery { getNewestFolderPage(1) } returns
             Result.success(resources(41 downTo 22, hasMore = true).copy(info = info))
-        coEvery { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 3) } returns
+        coEvery { getNewestFolderPage(3) } returns
             Result.success(resources(1..1, hasMore = false).copy(info = info))
-        coEvery { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 2) } returns
+        coEvery { getNewestFolderPage(2) } returns
             Result.failure(IllegalStateException("中间页失败"))
         viewModel.init("favorite", 900L, 101L, "收藏夹")
-        runCurrent()
+        // Let the initial paging finish before toggling sort: loading state blocks the switch.
+        advanceUntilIdle()
         assertFalse(viewModel.changeFavoriteDetailSortOrder(FavoriteDetailSortOrder.NEWEST_FIRST))
         assertTrue(viewModel.changeFavoriteDetailSortOrder(FavoriteDetailSortOrder.OLDEST_FIRST))
         assertFalse(viewModel.changeFavoriteDetailSortOrder(FavoriteDetailSortOrder.NEWEST_FIRST))
@@ -187,7 +231,7 @@ class SeasonSeriesDetailViewModelTest {
         assertEquals(3, viewModel.favoriteDetailProgressState.value.currentPage)
         assertEquals(41, viewModel.favoriteDetailProgressState.value.expectedCount)
         assertTrue(viewModel.hasMoreState.value)
-        coVerify(exactly = 0) { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 2) }
+        coVerify(exactly = 0) { getNewestFolderPage(2) }
 
         viewModel.loadMore()
         runCurrent()
@@ -196,9 +240,9 @@ class SeasonSeriesDetailViewModelTest {
         assertEquals(3, viewModel.favoriteDetailProgressState.value.currentPage)
         viewModel.loadMore()
         runCurrent()
-        coVerify(exactly = 1) { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 2) }
+        coVerify(exactly = 1) { getNewestFolderPage(2) }
 
-        coEvery { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 2) } returns
+        coEvery { getNewestFolderPage(2) } returns
             Result.success(resources(21 downTo 2, hasMore = true).copy(info = info))
         viewModel.retryLoadMore()
         runCurrent()
@@ -212,14 +256,14 @@ class SeasonSeriesDetailViewModelTest {
         assertEquals(41, viewModel.favoriteDetailProgressState.value.loadedCount)
         assertEquals(1, viewModel.favoriteDetailProgressState.value.currentPage)
         assertFalse(viewModel.hasMoreState.value)
-        coVerify(exactly = 2) { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 2) }
-        coVerify(exactly = 1) { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 3) }
+        coVerify(exactly = 2) { getNewestFolderPage(2) }
+        coVerify(exactly = 1) { getNewestFolderPage(3) }
     }
 
     @Test
     fun `editor loads complete folder metadata instead of resource list summary`() = runTest(dispatcher) {
         runCurrent()
-        coEvery { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 1) } returns
+        coEvery { getNewestFolderPage(1) } returns
             Result.success(resources(1..2, hasMore = false).copy(info = FavoriteInfo(mid = 101L)))
         val complete = FavoriteInfo(
             id = 900L,
@@ -232,7 +276,7 @@ class SeasonSeriesDetailViewModelTest {
         )
         coEvery { FavoriteRepository.getFolderInfo(900L) } returns Result.success(complete)
         viewModel.init("favorite", 900L, 202L, "路由标题")
-        runCurrent()
+        advanceUntilIdle()
         assertTrue(viewModel.canEditFavoriteFolder)
         var opened = false
         viewModel.loadFavoriteFolderForEditing { opened = true }
@@ -250,7 +294,7 @@ class SeasonSeriesDetailViewModelTest {
     @Test
     fun `private folder cannot be posted to dynamics`() = runTest(dispatcher) {
         runCurrent()
-        coEvery { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 1) } returns
+        coEvery { getNewestFolderPage(1) } returns
             Result.success(resources(1..2, false).copy(info = FavoriteInfo(id = 900L, mid = 101L, attr = 1)))
         viewModel.init("favorite", 900L, 101L, "私密收藏")
         runCurrent()
@@ -265,11 +309,11 @@ class SeasonSeriesDetailViewModelTest {
     fun `sharing rechecks remote privacy before posting and releases busy state on refusal`() = runTest(dispatcher) {
         runCurrent()
         val info = FavoriteInfo(id = 900L, mid = 101L, attr = 0)
-        coEvery { FavoriteRepository.getFavoriteList(mediaId = 900L, pn = 1) } returns
+        coEvery { getNewestFolderPage(1) } returns
             Result.success(resources(1..2, false).copy(info = info))
         coEvery { FavoriteRepository.getFolderInfo(900L) } returns Result.success(info.copy(attr = 1))
         viewModel.init("favorite", 900L, 101L, "公开收藏")
-        runCurrent()
+        advanceUntilIdle()
         assertTrue(viewModel.canShareFavoriteFolder)
         viewModel.shareFavoriteFolderToDynamic()
         assertTrue(viewModel.isManagingState.value)

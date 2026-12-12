@@ -256,9 +256,21 @@ class PortraitDetailPresentationPolicyTest {
             isFoldableCoverWindow = true,
         )
 
+        // 展开态：宽 672 的半高上限 230dp。
         assertEquals(230f, expanded.heightDp, absoluteTolerance = 0.01f)
-        assertEquals(230f, collapsed.heightDp, absoluteTolerance = 0.01f)
+        // 折叠态是用户主动最小化的独立状态：紧凑外屏再压到 25% 高度，保证评论区可滚动（R24）。
+        assertEquals(115f, collapsed.heightDp, absoluteTolerance = 0.01f)
+        assertTrue(collapsed.heightDp < expanded.heightDp)
         assertTrue(expanded.heightDp < 460f)
+
+        // 普通手机折叠态仍按 16:9（412 * 9 / 16 = 231.75），不受紧凑外屏限制影响。
+        val phoneCollapsed = resolvePortraitInlinePlayerLayoutSpec(
+            screenWidthDp = 412f,
+            screenHeightDp = 915f,
+            isCollapsed = true,
+            isFoldableCoverWindow = true,
+        )
+        assertEquals(231.75f, phoneCollapsed.heightDp, absoluteTolerance = 0.01f)
 
         val portraitWindowExpanded = resolvePortraitInlinePlayerLayoutSpec(
             screenWidthDp = 412f,

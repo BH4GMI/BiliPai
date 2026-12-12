@@ -296,20 +296,23 @@ class FavoriteSubscribedFoldersViewModelTest {
         viewModel.loadMoreSubscribedFolders()
         runCurrent()
 
-        viewModel.toggleSubscribedFolderSubscription(firstPage.first())
-        runCurrent()
+        // 订阅切换成功后会立即从第 1 页重建 Paging 会话，因此重校准的桩必须提前设好。
         coEvery { FavoriteRepository.getCollectedFavFolders(101L, 1, 20, "web") } returns
             Result.success(page(folders(2L..21L), 39))
-        viewModel.loadMoreSubscribedFolders()
+        viewModel.toggleSubscribedFolderSubscription(firstPage.first())
         runCurrent()
-        oldPage.complete(Result.success(page(folders(21L..40L), 40)))
-        runCurrent()
+        coVerify(exactly = 2) { FavoriteRepository.getCollectedFavFolders(101L, 1, 20, "web") }
         assertEquals((1L..21L).toList(), viewModel.subscribedFolders.value.map { it.id })
         assertEquals(1, viewModel.subscribedFolderProgressState.value.currentPage)
         assertTrue(viewModel.subscribedFolderProgressState.value.hasMore)
 
+        // 新会话随后请求的第 2 页由独立桩提供；旧会话的在途页即使晚到也不得并回列表。
         coEvery { FavoriteRepository.getCollectedFavFolders(101L, 2, 20, "web") } returns
             Result.success(page(folders(22L..40L), 39))
+        oldPage.complete(Result.success(page(folders(21L..40L), 40)))
+        runCurrent()
+        assertEquals((1L..21L).toList(), viewModel.subscribedFolders.value.map { it.id })
+
         viewModel.loadMoreSubscribedFolders()
         runCurrent()
         assertEquals((1L..40L).toList(), viewModel.subscribedFolders.value.map { it.id })
@@ -329,13 +332,15 @@ class FavoriteSubscribedFoldersViewModelTest {
         coEvery { ActionRepository.setCollectionSubscription(1L, false) } returns Result.success(false)
         viewModel.ensureSubscribedFoldersLoaded()
         runCurrent()
-        viewModel.toggleSubscribedFolderSubscription(firstPage.first())
-        runCurrent()
+
+        // 重校准立即从第 1 页重建：让它直接失败，而不是依赖 append 撞桩。
         coEvery { FavoriteRepository.getCollectedFavFolders(101L, 1, 20, "web") } returns
             Result.failure(IllegalStateException("重新校准失败"))
-        viewModel.loadMoreSubscribedFolders()
+        viewModel.toggleSubscribedFolderSubscription(firstPage.first())
         runCurrent()
         assertEquals("重新校准失败", viewModel.subscribedFolderProgressState.value.error)
+        // 失败不清空已展示的行，撤销行仍在列表里。
+        assertEquals((1L..20L).toList(), viewModel.subscribedFolders.value.map { it.id })
 
         coEvery { FavoriteRepository.getCollectedFavFolders(101L, 1, 20, "web") } returns
             Result.success(page((2L..21L).map {

@@ -111,7 +111,9 @@ class VisualEffectTogglePolicyTest {
         assertFalse(source.contains("toggleTopBarLiquidGlass"))
         assertFalse(source.contains("title = \"首页搜索框液态玻璃\""))
         assertFalse(source.contains("toggleHomeSearchLiquidGlass"))
-        assertTrue(source.contains("顶部栏磨砂"))
+        // 标题已本地化，按 settingId 锚点与标题解析函数断言「顶部栏磨砂」入口仍存在。
+        assertTrue(source.contains("SettingsItemAnchor(\"animation.header_blur_enabled\")"))
+        assertTrue(source.contains("localizedAnimationSettingTitle(\"animation.header_blur_enabled\")"))
         assertFalse(source.contains("title = \"底部导航栏液态玻璃\""))
     }
 

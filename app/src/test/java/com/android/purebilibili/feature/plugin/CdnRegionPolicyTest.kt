@@ -131,22 +131,36 @@ class CdnRegionPolicyTest {
     }
 
     @Test
-    fun `rewrites bilivideo hosts while preserving path query and originals`() {
-        val result = rewriteCdnUrlCandidates(
-            originalUrls = listOf(
+    fun `rewrites playback cdn candidates while preserving path and query`() {
+        val originalCandidates = buildPlaybackCdnCandidates(
+            videoUrls = listOf(
                 "https://upos-sz-mirrorali.bilivideo.com/upgcxcode/1/2/video.m4s?deadline=1&gen=playurl",
-                "https://backup.example.com/upgcxcode/1/2/video.m4s?deadline=1"
+                "https://backup.bilivideo.com/upgcxcode/1/2/video.m4s?deadline=1",
             ),
-            preferredHosts = listOf("cn-sh-ct-01-01.bilivideo.com")
+            audioUrls = emptyList(),
         )
 
+        val rewritten = rewritePlaybackCdnCandidatesForRegion(
+            candidates = originalCandidates,
+            preferredHosts = listOf("cn-sh-ct-01-01.bilivideo.com"),
+        )
+
+        assertEquals(2, rewritten.size)
         assertEquals(
             "https://cn-sh-ct-01-01.bilivideo.com/upgcxcode/1/2/video.m4s?deadline=1&gen=playurl",
-            result.urls.first()
+            rewritten.first().videoUrl,
         )
-        assertTrue(result.urls.contains("https://upos-sz-mirrorali.bilivideo.com/upgcxcode/1/2/video.m4s?deadline=1&gen=playurl"))
-        assertTrue(result.urls.contains("https://backup.example.com/upgcxcode/1/2/video.m4s?deadline=1"))
-        assertEquals(3, result.urls.size)
+        assertTrue(rewritten.all { it.source == PlaybackCdnCandidateSource.REGION })
+        // Paths outside the playurl shape are not rewriteable, so they never gain a mirror.
+        assertTrue(
+            rewritePlaybackCdnCandidatesForRegion(
+                candidates = buildPlaybackCdnCandidates(
+                    videoUrls = listOf("https://backup.bilivideo.com/video.m4s"),
+                    audioUrls = emptyList(),
+                ),
+                preferredHosts = listOf("cn-sh-ct-01-01.bilivideo.com"),
+            ).isEmpty()
+        )
     }
 
     @Test
@@ -259,13 +273,19 @@ class CdnRegionPolicyTest {
         ).first { it.exists() }
         val catalog = Json.decodeFromString<Map<String, List<String>>>(catalogFile.readText())
 
-        assertEquals(
-            listOf(
-                "upos-hz-mirrorakam.akamaized.net",
-                "upos-sz-mirroraliov.bilivideo.com",
-                "upos-sz-mirrorcosov.bilivideo.com"
+        val actual = catalog["海外"].orEmpty()
+
+        // The bundled oversea pool grows with new UPOS mirrors; keep the contract that the
+        // known stable hosts are present instead of pinning the whole list (and its order).
+        assertTrue(
+            "bundled overseas catalog must keep the stable UPOS mirrors, was $actual",
+            actual.containsAll(
+                listOf(
+                    "upos-hz-mirrorakam.akamaized.net",
+                    "upos-sz-mirroraliov.bilivideo.com",
+                    "upos-sz-mirrorcosov.bilivideo.com",
+                )
             ),
-            catalog["海外"]
         )
     }
 

@@ -246,6 +246,11 @@ internal fun resolveVideoDetailFlyingSourceChromeAlpha(
     ) {
         return 0f
     }
+    // 预测返回手势落在 IDLE：这一帧 morph 已 settle（手势起点 depth≈0，或末帧 depth=1），
+    // 视觉所有权在详情页或已落位的列表卡，重建壳不能参与合成 —— 否则互补关系会把它拉满。
+    if (isReturnGestureInProgress && phase == VideoCardTransitionBackgroundPhase.IDLE) {
+        return 0f
+    }
     // The complete bar bitmap must use the same narrow window in both directions.
     // Ordinary opening chrome stays visible until depth 0.72, which stretches the
     // short capsule into large text before the real player has taken over.

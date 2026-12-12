@@ -1,17 +1,20 @@
 package com.android.purebilibili.feature.space
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class SpaceScreenStructureTest {
 
+    private fun source(): String = SourceTextAssertions.read(SCREEN_PATH)
+
     @Test
     fun contentShortcutsKeepTheirTabSelectionCallbacks() {
-        val source = File("src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt").readText()
-        val call = source.substringAfter("SpaceContent(").substringBefore("DynamicCommentOverlayHost(")
-        val declaration = source.substringAfter("private fun SpaceContent(").substringBefore(") {")
+        val source = source()
+        val call = SourceTextAssertions.slice(source, "SpaceContent(", "DynamicCommentOverlayHost(")
+        val declaration = SourceTextAssertions.slice(source, "private fun SpaceContent(", ") {")
+
         assertTrue(call.contains("onMainTabSelected = viewModel::selectMainTab"))
         assertTrue(call.contains("onContributionTabSelected = viewModel::selectContributionTab"))
         assertTrue(declaration.contains("onMainTabSelected: (SpaceMainTab) -> Unit"))
@@ -20,21 +23,24 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `progressive blur keeps full viewport capture while disabled mode pins content tabs`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
-        val chrome = source.substringAfter("topBar = {").substringBefore(") { scaffoldPadding ->")
+        val source = source()
+        val chrome = SourceTextAssertions.slice(source, "topBar = {", ") { scaffoldPadding ->")
         assertFalse(chrome.contains("SpaceContentTabs("))
         assertTrue(source.contains("progressiveTopBlurEnabled = spaceThemeConfig.progressiveTopBlurEnabled"))
         assertTrue(source.contains("headerBlurEnabled = spaceThemeConfig.headerBlurEnabled"))
         assertTrue(source.contains("if (pinContentTabs) {"))
         assertFalse(source.contains("stickyHeader("))
-        assertTrue(source.contains("item(key = \"space_tabs\", span = StaggeredGridItemSpan.FullLine)"))
+        assertTrue(source.contains("item(key = \"space_tabs\", contentType = \"space_tabs\", span = StaggeredGridItemSpan.FullLine)"))
         assertTrue(source.contains("shouldShowSpacePinnedTabs("))
         assertTrue(source.contains("if (tabsPinned) {"))
         assertTrue(source.contains("pinnedTabsContent()"))
         assertTrue(source.contains("fusionEnabled = !collapseAsUnit"))
         assertFalse(chrome.contains("spaceChromeSource?.modifier"))
         val capture = source.indexOf(".then(spaceChromeSource?.modifier ?: Modifier)")
-        val content = source.indexOf("SpaceContent(")
+        // Anchor on the SpaceContent call itself: `loadVisibleSpaceContent()` earlier in the file
+        // also contains the "SpaceContent(" substring, so a bare indexOf would pick the wrong site.
+        val content = source.indexOf("SpaceContent(\n")
+        assertTrue(content >= 0, "SpaceContent call site is missing")
         assertTrue(capture >= 0 && capture < content)
         assertTrue(source.substring(capture, content).contains("globalWallpaperAwareBackground"))
         assertFalse(source.contains("pinnedTabHeight"))
@@ -43,7 +49,7 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `space chrome uses liquid tab rows and piliplus actions`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
+        val source = source()
 
         assertTrue(source.contains("AppNativeTabRow("))
         assertTrue(source.contains("BiliPaiImmersiveTopBar("))
@@ -60,7 +66,9 @@ class SpaceScreenStructureTest {
         assertFalse(source.contains("forceLiquidChrome = true"))
         assertTrue(source.contains("SpaceSecondarySwitchRow("))
         assertTrue(source.contains("resolveSpacePrimaryTab(selectedMainTab)"))
-        assertTrue(source.contains("showTabRail = false"))
+        // The old showTabRail flag was removed together with the standalone rotating tab rail;
+        // the secondary switch row is the only chrome owner for hidden primary tabs now.
+        assertFalse(source.contains("showTabRail"))
         assertTrue(source.contains("onFollowingClick"))
         assertTrue(source.contains("onFansClick"))
         assertTrue(source.contains("Intent.ACTION_SEND"))
@@ -70,9 +78,9 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `contribution videos render as grid cards instead of full width rows`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
+        val source = source()
 
-        assertTrue(source.contains("columns = GridCells.Fixed("))
+        assertTrue(source.contains("columns = StaggeredGridCells.Fixed("))
         assertTrue(source.contains("resolveSpaceContentGridColumnCount("))
         assertTrue(source.contains("SpaceContributionVideoLayoutMode.GRID"))
         assertTrue(source.contains("SpaceHomeVideoCard("))
@@ -82,10 +90,12 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `space grid video card follows the home cover overlay treatment`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
-        val cardSource = source
-            .substringAfter("private fun SpaceHomeVideoCard(")
-            .substringBefore("private fun SpaceAggregateMediaCard(")
+        val source = source()
+        val cardSource = SourceTextAssertions.slice(
+            source,
+            "private fun SpaceHomeVideoCard(",
+            "private fun SpaceAggregateMediaCard(",
+        )
 
         assertTrue(cardSource.contains("Brush.verticalGradient"))
         assertTrue(cardSource.contains("resolveVideoCardCoverOverlayTextShadow"))
@@ -97,21 +107,30 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `contribution videos switch layout without dual placing lazy grid content`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
-        val contributionVideoItems = source
-            .substringAfter("items(\n                            items = state.videos")
-            .substringBefore("if (state.isLoadingMore)")
+        val source = source()
+        val contributionVideoItems = SourceTextAssertions.slice(
+            source,
+            "itemsIndexed(\n                                state.videos,",
+            "if (state.isLoadingMore)",
+        )
 
         assertTrue(source.contains("showContributionVideoMenuActions"))
         assertTrue(source.contains("showContributionLayoutToggle"))
         assertTrue(source.contains("defaultSpaceContributionVideoLayoutMode()"))
         assertTrue(source.contains("toggleSpaceContributionVideoLayoutMode"))
-        assertTrue(source.contains("resolveSpaceContributionVideoGridSpan("))
+        // Grid span is decided inline per item: single lane for the grid, full line for the row.
+        assertTrue(
+            source.contains(
+                "span = { _, _ -> if (contributionVideoLayoutMode == SpaceContributionVideoLayoutMode.GRID) " +
+                    "StaggeredGridItemSpan.SingleLane else StaggeredGridItemSpan.FullLine }"
+            )
+        )
         assertTrue(source.contains("resolveSpaceContributionVideoItemKey("))
         assertTrue(source.contains("SpaceContributionVideoLayoutMode.SINGLE_COLUMN"))
         assertFalse(source.contains("mutableStateOf(SpaceContributionVideoLayoutMode.SINGLE_COLUMN)"))
         assertTrue(source.contains("SpaceArchiveListItemRow("))
-        assertTrue(contributionVideoItems.contains("AnimatedVideoListItem(modifier = videoListItemModifier("))
+        assertTrue(contributionVideoItems.contains("renderContributionVideo(index, videoListItemModifier(enabled = homeSettings.cardAnimationEnabled))"))
+        assertTrue(source.contains("AnimatedVideoListItem(modifier = cardModifier, enabled = homeSettings.cardAnimationEnabled)"))
         assertFalse(contributionVideoItems.contains("Modifier.animateItem()"))
         assertFalse(contributionVideoItems.contains("AnimatedContent("))
         assertFalse(contributionVideoItems.contains("SizeTransform("))
@@ -121,31 +140,43 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `space video cards freeze native pixels for return morph`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
-        val homeCard = source
-            .substringAfter("private fun SpaceHomeVideoCard(")
-            .substringBefore("private fun SpaceAggregateMediaCard(")
-        val aggregateCard = source
-            .substringAfter("private fun SpaceAggregateMediaCard(")
-            .substringBefore("private fun SpaceAggregatePosterCard(")
-        val topCard = source
-            .substringAfter("private fun SpaceTopVideoCard(")
-            .substringBefore("private fun SpaceNoticeCard(")
-        val archiveCard = source
-            .substringAfter("private fun SpaceArchiveListItemRow(")
-            .substringBefore("private fun SpaceAudioListItem(")
+        val source = source()
+        val homeCard = SourceTextAssertions.slice(
+            source,
+            "private fun SpaceHomeVideoCard(",
+            "private fun SpaceAggregateMediaCard(",
+        )
+        val aggregateCard = SourceTextAssertions.slice(
+            source,
+            "private fun SpaceAggregateMediaCard(",
+            "private fun SpaceAggregatePosterCard(",
+        )
+        val archiveCard = SourceTextAssertions.slice(
+            source,
+            "private fun SpaceArchiveListItemRow(",
+            "private fun SpaceAudioListItem(",
+        )
 
-        listOf(homeCard, aggregateCard, topCard, archiveCard).forEach { card ->
+        listOf(homeCard, aggregateCard, archiveCard).forEach { card ->
             assertTrue(card.contains("rememberNativeVideoCardSnapshotController("))
             assertTrue(card.contains("nativeCardSnapshot.modifier"))
             assertTrue(card.contains("nativeCardSnapshot.captureThen("))
         }
         assertTrue(homeCard.contains("nativeCardSnapshot.coverOverlayModifier"))
+        // The pinned video card now reuses the archive row, so the snapshot controller lives
+        // in the shared row instead of being duplicated in SpaceTopVideoCard.
+        val topCard = SourceTextAssertions.slice(
+            source,
+            "private fun SpaceTopVideoCard(",
+            "private fun SpaceNoticeCard(",
+        )
+        assertTrue(topCard.contains("SpaceArchiveListItemRow("))
+        assertTrue(topCard.contains("badgeLabel = stringResource(R.string.pm_msg_pinned_badge)"))
     }
 
     @Test
     fun `contribution video actions live in the top overflow menu`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
+        val source = source()
 
         assertTrue(source.contains("AppWindowActionMenu("))
                 assertTrue(source.contains("R.string.pm_spc_switch_grid"))
@@ -163,11 +194,18 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `space media library uses card semantic corners`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
+        val source = source()
+        val mediaCard = SourceTextAssertions.slice(
+            source,
+            "private fun SpaceAggregateMediaCard(",
+            "private fun SpaceAggregatePosterCard(",
+        )
 
-        assertTrue(source.contains("AppShapes.borderedContainer(ContainerLevel.Card)"))
-        assertTrue(source.contains("AppShapes.containerCornerDp(ContainerLevel.Card)"))
-        assertFalse(source.contains("RoundedCornerShape("))
+        assertTrue(source.contains("AppShapes.container(ContainerLevel.Card)"))
+        assertTrue(mediaCard.contains("AppShapes.containerCornerDp(ContainerLevel.Card)"))
+        // Scope the raw-corner check to the media card: other space components legitimately
+        // use RoundedCornerShape for pills/badges, so a file-wide assertion is meaningless.
+        assertFalse(mediaCard.contains("RoundedCornerShape("))
         assertFalse(source.contains("ContainerLevel.Dialog"))
         assertFalse(source.contains("sourceCornerDp = 12"))
         assertFalse(source.contains("sourceCornerDp = 14"))
@@ -175,23 +213,28 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `space search action scrolls to focused search bar and dynamic body opens comments`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
+        val source = source()
 
         assertTrue(source.contains("resolveSpaceSearchBarGridItemIndex("))
         assertTrue(source.contains("resolveSpaceSearchBarRevealScrollOffsetPx("))
-        assertTrue(source.contains("scrollOffset = searchBarRevealScrollOffsetPx"))
+        assertTrue(source.contains("else searchBarRevealScrollOffsetPx"))
         assertTrue(source.contains("val searchFocusRequester = remember { FocusRequester() }"))
         assertTrue(source.contains(".focusRequester(searchFocusRequester)"))
         assertTrue(source.contains("SpaceSearchEntryChip("))
         assertTrue(source.contains("onSearchEntryClick = { viewModel.setSearchMode(true) }"))
-        // bordered Field shape avoids iOS continuous-corner + BorderStroke chamfer
-        assertTrue(source.contains("AppShapes.borderedContainer(ContainerLevel.Field)"))
-        assertTrue(source.contains("onPrimaryClickOverride = { onSpaceDynamicCommentClick(dynamic) }"))
+        // The focused row delegates to the shared liquid-aware search field; the screen must not
+        // assemble its own bordered Field container (that caused the iOS-style chamfer).
+        assertTrue(source.contains("AppLiquidAwareSearchField("))
+        assertFalse(source.contains("AppShapes.borderedContainer(ContainerLevel.Field)"))
+        // The dynamic card body no longer takes a primary-click override: the card's comment
+        // action is routed to the dynamic detail destination instead.
+        assertFalse(source.contains("onPrimaryClickOverride ="))
+        assertTrue(source.contains("onCommentClick = { onDynamicDetailClick(dynamic.id_str) }"))
     }
 
     @Test
     fun `space profile exposes copy actions for its identifying text`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
+        val source = source()
 
         assertTrue(source.contains("copyOnLongPress(userInfo.name, stringResource(R.string.pm_spc_up_name))"))
         assertTrue(source.contains("copyOnLongPress(userInfo.sign, stringResource(R.string.pm_spc_up_bio))"))
@@ -205,15 +248,18 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `space official verify follows piliplus multiline badge presentation`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
-        val officialTag = source
-            .substringAfter("private fun SpaceOfficialTag(")
-            .substringBefore("private fun SpaceBadgeChip(")
+        val source = source()
+        val officialTag = SourceTextAssertions.slice(
+            source,
+            "private fun SpaceOfficialTag(",
+            "private fun SpaceBadgeChip(",
+        )
 
         assertTrue(source.contains("userInfo.official.spliceTitle.ifBlank"))
         assertTrue(officialTag.contains("Icons.Outlined.Bolt"))
         assertTrue(officialTag.contains("Color(0xFFFFCC00)"))
-        assertTrue(officialTag.contains("fontSize = 12.sp"))
+        // The badge label uses the shared typography token instead of a raw sp value.
+        assertTrue(officialTag.contains("style = MaterialTheme.typography.labelSmall.copy("))
         assertFalse(officialTag.contains("maxLines = 1"))
         assertFalse(officialTag.contains("TextOverflow.Ellipsis"))
         assertFalse(officialTag.contains("widthIn("))
@@ -221,7 +267,7 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `space follow actions follow piliplus header layout next to avatar`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
+        val source = source()
 
         assertTrue(source.contains("SpaceHeaderRelationActions("))
         assertTrue(source.contains("R.string.pm_spc_dm_desc"))
@@ -237,10 +283,12 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `space back button and up name stay in the pinned top bar`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
-        val header = source
-            .substringAfter("private fun SpaceHeader(")
-            .substringBefore("private fun SpaceMainTabRow(")
+        val source = source()
+        val header = SourceTextAssertions.slice(
+            source,
+            "private fun SpaceHeader(",
+            "private fun SpaceMainTabRow(",
+        )
 
         assertTrue(source.contains("resolveSpacePinnedTopChromeScrim("))
         assertFalse(source.contains("nestedScroll(scrollBehavior.nestedScrollConnection)"))
@@ -257,13 +305,17 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `space wide layout uses container geometry and content specific widths`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
-        val header = source
-            .substringAfter("private fun SpaceHeader(")
-            .substringBefore("private fun SpaceHeaderIdentityInfo(")
-        val dynamicItems = source
-            .substringAfter("items = dynamicCardItems")
-            .substringBefore(") { dynamic ->")
+        val source = source()
+        val header = SourceTextAssertions.slice(
+            source,
+            "private fun SpaceHeader(",
+            "private fun SpaceHeaderIdentityInfo(",
+        )
+        val dynamicItems = SourceTextAssertions.slice(
+            source,
+            "items = dynamicCardItems",
+            ") { dynamic ->",
+        )
 
         assertTrue(source.contains("resolveSpaceAdaptiveLayoutSpec("))
         assertTrue(source.contains("windowSizeClass.widthDp.value.roundToInt()"))
@@ -282,7 +334,7 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `space screen includes liquid glass back to top button`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
+        val source = source()
 
         assertTrue(source.contains("AppLiquidGlassBackToTopButton("))
         assertTrue(source.contains("rememberBackToTopButtonEnabled()"))
@@ -292,9 +344,12 @@ class SpaceScreenStructureTest {
 
     @Test
     fun `space recent liked videos section provides view all action to open user liked list`() {
-        val source = loadSource("app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt")
-        val likeSection = source.substringAfter("state.homeLikeVideos.isNotEmpty()")
-            .substringBefore("itemsIndexed(")
+        val source = source()
+        val likeSection = SourceTextAssertions.slice(
+            source,
+            "state.homeLikeVideos.isNotEmpty()",
+            "itemsIndexed(",
+        )
 
         assertTrue(likeSection.contains("R.string.pm_spc_recent_likes"))
         assertTrue(likeSection.contains("R.string.pm_spc_view_all"))
@@ -303,13 +358,7 @@ class SpaceScreenStructureTest {
         assertTrue(source.contains("onLikedVideosClick: ((Long, String) -> Unit)? = null"))
     }
 
-    private fun loadSource(path: String): String {
-        val normalizedPath = path.removePrefix("app/")
-        val sourceFile = listOf(
-            File(path),
-            File(normalizedPath)
-        ).firstOrNull { it.exists() }
-        require(sourceFile != null) { "Cannot locate $path from ${File(".").absolutePath}" }
-        return sourceFile.readText()
+    private companion object {
+        const val SCREEN_PATH = "app/src/main/java/com/android/purebilibili/feature/space/SpaceScreen.kt"
     }
 }

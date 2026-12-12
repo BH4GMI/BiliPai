@@ -1,6 +1,6 @@
 package com.android.purebilibili.core.util
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -9,7 +9,7 @@ class GalleryVisualMediaContractsStructureTest {
 
     @Test
     fun `gallery contract prefers media providers and keeps photo picker fallback`() {
-        val source = loadSource(
+        val source = SourceTextAssertions.read(
             "app/src/main/java/com/android/purebilibili/core/util/GalleryVisualMediaContracts.kt"
         )
 
@@ -23,33 +23,32 @@ class GalleryVisualMediaContractsStructureTest {
 
     @Test
     fun `all visual media entry points use shared gallery contracts`() {
+        // 液态玻璃壁纸选图入口已从 LiquidGlassLivePreview.kt 迁到 AnimationSettingsScreen.kt。
         val singlePickerFiles = listOf(
             "app/src/main/java/com/android/purebilibili/feature/message/ChatScreen.kt",
             "app/src/main/java/com/android/purebilibili/feature/profile/ProfileScreen.kt",
             "app/src/main/java/com/android/purebilibili/feature/profile/SplashWallpaperPickerSheet.kt",
-            "app/src/main/java/com/android/purebilibili/feature/settings/LiquidGlassLivePreview.kt",
+            "app/src/main/java/com/android/purebilibili/feature/settings/screen/AnimationSettingsScreen.kt",
         )
+        // 多图上限各页不同：动态用产品常量 MAX_DYNAMIC_IMAGES，评论输入框固定 9 张。
         val multiplePickerFiles = listOf(
-            "app/src/main/java/com/android/purebilibili/feature/dynamic/components/DynamicPublishComposer.kt",
-            "app/src/main/java/com/android/purebilibili/feature/video/ui/components/CommentInputDialog.kt",
+            "app/src/main/java/com/android/purebilibili/feature/dynamic/components/DynamicPublishComposer.kt" to
+                "MAX_DYNAMIC_IMAGES",
+            "app/src/main/java/com/android/purebilibili/feature/video/ui/components/CommentInputDialog.kt" to "9",
         )
 
         singlePickerFiles.forEach { path ->
-            val source = loadSource(path)
+            val source = SourceTextAssertions.read(path)
             assertTrue(source.contains("PickGalleryVisualMedia()"), path)
             assertFalse(source.contains("contract = ActivityResultContracts.PickVisualMedia()"), path)
         }
-        multiplePickerFiles.forEach { path ->
-            val source = loadSource(path)
-            assertTrue(source.contains("PickMultipleGalleryVisualMedia(maxItems = 9)"), path)
-            assertFalse(source.contains("ActivityResultContracts.PickMultipleVisualMedia(maxItems = 9)"), path)
+        multiplePickerFiles.forEach { (path, maxItems) ->
+            val source = SourceTextAssertions.read(path)
+            assertTrue(
+                source.contains("PickMultipleGalleryVisualMedia(maxItems = $maxItems)"),
+                "$path 必须通过共享多图契约限制为 $maxItems 张",
+            )
+            assertFalse(source.contains("ActivityResultContracts.PickMultipleVisualMedia("), path)
         }
-    }
-
-    private fun loadSource(path: String): String {
-        val normalizedPath = path.removePrefix("app/")
-        val sourceFile = listOf(File(path), File(normalizedPath)).firstOrNull(File::exists)
-        require(sourceFile != null) { "Cannot locate $path from ${File(".").absolutePath}" }
-        return sourceFile.readText().replace("\r\n", "\n")
     }
 }

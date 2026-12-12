@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.android.purebilibili.core.ui.AppSemanticIconFamily
 import com.android.purebilibili.core.util.resolveReplaceRefreshPage
 import com.android.purebilibili.data.model.response.BangumiType
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,34 +40,41 @@ class PartitionScreenStructureTest {
         assertTrue(source.contains("HomeStyleSingleColumnVideoCard("))
         assertTrue(source.contains("items = state.videos"))
         assertFalse(source.contains("state.videos.chunked(2)"))
-        assertTrue(source.contains("resolveHomeFeedCardLayout(homeFeedCardStyle)"))
-        assertTrue(source.contains("coverAspectRatio = cardLayout.coverAspectRatio"))
+        // 卡片布局（含封面比例）由 HomeStyleSingleColumnVideoCard 内部按统一常量决定，
+        // 列表侧不再解析首页卡片样式；骨架与真实卡片共用同一封面比例常量。
+        assertTrue(source.contains("mediaRowCoverAspectRatio = HORIZONTAL_VIDEO_CARD_COVER_ASPECT_RATIO"))
         assertTrue(source.contains("modifier = Modifier.fillMaxWidth()"))
         assertTrue(source.contains("SettingsManager.getHomeSettings(context)"))
+        // UP 主标识沿用既有「卡片显示 UP 主标识」设置。
+        assertTrue(source.contains(".getHomeUpBadgesVisible(context)"))
+        assertTrue(source.contains("showUpBadge = showUpBadges"))
         assertTrue(source.contains("rememberAppChromeLiquidGlassEnabled("))
         assertFalse(source.contains("resolveSharedLiquidGlassChromeEnabled("))
         assertTrue(source.contains("BottomBarMatchedLiquidIndicator("))
         assertTrue(source.contains("DampedDragAnimation("))
-        assertTrue(source.contains("dampedDragAnimation.modifier"))
+        // 0.13 起拖动修饰符统一为 verticalModifier（同时承载拖动与点击）。
+        assertTrue(source.contains("dampedDragAnimation.verticalModifier"))
         assertFalse(source.contains("rememberBottomBarMatchedLiquidChromeState("))
         assertTrue(source.contains("liquidGlassIndicatorEnabled = liquidGlassIndicatorEnabled"))
-        assertTrue(source.contains("val railPageBackdrop = rememberLayerBackdrop()"))
-        assertTrue(source.contains("val railContentBackdrop = rememberLayerBackdrop()"))
-        assertTrue(source.contains(".layerBackdrop(railContentBackdrop)"))
-        assertTrue(source.contains("rememberCombinedBackdrop(railPageBackdrop, railContentBackdrop)"))
+        // 页面 / 内容两层 chrome 回采改由 rememberChromeBackdropSource 提供，再合并成指示器衬底。
+        assertTrue(source.contains("rememberChromeBackdropSource(drawContentToScreen = false)"))
+        assertTrue(source.contains("val sampledPageBackdrop = wallpaperBackdrop ?: glassPageSource?.backdrop"))
+        assertTrue(source.contains("val sampledContentBackdrop = glassContentSource?.backdrop"))
+        assertTrue(source.contains("rememberCombinedBackdrop(sampledPageBackdrop, sampledContentBackdrop)"))
         assertTrue(source.contains(".bottomBarMatchedCaptureOverflow(captureSafeInset)"))
-        assertTrue(source.contains(".layerBackdrop(railPageBackdrop)"))
-        assertTrue(source.contains(".layerBackdrop(railContentBackdrop)"))
+        assertTrue(source.contains("shouldUseBottomBarCombinedIndicatorBackdrop(liquidGlassPreset)"))
         assertTrue(source.contains("contentBackdrop = combinedBackdrop"))
-        assertTrue(source.contains("backdrop = railPageBackdrop"))
+        assertTrue(source.contains("backdrop = sampledPageBackdrop"))
         assertFalse(source.contains("forceUnselectedColor"))
         assertFalse(source.contains("partitionSideRailSweepSelection("))
         assertFalse(source.contains("PartitionVideoRow("))
         assertFalse(source.contains("videoTitleSharedElementKey("))
         assertTrue(source.contains("sourceRoute = sharedElementSourceRoute"))
         assertTrue(source.contains("LocalVideoCardSharedElementSourceRoute.current"))
-        assertTrue(source.contains("VideoRepository.getPopularVideos(page = pageToFetch)"))
-        assertTrue(source.contains("VideoRepository.getRegionVideos(tid = partition.id, page = pageToFetch)"))
+        // 分区页列表改为拉取「分区榜单」：PUGV 走赛季榜单，其余按 rid 走排行榜。
+        assertTrue(source.contains("PartitionRankingRepository.getSeasonRanking(seasonType)"))
+        assertTrue(source.contains("VideoCatalogRepository.resolveRegionRankingRid(partition.id)"))
+        assertTrue(source.contains("VideoRepository.getRankingVideos(rid = rid)"))
         assertTrue(source.contains("resolvePartitionBangumiType(partition.id)"))
         assertFalse(source.contains("onBangumiClick(bangumiType)"))
         assertTrue(source.contains("onPartitionSelected = viewModel::selectPartition"))
@@ -143,11 +151,19 @@ class PartitionScreenStructureTest {
     @Test
     fun `side rail indicator uses layout offset without extra vertical drift`() {
         val source = loadSource("app/src/main/java/com/android/purebilibili/feature/partition/PartitionScreen.kt")
+        val indicatorSource = SourceTextAssertions.slice(
+            source,
+            "private fun PartitionSideRailMovingIndicator(",
+            "private fun PartitionSideRailItem(",
+        )
 
-        assertTrue(source.contains("indicatorOffsetPxProvider: () -> Float"))
-        assertTrue(source.contains("indicatorTranslationYPx = centeredIndicatorOffsetPx"))
-        assertTrue(source.contains("orientation = BottomBarLiquidOrientation.VERTICAL"))
-        assertTrue(source.contains("indicatorAlignment = Alignment.TopStart"))
+        assertTrue(indicatorSource.contains("indicatorOffsetPxProvider: () -> Float"))
+        // 指示器通过 graphicsLayer 位移，且只叠加「条目/指示器高度差」的居中量，不再另加漂移。
+        assertTrue(indicatorSource.contains("translationY = indicatorOffsetPxProvider() + centeringOffsetPx"))
+        assertTrue(indicatorSource.contains("val centeringOffsetPx = ((itemHeightPx - indicatorHeightPx) / 2f).coerceAtLeast(0f)"))
+        assertTrue(indicatorSource.contains("indicatorTranslationXPx = with(density) { horizontalPadding.start.toPx() }"))
+        assertTrue(indicatorSource.contains("orientation = BottomBarLiquidOrientation.VERTICAL"))
+        assertTrue(indicatorSource.contains("indicatorAlignment = Alignment.TopStart"))
         assertFalse(source.contains("centerLayerOnIndicatorY"))
         assertFalse(source.contains("translationY = panelOffsetPx"))
         assertFalse(source.contains("val panelOffsetPx"))
@@ -207,9 +223,11 @@ class PartitionScreenStructureTest {
     @Test
     fun `side rail item content is centered without manual left spacer`() {
         val source = loadSource("app/src/main/java/com/android/purebilibili/feature/partition/PartitionScreen.kt")
-        val itemSource = source
-            .substringAfter("private fun PartitionSideRailItem(")
-            .substringBefore("internal fun shouldStartPartitionSideRailIndicatorDrag(")
+        val itemSource = SourceTextAssertions.slice(
+            source,
+            "private fun PartitionSideRailItem(",
+            "internal fun shouldStartPartitionSideRailIndicatorDrag(",
+        )
 
         assertTrue(itemSource.contains("horizontalAlignment = Alignment.CenterHorizontally"))
         assertTrue(itemSource.contains("textAlign = TextAlign.Center"))
@@ -219,12 +237,19 @@ class PartitionScreenStructureTest {
     @Test
     fun `partition video card obeys global shared transition switch`() {
         val source = loadSource("app/src/main/java/com/android/purebilibili/feature/partition/PartitionScreen.kt")
-        val listSource = source.substringAfter("private fun PartitionVideoList(")
+        val listSource = SourceTextAssertions.slice(
+            source,
+            "private fun PartitionVideoList(",
+            "internal fun PartitionSeasonRankCard(",
+        )
 
         assertTrue(listSource.contains("val sharedTransitionEnabled = LocalSharedTransitionEnabled.current"))
         assertTrue(listSource.contains("transitionEnabled = sharedTransitionEnabled"))
         assertTrue(listSource.contains("HomeStyleSingleColumnVideoCard("))
-        assertTrue(listSource.contains("showUpBadge = false"))
+        // 分区列表不再强制隐藏 UP 主标识，跟随既有「显示 UP 主标识」设置。
+        assertTrue(listSource.contains("showUpBadge = showUpBadges"))
+        assertTrue(listSource.contains(".getHomeUpBadgesVisible(context)"))
+        assertFalse(listSource.contains("showUpBadge = false"))
         assertFalse(listSource.contains("spring(dampingRatio = 0.8f, stiffness = 200f)"))
         assertFalse(listSource.contains("transitionEnabled = true"))
     }

@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.video.viewmodel
 
 import androidx.lifecycle.ViewModelStore
+import com.android.purebilibili.CommentRepositoryFixture
 import com.android.purebilibili.app.PureApplication
 import com.android.purebilibili.data.model.response.ReplyContent
 import com.android.purebilibili.data.model.response.ReplyCursor
@@ -41,6 +42,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainCommentReplyVisibilityTest {
     private val dispatcher = StandardTestDispatcher()
+    private val filterRules = CommentRepositoryFixture.neutralFilterRules()
     private val store = ViewModelStore()
     private lateinit var model: VideoCommentViewModel
     private val identities = MutableStateFlow(AccountSessionIdentity())
@@ -69,7 +71,7 @@ class MainCommentReplyVisibilityTest {
         every { TokenManager.midCache } answers { identities.value.mid }
         every { PureApplication.instance } returns mockk(relaxed = true)
         coEvery {
-            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), any(), false, true)
         } coAnswers {
             Result.success(ReplyData(replies = listOf(remoteRoot), cursor = ReplyCursor(allCount = 9, isEnd = true)))
         }
@@ -82,7 +84,7 @@ class MainCommentReplyVisibilityTest {
         } returns Unit
         mockkStatic(Toast::class)
         every { Toast.makeText(any(), any<CharSequence>(), any()) } returns mockk(relaxed = true)
-        model = VideoCommentViewModel()
+        model = VideoCommentViewModel(filterRules, dispatcher)
         store.put("comments", model)
         model.init(1001L)
         dispatcher.scheduler.runCurrent()
@@ -171,7 +173,7 @@ class MainCommentReplyVisibilityTest {
 
     @Test
     fun `failed thread deletion preserves preview and counts`() = runTest(dispatcher) {
-        coEvery { CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any()) } returns
+        coEvery { CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false) } returns
             Result.success(ReplyData(root = root, replies = root.replies, cursor = ReplyCursor(isEnd = true)))
         coEvery { CommentRepository.deleteCommentForSubject(any(), any(), any()) } returns
             Result.failure(IllegalStateException("offline"))
@@ -241,7 +243,7 @@ class MainCommentReplyVisibilityTest {
     @Test
     fun `opening and reopening reply details keeps locally sent replies before server propagation`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(ReplyData(root = root, replies = root.replies, cursor = ReplyCursor(isEnd = true)))
         model.onExternalCommentSent(1001L, sent)
 
@@ -257,7 +259,7 @@ class MainCommentReplyVisibilityTest {
     @Test
     fun `deleting a locally sent reply removes its preview and refresh cannot resurrect it`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(ReplyData(root = root, replies = root.replies, cursor = ReplyCursor(isEnd = true)))
         coEvery { CommentRepository.deleteCommentForSubject(any(), any(), any()) } returns Result.success(Unit)
         model.onExternalCommentSent(1001L, sent)
@@ -279,7 +281,7 @@ class MainCommentReplyVisibilityTest {
     @Test
     fun `opening a sent reply keeps it visible even when thread reads fail before propagation`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.failure(IllegalStateException("offline"))
         model.onExternalCommentSent(1001L, sent)
         model.openSubReply(model.commentState.value.replies.single(), targetReplyId = sent.rpid)
@@ -298,7 +300,7 @@ class MainCommentReplyVisibilityTest {
         val anchor = ReplyItem(rpid = 20L, root = 10L, parent = 10L, dialog = 20L)
         val confirmed = sent.copy(like = 7)
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             val firstPage = arg<String?>(4) == null
             Result.success(ReplyData(
@@ -308,7 +310,7 @@ class MainCommentReplyVisibilityTest {
                 cursor = ReplyCursor(isEnd = !firstPage)
             ))
         }
-        coEvery { CommentRepository.getDialogCommentsForSubject(any(), any(), any(), any(), any(), any()) } returns
+        coEvery { CommentRepository.getDialogCommentsForSubject(any(), any(), any(), any(), any(), any(), false) } returns
             Result.success(ReplyData(replies = listOf(anchor), cursor = ReplyCursor(isEnd = true)))
         model.onExternalCommentSent(1001L, sent)
         model.openSubReply(model.commentState.value.replies.single())
@@ -327,7 +329,7 @@ class MainCommentReplyVisibilityTest {
     @Test
     fun `new pages stay before the pending reply instead of leaving it at the first page boundary`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             val firstPage = arg<String?>(4) == null
             Result.success(ReplyData(
@@ -350,7 +352,7 @@ class MainCommentReplyVisibilityTest {
     @Test
     fun `preview newest first does not reverse multiple sends in detail`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(ReplyData(root = root, replies = root.replies, cursor = ReplyCursor(isEnd = true)))
         model.onExternalCommentSent(1001L, sent)
         model.onExternalCommentSent(1001L, sent.copy(rpid = 60L))
@@ -409,7 +411,7 @@ class MainCommentReplyVisibilityTest {
         val requests = mutableListOf<Pair<String?, Long>>()
         var fail = true
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             val offset = arg<String?>(4)
             requests += offset to arg<Long>(5)
@@ -446,7 +448,7 @@ class MainCommentReplyVisibilityTest {
         val firstResponse = CompletableDeferred<Result<ReplyData>>()
         val secondResponse = CompletableDeferred<Result<ReplyData>>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             withContext(NonCancellable) {
                 if (arg<Long>(2) == 90L) firstResponse.await() else secondResponse.await()
@@ -474,7 +476,7 @@ class MainCommentReplyVisibilityTest {
     fun `routed response cannot restore an old account thread after switching back`() = runTest(dispatcher) {
         val response = CompletableDeferred<Result<ReplyData>>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers { withContext(NonCancellable) { response.await() } }
         model.openSubReplyFromRoute(90L, 91L)
         runCurrent()
@@ -492,7 +494,7 @@ class MainCommentReplyVisibilityTest {
     @Test
     fun `root targeted route opens an empty thread with no selected child`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             Result.success(ReplyData(root = root.copy(rpid = 90L, count = 0, rcount = 0), cursor = ReplyCursor(isEnd = true)))
         }
@@ -510,7 +512,7 @@ class MainCommentReplyVisibilityTest {
         val response = CompletableDeferred<Result<ReplyData>>()
         val targets = mutableListOf<Long>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             targets += arg<Long>(5)
             if (arg<Long>(5) > 0L) withContext(NonCancellable) { response.await() }

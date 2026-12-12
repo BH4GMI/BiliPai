@@ -66,7 +66,13 @@ class HomeNavigationMiuixStructureTest {
         assertTrue(iconPolicySource.contains("HomeNavigationIconRole.LISTEN_VIDEO -> MiuixIcons.Light.Music"))
         assertTrue(iconPolicySource.contains("HomeNavigationIconRole.SETTINGS -> if (selected) MiuixIcons.Demibold.Settings else MiuixIcons.Light.Settings"))
         assertFalse(iconPolicySource.contains("R.drawable.ms_settings"))
-        assertFalse(iconPolicySource.contains("HomeNavigationIconRole.PARTITION -> R.drawable.ms_grid_view_fill_24"))
+        // PARTITION 在 Miuix 主题下必须走矢量图标；drawable 映射仅作为非 Miuix 回退保留。
+        assertTrue(iconPolicySource.contains("return resolveMiuixHomeNavigationIcon(role, selected)"))
+        assertFalse(
+            iconPolicySource.contains(
+                "HomeNavigationIconRole.PARTITION -> ImageVector.vectorResource(R.drawable.ms_grid_view_fill_24)"
+            )
+        )
         assertTrue(iconPolicySource.contains("HomeNavigationIconRole.PARTITION -> MiuixIcons.Light.GridView"))
         assertTrue(iconPolicySource.contains("return ImageVector.vectorResource(filledResource)"))
         assertTrue(iconPolicySource.contains("HomeNavigationIconRole.HOME -> ImageVector.vectorResource(R.drawable.bp_nav_home_outline_24)"))

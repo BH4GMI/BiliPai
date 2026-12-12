@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.video.viewmodel
 
+import com.android.purebilibili.CommentRepositoryFixture
 import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.viewModelScope
@@ -42,6 +43,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class VideoComposerDraftStateTest {
     private val dispatcher = StandardTestDispatcher()
+    private val filterRules = CommentRepositoryFixture.neutralFilterRules()
 
     @BeforeTest
     fun setUp() {
@@ -355,14 +357,14 @@ class VideoComposerDraftStateTest {
                 replies = (20L..24L).map { ReplyItem(rpid = it, root = 10L, parent = 10L) }
             )
             coEvery {
-                CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+                CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), any(), false, true)
             } returns Result.success(ReplyData(replies = listOf(root), cursor = ReplyCursor(allCount = 6, isEnd = true)))
             coEvery {
-                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
             } returns Result.success(ReplyData(root = root, replies = root.replies, cursor = ReplyCursor(isEnd = true)))
             coEvery { CommentRepository.addComment(any(), any(), any(), any(), any(), any()) } returns
                 Result.success(ReplyItem(rpid = 50L, content = ReplyContent(message = "my reply")))
-            val comments = VideoCommentViewModel()
+            val comments = VideoCommentViewModel(filterRules, dispatcher)
             try {
                 comments.init(101L)
                 backgroundScope.launch(dispatcher) {
@@ -402,13 +404,13 @@ class VideoComposerDraftStateTest {
             SentCommentReplyStores.clear()
             val root = ReplyItem(rpid = 10L, oid = 101L)
             coEvery {
-                CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+                CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), any(), false, true)
             } coAnswers {
                 Result.success(ReplyData(replies = listOf(root.copy(oid = firstArg())), cursor = ReplyCursor(isEnd = true)))
             }
             val response = CompletableDeferred<Result<ReplyItem?>>()
             coEvery { CommentRepository.addComment(any(), any(), any(), any(), any(), any()) } coAnswers { response.await() }
-            val comments = VideoCommentViewModel()
+            val comments = VideoCommentViewModel(filterRules, dispatcher)
             try {
                 comments.init(101L)
                 backgroundScope.launch(dispatcher) {

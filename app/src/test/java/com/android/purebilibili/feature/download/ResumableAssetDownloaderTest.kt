@@ -19,7 +19,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], manifest = Config.NONE)
+// sdk 35：与仓库其它 Robolectric 用例共用已缓存的 android-all 制品，避免离线环境拉取 33 的制品失败。
+@Config(sdk = [35], manifest = Config.NONE)
 class ResumableAssetDownloaderTest {
     @get:Rule val files = TemporaryFolder()
     private val content = "0123456789".toByteArray()

@@ -1646,6 +1646,12 @@
     <string name="network_proxy_global_hint">Applies to in-app HTTP requests (API, login, RSS, images). Video playback connects directly by default unless media proxying is enabled.</string>
     <string name="network_proxy_media_title">Proxy media streams in global mode</string>
     <string name="network_proxy_media_summary">Off by default to save proxy bandwidth; split mode always routes matched media hosts via proxy</string>
+    <string name="playback_network_doh_title">In-app DoH resolution</string>
+    <string name="playback_network_doh_system_subtitle">Follow system DNS and Private DNS (domains served by the proxy are bypassed automatically)</string>
+    <string name="playback_network_doh_custom_url_title">Custom DoH address</string>
+    <string name="playback_network_doh_custom_url_hint">Enter an RFC 8484 compatible HTTPS address (e.g. https://dns.quad9.net/dns-query)</string>
+    <string name="playback_network_doh_custom_empty_subtitle">No custom DoH address yet; falling back to system DNS</string>
+    <string name="playback_network_doh_active_subtitle_fmt">Using %1$s; proxy and local addresses are bypassed automatically</string>
     <string name="playback_network_hub_title">Network &amp; CDN</string>
     <string name="playback_network_hub_subtitle">CDN speed test, on-demand parallel acceleration, resilient buffer, live CDN &amp; proxy</string>
     <string name="playback_network_section_routing">Playback Route &amp; Speed Test</string>

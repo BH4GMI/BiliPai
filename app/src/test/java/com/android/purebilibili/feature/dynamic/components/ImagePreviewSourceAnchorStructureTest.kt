@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.dynamic.components
 
 import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -61,7 +62,7 @@ class ImagePreviewSourceAnchorStructureTest {
             1,
             substringCount(
                 readMainSource("feature/bangumi/ui/player/BangumiPlayerContent.kt"),
-                "sourceRect = previewSourceRect,"
+                "sourceRect = previewSourceRect?.rect,"
             ),
             "bangumi should forward the rect already carried by onImagePreview"
         )
@@ -117,8 +118,17 @@ class ImagePreviewSourceAnchorStructureTest {
     fun commentPicturesConstructsAnchorsWithRealThumbnailCorners() {
         val source = readMainSource("feature/video/ui/components/ReplyComponents.kt")
         assertTrue(source.contains("onImageClick: (List<String>, Int, ImagePreviewSourceAnchor?) -> Unit"))
-        assertTrue(source.contains("ImagePreviewSourceAnchor(it, singleImageCornerDp)"))
-        assertTrue(source.contains("ImagePreviewSourceAnchor(it, gridImageCornerDp)"))
+        // 锚点改为携带 缩略图矩形 + 真实圆角 + 同组缩略图坐标 + 稳定身份键（多行构造，紧凑匹配）。
+        SourceTextAssertions.assertContains(
+            source,
+            "ImagePreviewSourceAnchor( it, singleImageCornerDp, " +
+                "galleryRects = galleryRects.toMap(), sourceKey = imageUrls.firstOrNull(), )",
+        )
+        SourceTextAssertions.assertContains(
+            source,
+            "ImagePreviewSourceAnchor( it, gridImageCornerDp, " +
+                "galleryRects = galleryRects.toMap(), sourceKey = cellImageUrl, )",
+        )
         assertTrue(source.contains("AppShapes.containerCornerDp(ContainerLevel.Card)"))
     }
 

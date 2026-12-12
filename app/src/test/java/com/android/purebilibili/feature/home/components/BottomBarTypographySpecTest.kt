@@ -75,8 +75,11 @@ class BottomBarTypographySpecTest {
         assertTrue(topBar.contains("resolveFloatingDockLabelFontSize("))
         assertTrue(topDock.contains("fontSize = labelFontSize"))
         assertTrue(topDock.contains("lineHeight = resolveFloatingDockLabelLineHeight("))
-        assertTrue(topDock.contains("autoSize = TextAutoSize.StepBased("))
-        assertTrue(topDock.contains("modifier = Modifier.size(resolveTopTabIconSizeDp("))
+        assertTrue(topDock.contains("TextAutoSize.StepBased("))
+        // 玻璃下的纯文字标签不再 autoSize（改为滚动溢出），只有非该分支才启用步进缩放。
+        assertTrue(topDock.contains("liquidGlassEffectsEnabled && !showIcon) null else {"))
+        assertTrue(topDock.contains("Modifier.size("))
+        assertTrue(topDock.contains("resolveHomeTopDockIconSizeDp("))
         assertFalse(topDock.contains("labelSmall.fontSize"))
         // Dock 槽宽固定,标签必须省略号截断而不是切半字。
         assertTrue(bottomBar.contains("overflow = TextOverflow.Ellipsis"), "dock 标签需要 Ellipsis")

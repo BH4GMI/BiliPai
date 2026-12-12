@@ -90,14 +90,42 @@ class AdaptiveListComponentPolicyTest {
             Color.White,
             resolveAdaptivePreferenceIconContentColor(iOSBlue, colorScheme),
         )
+        // AUTO 沿用调用方传入的语义入口色作为不透明容器底，不再回落到通用灰面。
         assertEquals(
-            colorScheme.surfaceContainerHigh,
+            colorScheme.secondary,
             resolveAdaptivePreferenceIconContainerColor(
                 iconTint = iOSBlue,
                 semanticTint = colorScheme.secondary,
                 treatment = AppPreferenceIconTreatment.FILLED,
+                iconStyle = AppIconStyle.AUTO,
                 colorScheme = colorScheme,
             ),
+        )
+        // 三种图标样式在容器来源上互不相同：入口色 / 主容器 / 透明。
+        assertEquals(
+            colorScheme.primaryContainer,
+            resolveAdaptivePreferenceIconContainerColor(
+                iconTint = iOSBlue,
+                semanticTint = colorScheme.secondary,
+                treatment = AppPreferenceIconTreatment.FILLED,
+                iconStyle = AppIconStyle.THEME_CONTAINER,
+                colorScheme = colorScheme,
+            ),
+        )
+        assertEquals(
+            Color.Transparent,
+            resolveAdaptivePreferenceIconContainerColor(
+                iconTint = iOSBlue,
+                semanticTint = colorScheme.secondary,
+                treatment = AppPreferenceIconTreatment.FILLED,
+                iconStyle = AppIconStyle.MD3_STANDARD,
+                colorScheme = colorScheme,
+            ),
+        )
+        // 透明容器下字形仍取可读的中性角色，不会变成透明字。
+        assertEquals(
+            colorScheme.onSurfaceVariant,
+            resolveAdaptivePreferenceIconContentColor(Color.Transparent, colorScheme),
         )
     }
 
@@ -232,11 +260,12 @@ class AdaptiveListComponentPolicyTest {
     }
 
     @Test
-    fun `miuix style should use the same neutral settings icon role`() {
+    fun `miuix style keeps each entry icon color while material3 uses the neutral role`() {
         val colorScheme = darkColorScheme()
 
+        // Miuix 保留入口自带的多色图标，不因为换成中性设置排版而丢色。
         assertEquals(
-            colorScheme.onSurfaceVariant,
+            iOSPurple,
             resolveAdaptiveSemanticIconTint(
                 iconTint = iOSPurple,
                 uiStyle = AppUiStyle.MIUIX,
@@ -244,10 +273,19 @@ class AdaptiveListComponentPolicyTest {
             ),
         )
         assertEquals(
-            colorScheme.onSurfaceVariant,
+            iOSRed,
             resolveAdaptiveSemanticIconTint(
                 iconTint = iOSRed,
                 uiStyle = AppUiStyle.MIUIX,
+                colorScheme = colorScheme,
+            ),
+        )
+        // 同一入口在 Material 3 下走中性内容色。
+        assertEquals(
+            colorScheme.onSurfaceVariant,
+            resolveAdaptiveSemanticIconTint(
+                iconTint = iOSPurple,
+                uiStyle = AppUiStyle.MATERIAL3,
                 colorScheme = colorScheme,
             ),
         )
@@ -365,31 +403,52 @@ class AdaptiveListComponentPolicyTest {
     }
 
     @Test
-    fun `miuix search bar implementation uses official input field`() {
+    fun `miuix search bar uses the official input field geometry`() {
         val source = java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt")
             .takeIf { it.exists() }
             ?: java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt")
         val text = source.readText()
-        val miuixSearchBarStart = text.indexOf("private fun MiuixAdaptiveSearchBar")
-        assertTrue(miuixSearchBarStart >= 0)
-        val miuixSearchBarEnd = text.indexOf("\n}", miuixSearchBarStart).let { if (it < 0) text.length else it + 2 }
-        val miuixSearchBarBlock = text.substring(miuixSearchBarStart, miuixSearchBarEnd)
-        assertTrue(miuixSearchBarBlock.contains("InputField("))
-        assertTrue(miuixSearchBarBlock.contains("color = containerColor"))
-        assertFalse(miuixSearchBarBlock.contains("BasicTextField("))
+        // 搜索输入只保留一条紧凑渲染路径：原生 InputField 版 MiuixAdaptiveSearchBar 已无调用者并删除。
+        assertFalse(text.contains("private fun MiuixAdaptiveSearchBar"))
+        val rendererBlock = text.substringAfter("fun AdaptiveSearchFieldRenderer(")
+            .substringBefore("\n@Composable")
+        assertTrue(rendererBlock.contains("AppCompactInputField("))
+        assertTrue(rendererBlock.contains("containerColor = "))
+        assertFalse(rendererBlock.contains("BasicTextField("))
     }
 
     @Test
-    fun `force expanded search bar uses outlined text field on material3`() {
-        val source = listOf(
+    fun `top bar search field delegates to the compact input renderer`() {
+        val neutralApiSource = listOf(
+            java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AppPreferenceComponents.kt"),
+            java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AppPreferenceComponents.kt"),
+        ).first { it.exists() }.readText()
+        val rendererSource = listOf(
             java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
             java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
         ).first { it.exists() }.readText()
-        val forceExpandedStart = source.indexOf("if (forceExpandedInput) {")
-        val outlinedFieldStart = source.indexOf("OutlinedTextField(", forceExpandedStart)
-        assertTrue(forceExpandedStart >= 0)
-        assertTrue(outlinedFieldStart > forceExpandedStart)
-        assertTrue(source.substring(forceExpandedStart, outlinedFieldStart).contains("focusRequester"))
+        val rendererBlock = rendererSource.substringAfter("fun AdaptiveSearchFieldRenderer(")
+            .substringBefore("\n@Composable")
+
+        assertTrue(neutralApiSource.contains("fun AppSearchField("))
+        assertTrue(
+            neutralApiSource.contains(
+                "forceExpandedInput = presentation == AppSearchFieldPresentation.TOP_BAR"
+            )
+        )
+        // 顶部栏由输入框自身承担清除按钮策略，不再额外叠加一层。
+        assertTrue(
+            neutralApiSource.contains(
+                "showClearAction = presentation != AppSearchFieldPresentation.TOP_BAR"
+            )
+        )
+        // 状态、焦点与搜索动作原样透传给紧凑输入渲染器。
+        assertTrue(rendererBlock.contains("value = query"))
+        assertTrue(rendererBlock.contains("onValueChange = onQueryChange"))
+        assertTrue(rendererBlock.contains("autoFocusEnabled = autoFocusEnabled"))
+        assertTrue(rendererBlock.contains("focusRequester = focusRequester"))
+        assertTrue(rendererBlock.contains("onSearch = { onSearch() }"))
+        assertFalse(rendererBlock.contains("OutlinedTextField("))
     }
 
     @Test
@@ -399,13 +458,17 @@ class AdaptiveListComponentPolicyTest {
             java.io.File("../app/src/main/java/com/android/purebilibili/feature/settings/screen/SettingsSearchScreen.kt"),
             java.io.File("src/main/java/com/android/purebilibili/feature/settings/screen/SettingsSearchScreen.kt"),
         ).first { it.exists() }.readText()
+
         assertTrue(source.contains("scrollHost = SettingsPageScrollHost.External"))
-        assertTrue(source.contains("header = {"))
-        assertTrue(source.contains("SettingsSearchBarSection("))
-        val headerIndex = source.indexOf("header = {")
-        val scrollIndex = source.indexOf(".verticalScroll(", headerIndex)
-        assertTrue(headerIndex >= 0)
-        assertTrue(scrollIndex > headerIndex)
+        assertTrue(source.contains("searchInput"))
+        // 内联 header 与玻璃吸顶 header 二选一挂载，避免同一输入同时出现两次。
+        assertTrue(source.contains("val inlineSearchHeader: @Composable () -> Unit = { searchHeader(null) }"))
+        assertTrue(source.contains("header = inlineSearchHeader.takeUnless { pinGlassSearch }"))
+        assertTrue(source.contains("glassSearchHeader = searchHeader.takeIf { pinGlassSearch }"))
+        // 全文件只解析一次输入区，两个挂载点共用同一 TextFieldState。
+        assertEquals(1, Regex("SettingsSearchBarSection\\(").findAll(source).count())
+        assertTrue(source.contains("state = searchInput"))
+        assertTrue(source.contains("val pinGlassSearch = useSettingsSearchContentBackdrop()"))
     }
 
     @Test
@@ -415,51 +478,63 @@ class AdaptiveListComponentPolicyTest {
             java.io.File("../app/src/main/java/com/android/purebilibili/feature/settings/screen/SettingsSearchUi.kt"),
             java.io.File("src/main/java/com/android/purebilibili/feature/settings/screen/SettingsSearchUi.kt"),
         ).first { it.exists() }.readText()
-        assertTrue(source.contains("fun SettingsSearchBarSection"))
-        assertTrue(source.contains("AppSearchField("))
+        val sectionBlock = source.substringAfter("fun SettingsSearchBarSection(")
+            .substringBefore("\n@Composable")
+
+        assertTrue(source.contains("fun SettingsSearchBarSection("))
+        // 顶部搜索区把样式完全委托给中性字段，自己不再直接排版输入。
+        assertTrue(sectionBlock.contains("AppLiquidAwareSearchTopBarField("))
+        assertTrue(sectionBlock.contains("state = state"))
+        assertTrue(sectionBlock.contains("onSearch = onSearch"))
+        assertTrue(sectionBlock.contains("placeholder = placeholder"))
+        assertTrue(sectionBlock.contains("autoFocusEnabled = autoFocusEnabled"))
         assertFalse(source.contains("BasicTextField("))
         assertFalse(source.contains("AdaptiveSearchFieldRenderer("))
+        assertFalse(source.contains("AppSearchField("))
     }
 
     @Test
-    fun `settings search bar uses expanded miuix input field`() {
-        val neutralApiSource = listOf(
-            java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AppPreferenceComponents.kt"),
-            java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AppPreferenceComponents.kt"),
+    fun `settings search bar uses the compact top bar input in both glass states`() {
+        val fieldSource = listOf(
+            java.io.File("app/src/main/java/com/android/purebilibili/core/ui/components/AppLiquidAwareSearchField.kt"),
+            java.io.File("../app/src/main/java/com/android/purebilibili/core/ui/components/AppLiquidAwareSearchField.kt"),
+            java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AppLiquidAwareSearchField.kt"),
+        ).first { it.exists() }.readText()
+        val topBarBlock = fieldSource.substringAfter("fun AppLiquidAwareSearchTopBarField(")
+            .substringBefore("\n@Composable")
+
+        assertTrue(topBarBlock.contains("if (liquidChromeActive)"))
+        // 玻璃分支用基本输入框 + 单行约束，IME 动作直接回到 onSearch。
+        assertTrue(topBarBlock.contains("BasicTextField("))
+        assertTrue(topBarBlock.contains("state = state"))
+        assertTrue(topBarBlock.contains("lineLimits = TextFieldLineLimits.SingleLine"))
+        assertTrue(topBarBlock.contains("onKeyboardAction = { onSearch() }"))
+        // 普通分支复用同一状态对象和同一个搜索回调，切换样式不清查询。
+        assertTrue(topBarBlock.contains("AppCompactSearchInputField("))
+        assertTrue(topBarBlock.contains("onSearch = onSearch"))
+        assertTrue(topBarBlock.contains("state = state"))
+        assertEquals(2, Regex("state = state").findAll(topBarBlock).count())
+    }
+
+    @Test
+    fun `generic search field never auto expands before user interaction`() {
+        val fieldSource = listOf(
+            java.io.File("app/src/main/java/com/android/purebilibili/core/ui/components/AppLiquidAwareSearchField.kt"),
+            java.io.File("../app/src/main/java/com/android/purebilibili/core/ui/components/AppLiquidAwareSearchField.kt"),
+            java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AppLiquidAwareSearchField.kt"),
         ).first { it.exists() }.readText()
         val rendererSource = listOf(
             java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
             java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt"),
         ).first { it.exists() }.readText()
-        assertTrue(neutralApiSource.contains("fun AppSearchField("))
-        assertTrue(
-            neutralApiSource.contains(
-                "forceExpandedInput = presentation == AppSearchFieldPresentation.TOP_BAR"
-            )
-        )
-        assertTrue(rendererSource.contains("InputField("))
-        assertTrue(rendererSource.contains("expanded = true"))
-        assertTrue(rendererSource.contains("OutlinedTextField("))
-        assertTrue(rendererSource.contains("BasicTextField("))
-    }
 
-    @Test
-    fun `miuix generic search bar does not auto expand before user interaction`() {
-        val source = java.io.File("design-system/src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt")
-            .takeIf { it.exists() }
-            ?: java.io.File("src/main/java/com/android/purebilibili/core/ui/components/AdaptivePreferenceComponents.kt")
-        val text = source.readText()
-        val miuixSearchBarStart = text.indexOf("private fun MiuixAdaptiveSearchBar")
-        assertTrue(miuixSearchBarStart >= 0)
-        val collapsedPathStart = text.indexOf("var expanded by rememberSaveable(query.isNotBlank())", miuixSearchBarStart)
-        assertTrue(collapsedPathStart >= 0)
-        val collapsedPathEnd = text.indexOf("InputField(", collapsedPathStart)
-        assertTrue(collapsedPathEnd > collapsedPathStart)
-        val collapsedPathBlock = text.substring(collapsedPathStart, collapsedPathEnd)
-
-        assertTrue(collapsedPathBlock.contains("var expanded by rememberSaveable(query.isNotBlank())"))
-        assertTrue(text.substring(collapsedPathStart).contains("expanded = expanded || query.isNotBlank()"))
-        assertTrue(text.contains("forceExpandedInput"))
+        // 焦点只在显式要求时抢占：默认跟随 forceExpandedInput，而非常量 true。
+        assertTrue(rendererSource.contains("autoFocusEnabled: Boolean = forceExpandedInput"))
+        assertTrue(rendererSource.contains("autoFocusEnabled = autoFocusEnabled"))
+        // 折叠输入不再由 query 派生 expanded 状态，用户未交互时不会自动展开。
+        assertFalse(rendererSource.contains("expanded = expanded || query.isNotBlank()"))
+        assertFalse(fieldSource.contains("expanded || query.isNotBlank()"))
+        assertTrue(fieldSource.contains("private fun CompactLiquidSearchInput("))
     }
 
     @Test

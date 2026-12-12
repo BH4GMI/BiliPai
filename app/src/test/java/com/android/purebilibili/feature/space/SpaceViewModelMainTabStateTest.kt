@@ -35,7 +35,9 @@ class SpaceViewModelMainTabStateTest {
         val success = SpaceUiState.Success(userInfo = SpaceUserInfo())
 
         assertEquals(SpaceMainTab.HOME, success.tabShellState.selectedTab)
-        assertEquals(6, success.tabShellState.tabStates.size)
+        // Derive the expectation from the enum so new main tabs cannot silently desync this test.
+        assertEquals(SpaceMainTab.entries.size, success.tabShellState.tabStates.size)
+        assertEquals(SpaceMainTab.entries.toSet(), success.tabShellState.tabStates.keys)
     }
 
     @Test

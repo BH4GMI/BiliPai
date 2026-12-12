@@ -1,15 +1,21 @@
 package com.android.purebilibili.feature.video.playback.policy
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -61,6 +67,91 @@ class VideoUiWorkPolicyTest {
         runCurrent()
         assertEquals(2, requests)
         responses.close()
+    }
+
+    @Test
+    fun resumedWorkWaitsForCancelledWorkAndRejectsItsLateResult() = runTest {
+        val permission = MutableStateFlow(VideoUiWorkPermission.Visible)
+        val finishCleanup = CompletableDeferred<Unit>()
+        var requests = 0
+        val result = async {
+            runVisibleVideoUiWork(permission) {
+                if (++requests == 1) {
+                    try {
+                        awaitCancellation()
+                    } catch (_: CancellationException) {
+                        withContext(NonCancellable) { finishCleanup.await() }
+                        "obsolete"
+                    }
+                } else {
+                    "current"
+                }
+            }
+        }
+        try {
+            runCurrent()
+            permission.value = VideoUiWorkPermission.Hidden
+            runCurrent()
+            permission.value = VideoUiWorkPermission.Visible
+            runCurrent()
+            assertEquals(1, requests)
+        } finally {
+            finishCleanup.complete(Unit)
+        }
+        assertEquals("current", result.await())
+        assertEquals(2, requests)
+    }
+
+    @Test
+    fun cancellationFromWorkEndsTheCallerWithoutAnotherPermission() = runTest {
+        val permission = MutableStateFlow(VideoUiWorkPermission.Visible)
+        val result = async {
+            runVisibleVideoUiWork(permission) { throw CancellationException("work cancelled") }
+        }
+        runCurrent()
+        assertTrue(result.isCancelled)
+    }
+
+    @Test
+    fun stalePermissionDuringHiddenCleanupDoesNotRestartWork() = runTest {
+        val permission = MutableStateFlow(VideoUiWorkPermission.Visible)
+        val finishCleanup = CompletableDeferred<Unit>()
+        var requests = 0
+        var cleanedUp = false
+        val result = async {
+            runVisibleVideoUiWork(permission) {
+                requests++
+                try {
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) { finishCleanup.await() }
+                    cleanedUp = true
+                }
+            }
+        }
+        try {
+            runCurrent()
+            permission.value = VideoUiWorkPermission.Hidden
+            runCurrent()
+            permission.value = VideoUiWorkPermission.Stale
+            runCurrent()
+            assertEquals(1, requests)
+        } finally {
+            finishCleanup.complete(Unit)
+        }
+        assertFailsWith<CancellationException> { result.await() }
+        assertTrue(cleanedUp)
+        assertEquals(1, requests)
+    }
+
+    @Test
+    fun visibleWorkReturnsNullAndPropagatesFailures() = runTest {
+        val permission = flowOf(VideoUiWorkPermission.Visible)
+        assertNull(runVisibleVideoUiWork<String?>(permission) { null })
+        val error = assertFailsWith<IllegalStateException> {
+            runVisibleVideoUiWork(permission) { error("request failed") }
+        }
+        assertEquals("request failed", error.message)
     }
 
     @Test

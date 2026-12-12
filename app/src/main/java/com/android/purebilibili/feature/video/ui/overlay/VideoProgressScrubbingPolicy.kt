@@ -160,6 +160,8 @@ internal class ProgressScrubSession {
     private var fineActive: Boolean = false
     private var fineAnchorPosMs: Long = 0L
     private var fineAnchorTouchX: Float = 0f
+    /** 上一帧手指位置；切换拖动模式时用它作锚点，避免本帧位移被重锚吃掉。 */
+    private var lastTouchX: Float = 0f
     private var relativeDragActive: Boolean = false
     private var relativeAnchorPosMs: Long = 0L
     private var relativeAnchorTouchX: Float = 0f
@@ -191,6 +193,7 @@ internal class ProgressScrubSession {
         fineActive = false
         fineAnchorPosMs = targetPositionMs
         fineAnchorTouchX = touchX
+        lastTouchX = touchX
         relativeDragActive = relativeDragEnabled
         relativeAnchorPosMs = targetPositionMs
         relativeAnchorTouchX = touchX
@@ -223,12 +226,14 @@ internal class ProgressScrubSession {
         val enteredFine = nextFineActive && !fineActive
         if (nextFineActive != fineActive) {
             fineActive = nextFineActive
+            // 以「上帧目标位置 + 上帧手指位置」作为新模式锚点，本帧位移按新倍率结算一次；
+            // 若用当前 touchX 重锚，跨阈值那一帧的位移会归零（同一手势内跳变）。
             if (nextFineActive) {
                 fineAnchorPosMs = latestDragPositionMs
-                fineAnchorTouchX = touchX
+                fineAnchorTouchX = lastTouchX
             } else {
                 relativeAnchorPosMs = latestDragPositionMs
-                relativeAnchorTouchX = touchX
+                relativeAnchorTouchX = lastTouchX
             }
         }
         val rawTargetPositionMs = if (fineActive) {
@@ -276,6 +281,7 @@ internal class ProgressScrubSession {
         lastSnapKind = resolution.snapKind
         lastSnapPositionMs = resolution.positionMs
         latestDragPositionMs = targetPositionMs
+        lastTouchX = touchX
         return ProgressScrubUpdateResult(
             targetPositionMs = targetPositionMs,
             fineScrubbingActive = fineActive,

@@ -63,20 +63,16 @@ class AppIconAliasMappingTest {
             "com.android.purebilibili.MainActivityAliasBiliPaiMonet",
             resolveAppIconLauncherAlias(packageName, "BiliPai Monet")
         )
-        assertEquals(
-            "com.android.purebilibili.MainActivityAliasBlueSnowMaidV2",
-            resolveAppIconLauncherAlias(packageName, "icon_headphone")
-        )
-        assertEquals(
-            "com.android.purebilibili.MainActivityAliasBlueSnowMaidV2",
-            resolveAppIconLauncherAlias(packageName, "unknown")
-        )
+        // R34：默认桌面图标为白色 BiliPai，未知/废弃键解析到产品默认图标对应 alias。
+        val defaultAlias = resolveAppIconLauncherAlias(packageName, DEFAULT_APP_ICON_KEY)
+        assertEquals(defaultAlias, resolveAppIconLauncherAlias(packageName, "icon_headphone"))
+        assertEquals(defaultAlias, resolveAppIconLauncherAlias(packageName, "unknown"))
         assertEquals(
             "com.android.purebilibili.MainActivityAliasBiliPaiNoIcon",
             resolveAppIconLauncherAlias(packageName, "icon_bilipai", splashIconVisible = false)
         )
         assertEquals(
-            "com.android.purebilibili.MainActivityAliasBlueSnowMaidNoIcon",
+            resolveAppIconLauncherAlias(packageName, DEFAULT_APP_ICON_KEY, splashIconVisible = false),
             resolveAppIconLauncherAlias(packageName, "unknown", splashIconVisible = false)
         )
         assertEquals(

@@ -30,8 +30,12 @@ class BangumiScreenHubViewModelStructureTest {
     @Test
     fun `hub screen collects a single uiState`() {
         assertTrue(source.contains("val state by viewModel.uiState.collectAsStateWithLifecycle()"))
+        // 反向断言必须排除唯一的 uiState 本身，否则会与上面的正向断言自相矛盾。
+        val perFieldStateCollects = Regex(
+            """viewModel\.(?!uiState\b)\w+State\.collectAsStateWithLifecycle\(\)"""
+        )
         assertFalse(
-            Regex("""viewModel\.\w+State\.collectAsStateWithLifecycle\(\)""").containsMatchIn(source),
+            perFieldStateCollects.containsMatchIn(source),
             "hub must not collect per-field StateFlows"
         )
     }

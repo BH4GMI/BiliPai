@@ -235,15 +235,27 @@ class DanmakuKeywordFilterPolicyTest {
     }
 
     @Test
-    fun appendDanmakuUserHashBlockRule_normalizesPrefixAndDeduplicates() {
+    fun appendDanmakuUserHashBlockRule_preservesExplicitHashPrefix() {
+        // 管理页允许显式 `hash:` 规则（用户哈希），归一化保留前缀，因此不会与 `uid:` 去重。
         val updated = appendDanmakuUserHashBlockRule(
             rawRules = "剧透\nuid:abc123",
             userHash = "hash:abc123"
         )
 
         assertEquals(
-            "剧透\nuid:abc123",
+            "剧透\nuid:abc123\nhash:abc123",
             updated
         )
+        assertEquals(listOf("uid:abc123", "hash:abc123"), parseDanmakuBlockRules(updated).drop(1))
+    }
+
+    @Test
+    fun appendDanmakuUserHashBlockRule_normalizesBareHashAndDeduplicates() {
+        val updated = appendDanmakuUserHashBlockRule(
+            rawRules = "剧透\nuid:abc123",
+            userHash = "abc123"
+        )
+
+        assertEquals("剧透\nuid:abc123", updated)
     }
 }

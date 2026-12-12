@@ -16,7 +16,16 @@ class HomeTopTabGesturePolicyTest {
             File("src/main/java/com/android/purebilibili/feature/home/components/TopBar.kt"),
         ).first { it.exists() }.readText()
 
-        assertTrue(source.contains("shouldEngageHorizontalDrag"))
+        // 顶栏指示器改由 Orientation.Horizontal 的 draggable 独占横滑起手；
+        // 手势仲裁由 Compose 的 draggable 方向锁完成，不再复用列表侧的 shouldEngageHorizontalDrag。
+        assertTrue(
+            source.contains("Modifier.draggable("),
+            "顶栏指示器必须使用方向锁定的 draggable 承担横滑起手判定",
+        )
+        assertTrue(
+            source.contains("orientation = Orientation.Horizontal"),
+            "顶栏指示器 draggable 必须锁定横向，避免抢走首页纵向滚动",
+        )
         assertTrue(source.contains("resolveScrollableTabIndicatorFollowDeltaPx("))
         assertTrue(source.contains("listState.dispatchRawDelta("))
     }

@@ -595,8 +595,9 @@ class BottomBarIndicatorPolicyTest {
         // Blur mode uses pure blur without lens/vibrancy; LiquidGlass uses vibrancy+blur+lens.
         assertTrue(floating.contains("isBlurMode = mode == FloatingBottomBarMode.Blur"))
         assertTrue(floating.contains("blur(25.dp.toPx(), 25.dp.toPx())"))
-        assertTrue(floating.contains("vibrancy()"))
-        assertTrue(floating.contains("blur(4.dp.toPx(), 4.dp.toPx())"))
+        assertTrue(floating.contains("vibrancy(liquidGlassTuning.saturation)"))
+        assertTrue(floating.contains("materialBlur(liquidGlassTuning.backdropBlurRadius.dp.toPx())"))
+        assertTrue(floating.contains("lens("))
     }
 
     @Test
@@ -644,19 +645,20 @@ class BottomBarIndicatorPolicyTest {
     }
 
     @Test
-    fun `indicator lens is driven by press progress while motion remains for capture`() {
+    fun `indicator lens derives from dock shell while press drives bloom`() {
         val floating = listOf(
             java.io.File("app/src/main/java/com/android/purebilibili/feature/home/components/FloatingBottomBar.kt"),
             java.io.File("src/main/java/com/android/purebilibili/feature/home/components/FloatingBottomBar.kt")
         ).first { it.exists() }.readText()
 
-        // BiliPai: indicator lens height/amount scale with pressProgress.
-        assertTrue(floating.contains("val progress = dampedDragState.pressProgress"))
-        assertTrue(floating.contains("refractionHeight = 10.dp.toPx() * progress"))
-        assertTrue(floating.contains("refractionAmount = 14.dp.toPx() * progress"))
-        assertTrue(floating.contains("pillHighlight.copy(alpha = dampedDragState.pressProgress)"))
-        assertTrue(floating.contains("depthEffect = true"))
-        assertTrue(floating.contains("chromaticAberration = 0.5f"))
+        // 指示器透镜几何由 dock 壳高与 tuned 折射参数解析；按压只驱动 bloom 与缩放。
+        assertTrue(floating.contains("val shellLensDp = resolveCompactDockLensDp(shellHeight.value)"))
+        assertTrue(floating.contains("val shellRefractionHeightDp = shellLensDp *"))
+        assertTrue(floating.contains("refractionHeight = shellRefractionHeightPx"))
+        assertTrue(floating.contains("refractionAmount = shellRefractionAmountPx"))
+        assertTrue(floating.contains("dampedDragAnimation.pressProgress"))
+        assertTrue(floating.contains("if (!hasParentGlass) baseHighlight?.value?.let"))
+        assertTrue(floating.contains("chromaticAberration ="))
     }
 
     @Test

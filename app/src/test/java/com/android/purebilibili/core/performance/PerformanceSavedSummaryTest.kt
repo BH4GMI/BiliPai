@@ -1,5 +1,6 @@
 package com.android.purebilibili.core.performance
 
+import com.android.purebilibili.feature.settings.SettingsRootCategory
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.test.Test
@@ -24,7 +25,7 @@ class PerformanceSavedSummaryTest {
             .put("navigationRanking", JSONArray().put(navigation)))
         val text = savedPerformanceSummary(report)!!
         assertTrue(text.contains("≥100ms 长帧：1"))
-        assertTrue(text.contains("设置 → 外观设置"))
+        assertTrue(text.contains("设置 → ${SettingsRootCategory.APPEARANCE_THEME.title}"))
         assertTrue(text.contains("边界完整"))
         assertTrue(text.contains("134.8ms"))
         assertEquals(0L, ui.getLong("jankyFrames"))

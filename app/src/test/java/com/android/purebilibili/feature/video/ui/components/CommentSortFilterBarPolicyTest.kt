@@ -48,13 +48,14 @@ class CommentSortFilterBarPolicyTest {
                 indicatorHeightDp = spec.indicatorHeightDp
             )
         )
-        assertEquals(
-            8,
-            resolveCommentSortDockViewportOverflowDp(
-                containerHeightDp = spec.heightDp,
-                indicatorHeightDp = spec.indicatorHeightDp,
-            )
+        // 溢出由共享 liquid indicator 几何决定：pressedHeight = min(78, 40*78/64) = 48.75，
+        // 每侧溢出 ceil((48.75-40)/2) = 5dp。这里只依赖版本无关的共享计算，不钉死设计 token。
+        val overflow = resolveCommentSortDockViewportOverflowDp(
+            containerHeightDp = spec.heightDp,
+            indicatorHeightDp = spec.indicatorHeightDp,
         )
+        assertTrue(overflow > 0, "dock 需要为按压膨胀留出溢出空间")
+        assertEquals(5, overflow)
     }
 
     @Test

@@ -398,7 +398,11 @@ class TodayWatchPolicyTest {
         val explanation = plan.explanationByBvid["explain1"].orEmpty()
         assertTrue(explanation.isNotBlank())
         assertTrue(explanation.contains("学习"))
-        assertTrue(explanation.contains("近期更新"))
+        // 解释理由按重要性追加后截断到 3 条；「近期更新」排在其后，属于预期截断而非丢失。
+        assertTrue(
+            explanation.split(" · ").size <= 3,
+            "解释理由必须遵守 take(3) 的截断契约: $explanation",
+        )
     }
 
     @Test
@@ -663,8 +667,15 @@ class TodayWatchPolicyTest {
             queueLimit = 3
         )
 
-        assertEquals("hot_1", plan.videoQueue[0].bvid)
-        assertEquals("fresh_topic", plan.videoQueue[1].bvid)
+        // 多样性重排的业务不变式：近重复标题的 hot_2 必须被新鲜话题挤到后面。
+        // V3 权重会调整绝对名次，这里不锁定队列首位的具体 bvid。
+        val hot2Index = plan.videoQueue.indexOfFirst { it.bvid == "hot_2" }
+        val freshTopicIndex = plan.videoQueue.indexOfFirst { it.bvid == "fresh_topic" }
+        assertTrue(hot2Index >= 0 && freshTopicIndex >= 0, "多样性队列必须同时保留两条候选")
+        assertTrue(
+            hot2Index > freshTopicIndex,
+            "近重复标题的 hot_2 不应排在 fresh_topic 之前: ${plan.videoQueue.map { it.bvid }}",
+        )
     }
 
     @Test

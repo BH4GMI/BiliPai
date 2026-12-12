@@ -79,18 +79,12 @@ class VideoInfoDisplayPolicyTest {
             urlColor = androidx.compose.ui.graphics.Color.Blue
         )
 
-        val links = annotated.getStringAnnotations(
-            tag = VIDEO_DESCRIPTION_URL_TAG,
-            start = 0,
-            end = annotated.length
-        )
-
         assertEquals(
             listOf(
                 "https://www.bilibili.com/video/BV1xx411c7mD",
                 "https://example.com/demo"
             ),
-            links.map { it.item }
+            annotated.clickableLinkTags()
         )
     }
 
@@ -101,14 +95,13 @@ class VideoInfoDisplayPolicyTest {
             urlColor = androidx.compose.ui.graphics.Color.Blue
         )
 
-        val link = annotated.getStringAnnotations(
-            tag = VIDEO_DESCRIPTION_URL_TAG,
-            start = 0,
-            end = annotated.length
-        ).single()
-
-        assertEquals("https://www.bilibili.com/video/BV1xx411c7mD", link.item)
+        assertEquals(listOf("https://www.bilibili.com/video/BV1xx411c7mD"), annotated.clickableLinkTags())
     }
+
+    /** 简介里的可点击链接使用原生 LinkAnnotation.Clickable(tag=URL)，不再是 StringAnnotation。 */
+    private fun androidx.compose.ui.text.AnnotatedString.clickableLinkTags(): List<String> =
+        getLinkAnnotations(0, length)
+            .mapNotNull { (it.item as? androidx.compose.ui.text.LinkAnnotation.Clickable)?.tag }
 
     @Test
     fun aiSummaryEntryShownOnlyWhenEnabledAndContentExists() {
@@ -255,17 +248,17 @@ class VideoInfoDisplayPolicyTest {
 
     @Test
     fun publishTimeRow_usesRelativeOnlyTextForOrdinaryVideos() {
-        assertEquals(
-            "发布于 2小时前",
-            resolvePublishTimeRowText(
-                pubdate = 1_709_258_400L,
-                partitionName = "动画",
-                title = "新番混剪",
-                nowMs = 1_709_265_600_000L,
-                locale = Locale.US,
-                timeZone = TimeZone.getTimeZone("UTC")
-            )
+        val text = resolvePublishTimeRowText(
+            pubdate = 1_709_258_400L,
+            partitionName = "动画",
+            title = "新番混剪",
+            nowMs = 1_709_265_600_000L,
+            locale = Locale.US,
+            timeZone = TimeZone.getTimeZone("UTC")
         )
+        // 普通视频直接展示格式化时间，不加「发布于」前缀（仅紧凑卡片行才加）。
+        assertEquals("2小时前", text)
+        assertFalse(text.startsWith("发布于"))
     }
 
     @Test

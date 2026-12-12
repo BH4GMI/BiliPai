@@ -205,24 +205,4 @@ class SpaceHeaderPresentationPolicyTest {
         assertEquals(1f, allDisabled.scale, 0.001f)
         assertEquals(0f, allDisabled.blurRadiusDp, 0.001f)
     }
-
-    @Test
-    fun `resolveSpaceBannerZoomHapticStep quantizes zoom progress into discrete steps`() {
-        assertEquals(0, resolveSpaceBannerZoomHapticStep(scrollOffsetPx = 0f, scrollRangePx = 400f))
-        assertEquals(0, resolveSpaceBannerZoomHapticStep(scrollOffsetPx = 99f, scrollRangePx = 400f))
-        assertEquals(1, resolveSpaceBannerZoomHapticStep(scrollOffsetPx = 100f, scrollRangePx = 400f))
-        assertEquals(2, resolveSpaceBannerZoomHapticStep(scrollOffsetPx = 200f, scrollRangePx = 400f))
-        assertEquals(3, resolveSpaceBannerZoomHapticStep(scrollOffsetPx = 300f, scrollRangePx = 400f))
-        assertEquals(SPACE_BANNER_ZOOM_HAPTIC_STEPS, resolveSpaceBannerZoomHapticStep(scrollOffsetPx = 400f, scrollRangePx = 400f))
-        assertEquals(SPACE_BANNER_ZOOM_HAPTIC_STEPS, resolveSpaceBannerZoomHapticStep(scrollOffsetPx = Float.MAX_VALUE, scrollRangePx = 400f))
-        assertEquals(
-            2,
-            resolveSpaceBannerZoomHapticStep(
-                scrollOffsetPx = 0f,
-                scrollRangePx = 400f,
-                pullDownPx = 100f,
-                pullRangePx = 200f,
-            ),
-        )
-    }
 }

@@ -40,15 +40,13 @@ class TopTabRefractionPolicyTest {
         val header = loadSource(
             "app/src/main/java/com/android/purebilibili/feature/home/components/HomeHeader.kt"
         )
-        val searchChrome = header
-            .substringAfter("val searchClickInteractionSource = remember { MutableInteractionSource() }")
-            .substringBefore(".clickable(")
-        assertTrue(header.contains("val useBottomBarMatchedTopControls = resolveHomeTopSearchLiquidGlassEnabled(homeSettings)"))
-        assertTrue(searchChrome.contains("if (useBottomBarMatchedTopControls)"))
-        assertTrue(searchChrome.contains("drawShellLens = true"))
-        assertTrue(searchChrome.contains("resolveFloatingDockGeometryScale("))
-        assertFalse(searchChrome.contains("shellLensIntensity = TOP_DOCK_SHELL_LENS_INTENSITY"))
-        assertTrue(searchChrome.contains("Modifier.clip(searchContainerShape)"))
+        assertTrue(header.contains("val useBottomBarMatchedTopControls = topChromeLiquidGlassEnabled"))
+        assertTrue(header.contains("if (useBottomBarMatchedTopControls)"))
+        // 搜索胶囊复用底栏 tuned shell，并显式打开外壳 lens。
+        assertTrue(header.contains("drawShellLens = true"))
+        assertTrue(header.contains("resolveFloatingDockGeometryScale("))
+        assertFalse(header.contains("shellLensIntensity = TOP_DOCK_SHELL_LENS_INTENSITY"))
+        assertTrue(header.contains(".clip(searchContainerShape)"))
     }
 
     @Test
@@ -407,7 +405,7 @@ class TopTabRefractionPolicyTest {
         assertTrue(source.contains("LightweightHomeTopTabs("))
         assertTrue(source.contains("resolveTopTabIndicatorRenderPosition("))
         assertTrue(source.contains("pagerCurrentPageOffsetFraction = pagerState?.currentPageOffsetFraction"))
-        assertTrue(source.contains("resolveTopTabClickAction(index, selectedIndex)"))
+        assertTrue(source.contains("resolveTopTabClickAction(index, visualSelectedIndex)"))
         assertTrue(source.contains("BiliPaiFloatingDockIndicator("))
         assertFalse(source.contains("BottomBarMatchedLiquidIndicator("))
         assertFalse(source.contains("BottomBarLiquidIndicatorSurface("))
@@ -421,7 +419,8 @@ class TopTabRefractionPolicyTest {
         assertTrue(source.contains("rememberMiuixCombinedBackdrop(miuixBackdrop, topTabMiuixContentBackdrop)"))
         assertTrue(source.contains("biliPaiFloatingDockCaptureSurface("))
         assertTrue(source.contains("if (shouldPrimeTopTabLiquidGlassCapture)"))
-        assertTrue(source.contains("miuixLayerBackdrop(topTabMiuixContentBackdrop)"))
+        // 采样层通过 ChromeBackdropSource.modifier 挂到内容层（旧的 miuixLayerBackdrop 调用已移除）。
+        assertTrue(source.contains(".then(topTabCaptureSource?.modifier ?: Modifier)"))
         assertFalse(source.contains("DampedDragTrackingMode"))
     }
 

@@ -146,6 +146,22 @@ internal fun resolveDisplayNaturalOrientation(
     displayModeWidthPx: Int? = null,
     displayModeHeightPx: Int? = null,
 ): AppDisplayNaturalOrientation {
+    // 物理显示模式描述的是外屏/内屏本身的长宽（例如外屏 1848×1264 恒为横向），
+    // 不受当前 Activity 被信箱化（letterbox）后的 configuration 影响；因此优先使用。
+    if (
+        displayModeWidthPx != null &&
+        displayModeHeightPx != null &&
+        displayModeWidthPx > 0 &&
+        displayModeHeightPx > 0 &&
+        displayModeWidthPx != displayModeHeightPx
+    ) {
+        return if (displayModeWidthPx > displayModeHeightPx) {
+            AppDisplayNaturalOrientation.Landscape
+        } else {
+            AppDisplayNaturalOrientation.Portrait
+        }
+    }
+
     val fromRotation = when (displayRotation) {
         Surface.ROTATION_0,
         Surface.ROTATION_180 -> when (configurationOrientation) {
@@ -164,25 +180,7 @@ internal fun resolveDisplayNaturalOrientation(
         else -> AppDisplayNaturalOrientation.Unknown
     }
 
-    if (fromRotation != AppDisplayNaturalOrientation.Unknown) {
-        return fromRotation
-    }
-
-    if (
-        displayModeWidthPx != null &&
-        displayModeHeightPx != null &&
-        displayModeWidthPx > 0 &&
-        displayModeHeightPx > 0 &&
-        displayModeWidthPx != displayModeHeightPx
-    ) {
-        return if (displayModeWidthPx > displayModeHeightPx) {
-            AppDisplayNaturalOrientation.Landscape
-        } else {
-            AppDisplayNaturalOrientation.Portrait
-        }
-    }
-
-    return AppDisplayNaturalOrientation.Unknown
+    return fromRotation
 }
 
 internal fun isLandscapeNaturalDisplay(

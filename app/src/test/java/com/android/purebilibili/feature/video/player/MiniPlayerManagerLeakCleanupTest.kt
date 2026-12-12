@@ -23,6 +23,11 @@ import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -31,10 +36,14 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class MiniPlayerManagerLeakCleanupTest {
 
     @BeforeTest
     fun setUp() {
+        // 本类通过真实构造 MiniPlayerManager 触发 Main 分发；单元测试没有平台 Main，
+        // 必须自己装配测试主分发器，避免依赖同 JVM 内其它测试类的遗留状态。
+        Dispatchers.setMain(UnconfinedTestDispatcher())
         mockkObject(PlaybackWidgetProvider.Companion)
         every { PlaybackWidgetProvider.requestUpdate(any()) } returns Unit
     }
@@ -42,6 +51,7 @@ class MiniPlayerManagerLeakCleanupTest {
     @AfterTest
     fun tearDown() {
         unmockkAll()
+        Dispatchers.resetMain()
     }
 
     @Test
@@ -205,6 +215,10 @@ class MiniPlayerManagerLeakCleanupTest {
 
             verify(exactly = 1) { mediaSession.release() }
         } finally {
+            // 这个实例必须 release：否则构造时起的 8 个设置收集协程会活到后续用例，
+            // 在 Main 已被 reset 之后恢复执行并抛未捕获异常（表现为别的类报
+            // UncaughtExceptionsBeforeTest）。
+            manager.release()
             BackgroundManager.removeListener(manager)
         }
     }

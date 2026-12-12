@@ -1,11 +1,23 @@
 package com.android.purebilibili.core.ui.adaptive
 
+import android.app.Application
 import android.view.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+/**
+ * 真实构造 android.view.KeyEvent：`unitTests.isReturnDefaultValues = true` 下 android.jar
+ * 的构造器与取值器全部返回 0，事件永远读不到 metaState/keyCode，所有键位断言都会失真
+ * （正例被压成 null、反例假通过）。因此与 PlayerKeyboardPolicyTest 一致，用 Robolectric
+ * 提供真实实现。
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], manifest = Config.NONE, application = Application::class)
 class AppShortcutPolicyTest {
 
     private fun createKeyEvent(
@@ -65,6 +77,11 @@ class AppShortcutPolicyTest {
 
     @Test
     fun resolveAppShortcutAction_requiresPureCtrlModifier() {
+        // 正例对照：同一按键在纯 Ctrl 下必须命中，避免「全都返回 null」的假通过。
+        assertEquals(
+            AppShortcutAction.OpenSearch,
+            resolveAppShortcutAction(createKeyEvent(KeyEvent.KEYCODE_K, metaState = KeyEvent.META_CTRL_ON)),
+        )
         // 无修饰键的普通按键放行，由文本输入与页面自身处理。
         assertNull(resolveAppShortcutAction(createKeyEvent(KeyEvent.KEYCODE_K)))
         // Alt/Meta/Shift 修饰组合交给系统与其它输入路径。
@@ -83,6 +100,11 @@ class AppShortcutPolicyTest {
                 createKeyEvent(KeyEvent.KEYCODE_1, metaState = KeyEvent.META_CTRL_ON or KeyEvent.META_SHIFT_ON),
             )
         )
+        // 同一数字键在纯 Ctrl 下仍要命中，证明上面的 null 来自修饰键过滤而不是解析失效。
+        assertEquals(
+            AppShortcutAction.SelectBottomNavItem(0),
+            resolveAppShortcutAction(createKeyEvent(KeyEvent.KEYCODE_1, metaState = KeyEvent.META_CTRL_ON)),
+        )
     }
 
     @Test
@@ -99,6 +121,11 @@ class AppShortcutPolicyTest {
         )
         assertNull(
             resolveAppShortcutAction(createKeyEvent(KeyEvent.KEYCODE_Z, metaState = KeyEvent.META_CTRL_ON)),
+        )
+        // 对照：同批 Ctrl 组合里的非文本键仍然有效。
+        assertEquals(
+            AppShortcutAction.OpenSearch,
+            resolveAppShortcutAction(createKeyEvent(KeyEvent.KEYCODE_K, metaState = KeyEvent.META_CTRL_ON)),
         )
     }
 

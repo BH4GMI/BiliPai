@@ -1,5 +1,7 @@
 package com.android.purebilibili.feature.plugin
 
+import com.android.purebilibili.feature.settings.rememberSettingsSemanticIcon
+import com.android.purebilibili.feature.settings.SettingsIconRole
 import com.android.purebilibili.plugin.sdk.CdnLineDiagnostic
 
 import com.android.purebilibili.core.ui.AppContentColors
@@ -153,6 +155,7 @@ internal fun CdnTransferPanel(
                             }
                         },
                         selectedValue = mirrorMode,
+                        icon = rememberSettingsSemanticIcon(SettingsIconRole.SEGMENT_LOADING_COMPATIBILITY),
                         onSelectionChange = onMirrorModeChange,
                     )
                 }

@@ -51,12 +51,14 @@ class PlaybackServicePolicyTest {
 
     @Test
     fun `fallback notification icon should follow selected app icon`() {
+        // 通知 small icon 必须始终是单色透明底资源（自适应图标会被系统渲染成色块）。
         assertEquals(
-            R.mipmap.ic_launcher_3d,
+            R.drawable.ic_launcher_play_window_monochrome,
             resolvePlaybackServiceFallbackIconRes("icon_3d")
         )
+        // R34：未知图标键回落到 DEFAULT_APP_ICON_KEY = "icon_bilipai_white" 对应的单色资源。
         assertEquals(
-            R.mipmap.ic_launcher_blue_snow_maid_monochrome,
+            R.mipmap.ic_launcher_bilipai_monet_foreground,
             resolvePlaybackServiceFallbackIconRes("unknown")
         )
     }

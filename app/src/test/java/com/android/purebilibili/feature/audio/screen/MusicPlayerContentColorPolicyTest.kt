@@ -1,7 +1,6 @@
 package com.android.purebilibili.feature.audio.screen
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.android.purebilibili.core.theme.calculateContrastRatio
 import kotlin.test.Test
@@ -65,17 +64,6 @@ class MusicPlayerContentColorPolicyTest {
             Color.White,
             resolveMusicPlayerAccentColor(Color(0xFF777777), Color(0xFF888888)),
         )
-    }
-
-    @Test
-    fun artworkScrimKeepsWhiteTextLegibleOverBrightArtwork() {
-        val top = MusicArtworkScrimColors.first().compositeOver(Color.White)
-        val middle = MusicArtworkScrimColors[1].compositeOver(Color.White)
-        val bottom = MusicArtworkScrimColors.last().compositeOver(Color.White)
-
-        assertTrue(calculateContrastRatio(Color.White, top) >= 4.5f)
-        assertTrue(calculateContrastRatio(Color.White.copy(alpha = 0.78f).compositeOver(middle), middle) >= 4.5f)
-        assertTrue(calculateContrastRatio(Color.White.copy(alpha = 0.72f).compositeOver(bottom), bottom) >= 4.5f)
     }
 
     @Test

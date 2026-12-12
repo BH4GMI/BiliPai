@@ -301,7 +301,7 @@ class BottomBarSuggestionPolicyTest {
         val navigation = loadSource(
             "app/src/main/java/com/android/purebilibili/navigation/AppNavigation.kt"
         )
-        assertTrue(navigation.contains("bottomBarSearchSuggestionEnabled = bottomBarSearchPanelEnabled"))
+        assertTrue(navigation.contains("bottomBarSearchSuggestionEnabled = bottomBarSearchAutocompleteEnabled"))
         val chrome = loadSource(
             "app/src/main/java/com/android/purebilibili/navigation/AppNavigationBottomChrome.kt"
         )

@@ -34,10 +34,13 @@ internal fun mapJsDanmuCommentsToItems(comments: List<BiliPaiJsDanmuComment>): L
 internal fun parseJsDanmuColorInt(raw: String): Int? {
     val value = raw.trim()
     if (value.isEmpty()) return null
-    val hex = value.removePrefix("#")
+    // Only `#`-prefixed input is hexadecimal. Decimal values such as 16711680 are eight
+    // characters long but are 0x00FF0000, so length alone must not select ARGB decoding.
+    if (!value.startsWith('#')) return value.toLongOrNull()?.toInt()
+    val hex = value.substring(1)
     return when (hex.length) {
         6 -> hex.toLongOrNull(16)?.let { (0xFF000000L or it).toInt() }
         8 -> hex.toLongOrNull(16)?.toInt()
-        else -> value.toLongOrNull()?.toInt()
+        else -> null
     }
 }

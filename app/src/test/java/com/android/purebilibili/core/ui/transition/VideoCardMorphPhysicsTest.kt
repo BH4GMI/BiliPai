@@ -106,28 +106,47 @@ class VideoCardMorphPhysicsTest {
 
     @Test
     fun gestureReleaseVelocityHandoffAndIdleFrameSmoothingPreserveMomentumWithoutClamping() {
-        // 单帧无位移（高刷屏偶发触控空帧）后仍保留惯性，且接入 NavSettle.releaseVelocity 加速落位。
-        val idleZeroRelease = VideoCardMorphPhysics()
-        val flungRelease = VideoCardMorphPhysics()
-        for (p in listOf(idleZeroRelease, flungRelease)) {
-            p.sample(1f, null, 1f, 0, false, 1_000_000_000)
-            p.sample(.8f, null, 0f, 0, true, 1_016_000_000)
-            p.sample(.6f, null, 0f, 0, true, 1_032_000_000)
+        // 单帧无位移（高刷屏偶发触控空帧）后仍保留惯性；松手时导航 settle 上报的平滑速度
+        // 覆盖手势速度（见 VideoCardMorphPhysics.retarget 的手势→settle 交接）。
+        fun afterDrag(): VideoCardMorphPhysics {
+            val physics = VideoCardMorphPhysics()
+            physics.sample(1f, null, 1f, 0, false, 1_000_000_000)
+            physics.sample(.8f, null, 0f, 0, true, 1_016_000_000)
+            physics.sample(.6f, null, 0f, 0, true, 1_032_000_000)
             // 模拟松手前 1 帧 VSYNC 无新触控事件（delta == 0）
-            p.sample(.6f, null, 0f, 0, true, 1_040_000_000)
+            physics.sample(.6f, null, 0f, 0, true, 1_040_000_000)
+            return physics
         }
+        val idleZeroRelease = afterDrag()
+        val slowReportedRelease = afterDrag()
+        val flungRelease = afterDrag()
         val commitA = Any()
         val commitB = Any()
+        val commitC = Any()
         idleZeroRelease.sample(.6f, commitA, 0f, 0, false, 1_040_000_000, releaseVelocity = 0f)
-        flungRelease.sample(.6f, commitB, 0f, 0, false, 1_040_000_000, releaseVelocity = 4f)
+        slowReportedRelease.sample(.6f, commitB, 0f, 0, false, 1_040_000_000, releaseVelocity = 4f)
+        flungRelease.sample(.6f, commitC, 0f, 0, false, 1_040_000_000, releaseVelocity = 12f)
         val afterIdle = idleZeroRelease.sample(.5f, commitA, 0f, 40_000_000, false, 1_080_000_000, releaseVelocity = 0f)
-        val afterFlung = flungRelease.sample(.5f, commitB, 0f, 40_000_000, false, 1_080_000_000, releaseVelocity = 4f)
+        val afterSlow = slowReportedRelease.sample(.5f, commitB, 0f, 40_000_000, false, 1_080_000_000, releaseVelocity = 4f)
+        val afterFlung = flungRelease.sample(.5f, commitC, 0f, 40_000_000, false, 1_080_000_000, releaseVelocity = 12f)
+
+        // 上报速度越快（正向指向 pop）落位越早；0 上报时全部继承手势惯性。
         assertTrue(afterFlung.position < afterIdle.position)
+        assertTrue(afterIdle.position <= afterSlow.position)
+
+        // 对照：没有任何手势惯性（零初速度重启）时落位明显更慢。
+        val freshRelease = VideoCardMorphPhysics()
+        freshRelease.sample(.6f, null, 0f, 0, false, 1_040_000_000)
+        val freshCommit = Any()
+        freshRelease.sample(.6f, freshCommit, 0f, 0, false, 1_040_000_000)
+        val afterFresh = freshRelease.sample(.5f, freshCommit, 0f, 40_000_000, false, 1_080_000_000)
+        assertTrue(afterIdle.position < afterFresh.position)
+
         // 关闭时尺寸略快于位置，且所有通道在终点严格收敛到 0。
         assertTrue(afterFlung.size <= afterFlung.position)
         assertFrameEquals(
             VideoCardMorphFrame.at(0f),
-            flungRelease.sample(0f, commitB, 0f, 3_000_000_000, false, 4_040_000_000, releaseVelocity = 4f),
+            flungRelease.sample(0f, commitC, 0f, 3_000_000_000, false, 4_040_000_000, releaseVelocity = 12f),
         )
     }
 

@@ -44,7 +44,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -263,6 +262,7 @@ internal fun TabletSecondaryLiquidTabRow(
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun TabletVideoLayout(
+    displayState: VideoDetailLargeScreenDisplayState,
     playerState: VideoPlayerState,
     uiState: VideoPlaybackUiState,
     detailContentState: VideoPlaybackUiState.Success? = null,
@@ -371,15 +371,9 @@ internal fun TabletVideoLayout(
 
     // 🖥️ [修复] 使用 LocalContext 获取 Activity，而非 playerState.context
     val context = LocalContext.current
-    val secondaryDefaultTab by SettingsManager
-        .getTabletSecondaryDefaultTab(context)
-        .collectAsStateWithLifecycle(initialValue = com.android.purebilibili.core.store.TabletSecondaryDefaultTab.RELATED)
-    val secondaryDanmakuActionsEnabled by SettingsManager
-        .getTabletSecondaryDanmakuActionsEnabled(context)
-        .collectAsStateWithLifecycle(initialValue = true)
-    val theaterModePreferred by SettingsManager
-        .getTabletTheaterModeEnabled(context)
-        .collectAsStateWithLifecycle(initialValue = false)
+    val secondaryDefaultTab = displayState.secondaryDefaultTab
+    val secondaryDanmakuActionsEnabled = displayState.secondaryDanmakuActionsEnabled
+    val theaterModePreferred = displayState.theaterModePreferred
     val theaterScope = rememberCoroutineScope()
     var theaterSideCurtainOpen by rememberSaveable(bvid) { mutableStateOf(false) }
     val isTheaterMode = resolveTabletTheaterModeActive(
@@ -720,6 +714,7 @@ internal fun TabletVideoLayout(
                                 detailRelatedVisible = detailRelatedVisible,
                             )
                             TabletVideoInfoPane(
+                                displayState = displayState,
                                 currentPositionMsProvider = { playerState.player.currentPosition },
                                 success = contentState,
                                 engagementState = engagementState,
@@ -791,6 +786,7 @@ internal fun TabletVideoLayout(
                         val success = contentState
                         Box(modifier = Modifier.fillMaxSize()) {
                             TabletSecondaryContent(
+                                displayState = displayState,
                                 success = success,
                                 commentStateHandle = commentStateHandle,
                                 subReplyStateHandle = subReplyStateHandle,
@@ -822,6 +818,7 @@ internal fun TabletVideoLayout(
                                 introContent = if (layoutPolicy.useTabletopLayout) {
                                     {
                                         TabletVideoInfoPane(
+                                            displayState = displayState,
                                             currentPositionMsProvider = { playerState.player.currentPosition },
                                             success = success,
                                             engagementState = engagementState,
@@ -869,6 +866,7 @@ internal fun TabletVideoLayout(
                     ) {
                         if (contentState != null) {
                             TabletSecondaryContent(
+                                displayState = displayState,
                                 success = contentState,
                                 commentStateHandle = commentStateHandle,
                                 subReplyStateHandle = subReplyStateHandle,
@@ -903,6 +901,7 @@ internal fun TabletVideoLayout(
 
 @Composable
 internal fun TabletVideoInfoPane(
+    displayState: VideoDetailLargeScreenDisplayState,
     currentPositionMsProvider: () -> Long = { 0L },
     success: VideoPlaybackUiState.Success,
     engagementState: VideoEngagementUiState,
@@ -956,6 +955,7 @@ internal fun TabletVideoInfoPane(
         onDismiss = { pendingVideoShare = null },
     )
     ScrollableVideoInfoSection(
+        displayState = displayState,
         info = engagementSuccess.info,
         isFollowing = engagementState.isFollowing,
         followStatusKnown = engagementState.followStatusKnown,
@@ -1064,6 +1064,7 @@ internal fun TabletVideoInfoPane(
  */
 @Composable
 internal fun TabletSecondaryContent(
+    displayState: VideoDetailLargeScreenDisplayState,
     success: VideoPlaybackUiState.Success,
     commentStateHandle: androidx.compose.runtime.State<CommentUiState>,
     subReplyStateHandle: androidx.compose.runtime.State<SubReplyUiState>,
@@ -1439,9 +1440,7 @@ internal fun TabletSecondaryContent(
                             )
                         } else null
                         val commentChromeBackdrop = commentChromeBackdropSource?.backdrop
-                        val hideSortHeader by remember(context) {
-                            SettingsManager.getVideoDetailChromeScrollHideEnabled(context)
-                        }.collectAsStateWithLifecycle(initialValue = false)
+                        val hideSortHeader = displayState.commentChromeScrollHideEnabled
                         val sortHeaderHeightPx = remember { mutableFloatStateOf(0f) }
                         val sortHeaderCollapsePx = remember(listState) { mutableFloatStateOf(0f) }
                         val sortHeaderScroll = rememberVideoCommentHeaderScrollConnection(
@@ -1914,6 +1913,7 @@ private fun TabletCollectionPane(
  */
 @Composable
 private fun ScrollableVideoInfoSection(
+    displayState: VideoDetailLargeScreenDisplayState,
     info: com.android.purebilibili.data.model.response.ViewInfo,
     isFollowing: Boolean,
     followStatusKnown: Boolean = false,
@@ -1998,9 +1998,7 @@ private fun ScrollableVideoInfoSection(
     LaunchedEffect(info.bvid) {
         entranceVisible = true
     }
-    val defaultInfoExpanded by remember(context) {
-        SettingsManager.getVideoInfoDefaultExpanded(context)
-    }.collectAsStateWithLifecycle(initialValue = false)
+    val defaultInfoExpanded = displayState.infoDefaultExpanded
     val supportingInfoExpansion = key(info.bvid) { rememberSaveable { mutableStateOf<Boolean?>(null) } }
     val supportingInfoExpanded = supportingInfoExpansion.value ?: defaultInfoExpanded
     var showAiSummarySheet by remember(info.bvid) { mutableStateOf(false) }

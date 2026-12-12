@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.video.ui.components
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -22,46 +22,54 @@ class InputOverlayLayoutPolicyTest {
     }
 
     @Test
-    fun inputDialogs_routeThroughUnifiedHingeSafeOverlayHost() {
-        val dialogSources = listOf(
-            "app/src/main/java/com/android/purebilibili/feature/video/ui/components/CommentInputDialog.kt",
-            "app/src/main/java/com/android/purebilibili/feature/video/ui/components/DanmakuSendDialog.kt"
-        ).map { path ->
-            listOf(
-                File(path),
-                File(path.removePrefix("app/"))
-            ).first { it.exists() }.readText()
-        }
+    fun commentInputDialogs_routeThroughUnifiedHingeSafeOverlayHost() {
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/ui/components/CommentInputDialog.kt"
+        )
 
-        dialogSources.forEach { source ->
-            assertTrue(source.contains("HingeSafeInputOverlayHost("))
-            assertTrue(source.contains("widthIn(max = inputOverlayMaxWidthDp.dp)"))
-            assertTrue(source.contains("resolveBottomInputOverlayMaxWidthDp("))
-        }
+        assertTrue(source.contains("HingeSafeInputOverlayHost("))
+        assertTrue(source.contains("widthIn(max = inputOverlayMaxWidthDp.dp)"))
+        assertTrue(source.contains("resolveBottomInputOverlayMaxWidthDp("))
     }
 
     @Test
-    fun fullscreenVideo_keepsPlayerInsideFirstSafePaneUnderHalfOpenPosture() {        val source = listOf(
-            File("app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt"),
-            File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt")
-        ).first { it.exists() }.readText()
-        val mainContent = source.substring(
-            source.indexOf("fun BoxScope.VideoDetailRouteSheetMainContent()"),
-            source.indexOf("VideoDetailRouteSheetOverlayContent")
+    fun danmakuSendDialog_usesCappedBottomSheetWidth() {
+        // 弹幕发送弹层已改为 AppModalBottomSheet，宽度上限为 450dp（不再走铰链宿主）。
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/ui/components/DanmakuSendDialog.kt"
+        )
+
+        assertTrue(source.contains("AppModalBottomSheet("))
+        assertTrue(source.contains("widthIn(max = 450.dp)"))
+        assertEquals(2, source.split("widthIn(max = 450.dp)").size - 1)
+    }
+
+    @Test
+    fun fullscreenVideo_keepsPlayerInsideFirstSafePaneUnderHalfOpenPosture() {
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt"
+        )
+        // 全屏内容槽改名为局部量 routeSheetMainContent；两个标记缺一即失败。
+        val mainContent = SourceTextAssertions.slice(
+            source,
+            "val routeSheetMainContent:",
+            "val routeSheetOverlayContent:",
         )
 
         // 全屏的两条渲染路径（连续过渡 movable 内容与 VideoPlayerSection）都要在
         // 物理遮挡铰链下收进安全区；软折痕不避让（否则半开下半屏留黑）。
         // MainContent 内 shouldAvoidHinge 仅剩非全屏平板分支 1 处；
-        // 全屏两条路径共用 fullscreenOccludingHingePresent（isOccluding 判定）。
+        // 全屏路径共用 fullscreenOccludingHingePresent（isOccluding 判定）。
+        assertEquals(1, mainContent.split("appWindowAdaptiveInfo.shouldAvoidHinge").size - 1)
         assertEquals(
             1,
-            mainContent.split("appWindowAdaptiveInfo.shouldAvoidHinge").size - 1
+            mainContent.split("AppHingePaneLayout(").size - 1,
+            "全屏播放器应收进物理遮挡铰链的首个安全 pane",
         )
         assertEquals(
             2,
-            mainContent.split("AppHingePaneLayout(").size - 1,
-            "全屏分支的两条播放器路径都应接入 AppHingePaneLayout"
+            mainContent.split("fullscreenOccludingHingePresent").size - 1,
+            "全屏分支的判定与使用都应基于物理遮挡铰链",
         )
         assertTrue(
             mainContent.contains("fullscreenOccludingHingePresent"),
@@ -77,10 +85,7 @@ class InputOverlayLayoutPolicyTest {
             "feature/article/ArticleDetailScreen.kt",
             "feature/space/SpaceScreen.kt",
         ).forEach { path ->
-            val source = listOf(
-                File("app/src/main/java/com/android/purebilibili/$path"),
-                File("src/main/java/com/android/purebilibili/$path")
-            ).first { it.exists() }.readText()
+            val source = SourceTextAssertions.read("app/src/main/java/com/android/purebilibili/$path")
             assertTrue(
                 source.contains("adaptive.AppHingeSafeContent("),
                 "$path 未接入页级铰链安全容器"
@@ -96,10 +101,7 @@ class InputOverlayLayoutPolicyTest {
             "feature/download/OfflineVideoPlayerScreen.kt",
             "feature/plugin/js/ExternalMediaPlayerScreen.kt",
         ).forEach { path ->
-            val source = listOf(
-                File("app/src/main/java/com/android/purebilibili/$path"),
-                File("src/main/java/com/android/purebilibili/$path")
-            ).first { it.exists() }.readText()
+            val source = SourceTextAssertions.read("app/src/main/java/com/android/purebilibili/$path")
             val compact = source.replace(Regex("\\s+"), "")
             assertTrue(
                 compact.contains("layoutHinges().any{it.isOccluding}") &&
@@ -111,10 +113,9 @@ class InputOverlayLayoutPolicyTest {
 
     @Test
     fun bangumiFullscreen_doesNotSplitPanesOnSoftFold() {
-        val source = listOf(
-            File("app/src/main/java/com/android/purebilibili/feature/bangumi/BangumiPlayerScreen.kt"),
-            File("src/main/java/com/android/purebilibili/feature/bangumi/BangumiPlayerScreen.kt")
-        ).first { it.exists() }.readText()
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/bangumi/BangumiPlayerScreen.kt"
+        )
         val compact = source.replace(Regex("\\s+"), "")
 
         assertTrue(

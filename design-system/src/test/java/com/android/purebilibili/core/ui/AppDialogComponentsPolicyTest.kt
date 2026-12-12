@@ -91,12 +91,23 @@ class AppDialogComponentsPolicyTest {
         assertTrue(popupSurface.contains("LocalAppPopupSurfaceRenderer"))
         assertTrue(popupSurface.contains("renderer.Render("))
         assertTrue(sheet.contains("WindowBottomSheet("))
-        assertTrue(sheet.contains("type = AppPopupSurfaceType.DIALOG"))
+        // 窄窗底部板是 SHEET，宽窗居中板是 DIALOG：两条分支都必须显式存在。
+        assertTrue(
+            sheet.contains("type = if (centered) AppPopupSurfaceType.DIALOG else AppPopupSurfaceType.SHEET"),
+        )
+        assertTrue(
+            sheet.contains(
+                "type = if (hingeBottomSheet) AppPopupSurfaceType.SHEET else AppPopupSurfaceType.DIALOG",
+            ),
+        )
         assertTrue(selection.contains("type = AppPopupSurfaceType.DIALOG"))
         assertTrue(selection.contains("AppSingleChoicePresentation.CENTERED_DIALOG"))
         assertTrue(primitives.contains("DropdownMenu("))
         assertTrue(primitives.contains("LocalAppUiStyle.current == AppUiStyle.MIUIX &&"))
         assertTrue(actionMenu.contains("WindowCascadingListPopup("))
         assertTrue(actionMenu.contains("action.onClick?.invoke()"))
+        // 铰链下注入走 SHEET 而不是居中的 DIALOG，宿主约束保持不变。
+        assertTrue(sheet.contains("if (hingeBottomSheet)"))
+        assertFalse(sheet.contains("type = AppPopupSurfaceType.DIALOG,"))
     }
 }

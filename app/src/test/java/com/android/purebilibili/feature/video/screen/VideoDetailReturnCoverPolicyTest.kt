@@ -5,6 +5,7 @@ import com.android.purebilibili.core.ui.transition.VideoCardSourceCoverPresentat
 import com.android.purebilibili.core.ui.transition.VideoCardSourceLayout
 import com.android.purebilibili.core.ui.transition.VideoCardTransitionBackgroundPhase
 import com.android.purebilibili.core.ui.transition.VideoSharedTransitionPlaybackIntent
+import com.android.purebilibili.testutil.SourceTextAssertions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -181,17 +182,29 @@ class VideoDetailReturnCoverPolicyTest {
             ),
             0.001f,
         )
-        assertEquals(
-            0f,
-            resolveVideoDetailFlyingSourceChromeAlpha(
-                morphDepthProgress = 0.7f,
-                phase = VideoCardTransitionBackgroundPhase.OPENING,
-                isReturnGestureInProgress = false,
-                sourceLayout = VideoCardSourceLayout.STACKED,
-                detailContentLoading = true,
-            ),
-            0.001f,
+        // 打开态是普通互补关系：加载中不能比非加载更早显现重建壳。
+        val openingLoading = resolveVideoDetailFlyingSourceChromeAlpha(
+            morphDepthProgress = 0.7f,
+            phase = VideoCardTransitionBackgroundPhase.OPENING,
+            isReturnGestureInProgress = false,
+            sourceLayout = VideoCardSourceLayout.STACKED,
+            detailContentLoading = true,
         )
+        val openingReady = resolveVideoDetailFlyingSourceChromeAlpha(
+            morphDepthProgress = 0.7f,
+            phase = VideoCardTransitionBackgroundPhase.OPENING,
+            isReturnGestureInProgress = false,
+            sourceLayout = VideoCardSourceLayout.STACKED,
+        )
+        assertEquals(openingReady, openingLoading, 0.001f)
+        assertTrue(openingReady > 0f && openingReady < 1f)
+        // 互补关系的自校验：重建壳 + 详情 chrome 必须为 1（同一时刻不出现双层或空洞）。
+        assertEquals(1f, openingLoading + com.android.purebilibili.core.ui.transition.resolveVideoCardDetailChromeAlpha(
+            morphDepthProgress = 0.7f,
+            phase = VideoCardTransitionBackgroundPhase.OPENING,
+            isReturnGestureInProgress = false,
+            sourceLayout = VideoCardSourceLayout.STACKED,
+        ), 0.001f)
         assertEquals(
             1f,
             resolveVideoDetailFlyingSourceChromeAlpha(
@@ -539,39 +552,38 @@ class VideoDetailReturnCoverPolicyTest {
 
     @Test
     fun flyingEntryOwnsInformationAndCoverChrome() {
-        val holder = File(
-            "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt",
-        ).takeIf { it.isFile }?.readText()
-            ?: File(
-                "src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt",
-            ).readText()
-        assertTrue(holder.contains("VideoDetailReturnSourceCardChrome("))
-        assertTrue(holder.contains("VideoDetailReturnCoverChrome("))
-        assertTrue(holder.contains("alpha = flyingSourceChromeAlphaProvider()"))
+        // 飞入/返回的源卡片 chrome 已迁出 StateHolder，统一由 VideoDetailReturnSourceCardChrome 渲染。
         val chrome = File(
             "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailReturnSourceCardChrome.kt",
         ).takeIf { it.isFile }?.readText()
             ?: File(
                 "src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailReturnSourceCardChrome.kt",
             ).readText()
+        assertTrue(chrome.contains("VideoDetailReturnSourceCardChrome("))
+        assertTrue(chrome.contains("VideoDetailReturnCoverChrome("))
+        assertTrue(chrome.contains("alpha = phoneReturnGeometry.flyingSourceChromeAlphaProvider()"))
         assertTrue(chrome.contains("nativeInfoSlot("))
         assertTrue(chrome.contains("widthPx * inverse.scaleX"))
         assertTrue(chrome.contains("heightPx * inverse.scaleY"))
-        assertTrue(chrome.contains("lastClickedNativeCoverOverlayLayer"))
+        // 覆盖层必须按当前快照取层，绘制前再核验一次身份，避免 A->B->返回串图。
+        assertTrue(chrome.contains("CardPositionManager.nativeVideoCoverOverlayLayerFor(sourceChromeSnapshot)"))
+        assertFalse(chrome.contains("lastClickedNativeCoverOverlayLayer"))
+        assertTrue(chrome.contains("if (CardPositionManager.nativeVideoCoverOverlayLayerFor(sourceChromeSnapshot) !== overlayLayer)"))
         assertTrue(chrome.contains("shouldDrawNativeCoverOverlay("))
-        // Include the full multi-line ownership guard before each chrome call.
-        val coverChromeGuard = holder
-            .substringBefore("VideoDetailReturnCoverChrome(")
-            .takeLast(1_000)
-        // 源码里 `if (` 与条件分行，故断言条件标识符本身而非单行字面量。
-        assertTrue(coverChromeGuard.contains("miuixVisualAssetsActive"))
-        assertTrue(coverChromeGuard.contains("shouldDrawFlyingReconstructedSourceChrome("))
-        assertFalse(coverChromeGuard.contains("lastClickedNativeCardLayer == null"))
-        val sourceChromeGuard = holder
-            .substringBefore("VideoDetailReturnSourceCardChrome(")
-            .takeLast(1_400)
-        assertTrue(sourceChromeGuard.contains("miuixVisualAssetsActive"))
-        assertTrue(sourceChromeGuard.contains("shouldDrawFlyingReconstructedSourceChrome("))
+        // 两个渲染入口必须各自被「miuix 资源可用 + 需要绘制重建源 chrome」守卫。
+        val coverChromeBlock = SourceTextAssertions.slice(
+            chrome,
+            "internal fun VideoDetailPhoneReturnCoverChrome(",
+            "internal fun BoxScope.VideoDetailPhoneReturnSourceCardChrome(",
+        )
+        assertTrue(coverChromeBlock.contains("miuixVisualAssetsActive"))
+        assertTrue(coverChromeBlock.contains("shouldDrawFlyingReconstructedSourceChrome("))
+        assertFalse(coverChromeBlock.contains("lastClickedNativeCardLayer == null"))
+        val sourceChromeBlock = chrome.substringAfter(
+            "internal fun BoxScope.VideoDetailPhoneReturnSourceCardChrome(",
+        )
+        assertTrue(sourceChromeBlock.contains("miuixVisualAssetsActive"))
+        assertTrue(sourceChromeBlock.contains("shouldDrawFlyingReconstructedSourceChrome("))
     }
 
     @Test
@@ -1157,8 +1169,9 @@ class VideoDetailReturnCoverPolicyTest {
             0.0001f,
         )
         // 后段详情信息开始变换为来源卡标题/统计，但飞行卡壳保持不透明。
-        val lateContent = resolveVideoDetailReturnContentAlpha(0.2f, true, liveReturnMorph = true)
-        assertEquals(0.6666667f, lateContent, 0.0001f)
+        // yield 窗口已统一到 SOURCE_CHROME_RETURN 0.82→0.98（settle）；morphDepth 0.1 → settle 0.9 → 0.5。
+        val lateContent = resolveVideoDetailReturnContentAlpha(0.1f, true, liveReturnMorph = true)
+        assertEquals(0.5f, lateContent, 0.0001f)
     }
 
     @Test
@@ -1254,9 +1267,9 @@ class VideoDetailReturnCoverPolicyTest {
             0.0001f,
         )
         assertEquals(
-            0.6666667f,
+            0.5f,
             resolveVideoDetailReturnContentAlpha(
-                transitionProgress = 0.2f,
+                transitionProgress = 0.1f,
                 isCommittedCardReturn = true,
                 liveReturnMorph = true,
                 isQuickReturn = true,
@@ -1283,15 +1296,16 @@ class VideoDetailReturnCoverPolicyTest {
             isCommittedCardReturn = true,
             liveReturnMorph = true,
             depthBlurProgress = 0.95f,
-            morphDepthProgress = 0.2f,
+            morphDepthProgress = 0.1f,
         )
-        assertEquals(0.6666667f, content, 0.0001f)
+        // morphDepth 0.1 → settle 0.9，落在 SOURCE_CHROME_RETURN(0.82→0.98) 窗口内。
+        assertEquals(0.5f, content, 0.0001f)
         assertEquals(
             resolveVideoDetailReturnContentAlpha(
                 transitionProgress = 0.2f,
                 isCommittedCardReturn = true,
                 liveReturnMorph = true,
-                morphDepthProgress = 0.2f,
+                morphDepthProgress = 0.1f,
             ),
             content,
             0.0001f,
@@ -1747,17 +1761,25 @@ class VideoDetailReturnCoverPolicyTest {
 
     @Test
     fun `live media slot crossfades internally while fallback content retains root progress`() {
-        val source = File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt")
-            .readText()
+        val holder = File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt")
+            .takeIf { it.isFile }?.readText()
+            ?: File("app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt").readText()
+        val mediaLayout = File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailReturnMediaLayout.kt")
+            .takeIf { it.isFile }?.readText()
+            ?: File("app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailReturnMediaLayout.kt").readText()
+        val inlineLayout = File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailPhoneInlineLayout.kt")
+            .takeIf { it.isFile }?.readText()
+            ?: File("app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailPhoneInlineLayout.kt").readText()
 
-        assertTrue(source.contains("val detailTransitionProgress ="))
-        assertTrue(source.contains("alpha = resolveVideoDetailReturnMediaFrame("))
-        assertTrue(source.contains(").coverAlpha"))
-        assertTrue(source.contains(").playerAlpha"))
-        assertTrue(source.contains(".zIndex(1f)"))
-        assertTrue(source.contains("alpha = resolveVideoDetailReturnContentAlpha("))
-        assertFalse(source.contains("val coverCrossfadeAlpha ="))
-        assertFalse(source.contains("val playerFadeAlpha ="))
+        assertTrue(holder.contains("detailTransitionProgress = transitionState.progress"))
+        // 媒体帧计算在 ReturnMediaLayout，手机内联层只消费 frame/alpha。
+        assertTrue(mediaLayout.contains("resolveVideoDetailReturnMediaFrame("))
+        assertTrue(mediaLayout.contains("returnMediaFrameProvider().coverAlpha"))
+        assertTrue(inlineLayout.contains("returnMediaFrameProvider().playerAlpha"))
+        assertTrue(inlineLayout.contains(".zIndex(1f)"))
+        assertTrue(inlineLayout.contains("resolveVideoDetailReturnContentAlpha("))
+        assertFalse(holder.contains("val coverCrossfadeAlpha ="))
+        assertFalse(inlineLayout.contains("val playerFadeAlpha ="))
     }
 
     @Test
@@ -1879,8 +1901,9 @@ class VideoDetailReturnCoverPolicyTest {
             .substringAfter("val useReturningVideoDetailVisualState = shouldUseReturningVideoDetailVisualState(")
             .substringBefore("val handleTopBarAction")
         assertTrue(call.contains("isCardReturnExitInProgress = isCardReturnExitInProgress"))
-        // session 先算 isSessionReturningToCard（含 transition/shared 门闩），再传入
-        assertTrue(source.contains("val isSessionReturningToCard = isReturningFromDetail &&"))
+        // session 由纯函数 shouldConsumeMiuixReturnSessionForVideoDetailEntry 判定（含 transition/shared 门闩），再传入。
+        assertTrue(source.contains("val isSessionReturningToCard = shouldConsumeMiuixReturnSessionForVideoDetailEntry("))
+        assertTrue(source.contains("hasCommittedRelatedVideoNavigation = hasCommittedRelatedVideoNavigation,"))
         assertTrue(call.contains("isSessionReturningToCard = isSessionReturningToCard"))
         assertTrue(source.contains("shouldTreatVideoDetailCardReturnAsCommitted("))
         assertTrue(transitionHostSource.contains("video-detail-shared-morph-clock"))
@@ -1893,16 +1916,20 @@ class VideoDetailReturnCoverPolicyTest {
 
     @Test
     fun `resident return cover reuses the home card image cache`() {
-        val source = File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt")
-            .readText()
-        val requestBlock = source
-            .substringAfter("val residentCoverImageRequest =")
-            .substringBefore("//  播放器容器按当前顶部避让高度计算")
+        // 常驻封面请求的构造已从 StateHolder 下沉到 VideoDetailReturnCoverImage。
+        val source = File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailReturnCoverImage.kt")
+            .takeIf { it.isFile }?.readText()
+            ?: File("app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailReturnCoverImage.kt").readText()
+        val requestBlock = SourceTextAssertions.slice(
+            source,
+            "internal fun rememberVideoDetailResidentCoverRequest(",
+            "internal fun VideoDetailPhoneReturnCover(",
+        )
 
         assertTrue(requestBlock.contains(".crossfade(false)"))
-        assertTrue(requestBlock.contains(".placeholderMemoryCacheKey(sharedCoverCacheKey)"))
-        assertTrue(requestBlock.contains(".memoryCacheKey(sharedCoverCacheKey)"))
-        assertTrue(requestBlock.contains(".diskCacheKey(sharedCoverCacheKey)"))
+        assertTrue(requestBlock.contains(".placeholderMemoryCacheKey(source.cacheKey)"))
+        assertTrue(requestBlock.contains(".memoryCacheKey(source.cacheKey)"))
+        assertTrue(requestBlock.contains(".diskCacheKey(source.cacheKey)"))
     }
 
     @Test
@@ -1921,18 +1948,21 @@ class VideoDetailReturnCoverPolicyTest {
 
     @Test
     fun `player container shared bounds are disabled during return to avoid cover key conflict`() {
-        val source = File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt")
-            .readText()
+        val source = File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailPhoneInlineLayout.kt")
+            .takeIf { it.isFile }?.readText()
+            ?: File("app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailPhoneInlineLayout.kt").readText()
         // shell 生效时不挂 cover sharedBounds；forceCoverOnly 也禁止，避免与返回封面 key 冲突。
         assertTrue(source.contains("shouldAttachVideoDetailCoverSharedBounds("))
-        val attachBlock = source
-            .substringAfter("val attachPlayerCoverSharedBounds =")
-            .substringBefore("val playerContainerModifier =")
+        val attachBlock = SourceTextAssertions.slice(
+            source,
+            "val attachPlayerCoverSharedBounds =",
+            "val playerContainerModifier =",
+        )
         assertTrue(
             "Player container must not claim the cover shared bounds during return; the forced return cover overlay owns that key.",
-            attachBlock.contains("forceCoverOnlyForReturn = forceCoverOnlyForReturn")
+            attachBlock.contains("forceCoverOnlyForReturn = params.forceCoverOnlyForReturn")
         )
-        assertTrue(attachBlock.contains("detailShellSharedBoundsEnabled = detailShellSharedBoundsEnabled"))
+        assertTrue(attachBlock.contains("detailShellSharedBoundsEnabled = params.detailShellSharedBoundsEnabled"))
         assertTrue(source.contains("resolveVideoCardSharedBoundsResizeMode("))
     }
 
@@ -2133,9 +2163,9 @@ class VideoDetailReturnCoverPolicyTest {
             ),
             0.001f,
         )
-        // 预测返回手势进行中不走这条守卫，仍走互补路径：IDLE 下 depth 被强制为 0，
-        // 手势分支取 `1f − handoff` 得 detailChromeAlpha = 1 ⇒ 重建壳 alpha = 0。
-        // 若守卫不区分手势，手势起点会把重建壳拉满 1f（详情页此刻完全可见）。
+        // 预测返回手势的**真实起点**：详情仍可见，此时提交标志尚未置位（提交由离开时写入，
+        // 新一轮手势所属的详情会话会先清掉旧提交），走互补路径 => depth 0 时重建壳为 0。
+        // 已提交 + 新手势的组合在会话交接里不可达，因此不再用合成状态断言。
         assertEquals(
             0f,
             resolveVideoDetailFlyingSourceChromeAlpha(
@@ -2143,7 +2173,19 @@ class VideoDetailReturnCoverPolicyTest {
                 phase = VideoCardTransitionBackgroundPhase.IDLE,
                 isReturnGestureInProgress = true,
                 sourceLayout = VideoCardSourceLayout.STACKED,
-                isCommittedCardReturn = true,
+                isCommittedCardReturn = false,
+            ),
+            0.001f,
+        )
+        // 手势末帧（已落位、列表接管）仍然归零。
+        assertEquals(
+            0f,
+            resolveVideoDetailFlyingSourceChromeAlpha(
+                morphDepthProgress = 1f,
+                phase = VideoCardTransitionBackgroundPhase.IDLE,
+                isReturnGestureInProgress = true,
+                sourceLayout = VideoCardSourceLayout.STACKED,
+                isCommittedCardReturn = false,
             ),
             0.001f,
         )
@@ -2196,8 +2238,9 @@ class VideoDetailReturnCoverPolicyTest {
             "src/main/java/com/android/purebilibili/feature/video/screen/" +
                 "VideoDetailReturnSourceCardChrome.kt"
         ).readText()
-        val opaqueBase = source.indexOf(".background(baseContainer, shape)")
-        val tintLayer = source.indexOf(".background(surface.containerColor, shape)")
+        // 不透明底板先画，再叠 tint 层（两者都在 infoSurface modifier 内）。
+        val opaqueBase = source.indexOf(".background(frozenContainer ?: baseContainer, shape)")
+        val tintLayer = source.indexOf("Modifier.background(surface.containerColor, shape)")
         // tint 路径下 containerColor 只有 ~0.85 alpha。若只铺这一层，下层详情正文会在
         // 信息槽里以 ~15% 透出，且 0.85×254 + 0.15×247 ≈ 254 比页面底色 247 更亮 ——
         // 观感就是一块盖住卡片的白色遮罩。必须先铺不透明 cardContainer。

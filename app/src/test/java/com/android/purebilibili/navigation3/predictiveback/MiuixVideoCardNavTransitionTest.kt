@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Color
@@ -292,15 +293,33 @@ class MiuixVideoCardNavTransitionTest {
         val progress = MiuixVideoCardTransitionProgress()
         progress.bind(scope)
         val released = progress.depthOrNull()!!
-        scope.settle = object : NavSettle {
+        // 取消手势使用真实可推进的放映时钟：同一 settle 实例、残留 gesture，逐帧推进。
+        var elapsedNanos by mutableLongStateOf(0L)
+        val cancelSettle = object : NavSettle {
             override val phase = NavSettlePhase.Cancel
             override val releaseVelocity = 0f
-            override val elapsedMillis = 0f
+            override val elapsedMillis: Float
+                get() = elapsedNanos / 1_000_000f
         }
-        assertEquals(released, progress.depthOrNull())
+        scope.settle = cancelSettle
+        // t=0 必须保持释放值，不能在松手那一帧跳变。
+        assertEquals(released, progress.depthOrNull()!!, absoluteTolerance = .001f)
+        // 反例：只改书写深度而不推进时钟，动画不得自行前进（时钟才是时间来源）。
         scope.relativeDepth = -.3f
-        assertTrue(progress.depthOrNull()!! > released)
+        assertEquals(released, progress.depthOrNull()!!, absoluteTolerance = .001f)
+        // 推进多个帧时间后单调回到 1。
+        var previous = released
+        repeat(12) {
+            elapsedNanos += 16_000_000L
+            progress.advanceTransitionFrame()
+            val current = progress.depthOrNull()!!
+            assertTrue(current >= previous - .001f, "cancel settle must move monotonically toward 1")
+            previous = current
+        }
+        assertTrue(previous > released, "时钟推进后取消手势应恢复全屏")
+        scope.settle = null
         scope.relativeDepth = 0f
+        progress.advanceTransitionFrame()
         assertEquals(1f, progress.depthOrNull())
     }
 

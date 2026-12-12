@@ -209,7 +209,14 @@ class SponsorBlockPlaybackSession : SponsorBlockSessionApi {
     // 记录上次自动跳过的时间，用于防止跳过后的瞬间回拉误判
     private var lastAutoSkipTime: Long = 0
 
-    override suspend fun onPositionUpdate(positionMs: Long): SkipAction? {
+    override suspend fun onPausedPositionUpdate(positionMs: Long) {
+        updatePosition(positionMs, paused = true)
+    }
+
+    override suspend fun onPositionUpdate(positionMs: Long): SkipAction? =
+        updatePosition(positionMs, paused = false)
+
+    private fun updatePosition(positionMs: Long, paused: Boolean): SkipAction? {
         if (segments.isEmpty()) return SkipAction.None
 
         // [修复] 检测用户回拉进度条
@@ -259,6 +266,7 @@ class SponsorBlockPlaybackSession : SponsorBlockSessionApi {
                 return SkipAction.None
         }
         activeSegment = segment
+        if (paused) return SkipAction.None
         val behavior = effectiveBehavior(segment)
         if (behavior == SponsorBlockSegmentBehavior.DISABLED ||
             behavior == SponsorBlockSegmentBehavior.MARKER_ONLY || segment.isMarkerOnlyType

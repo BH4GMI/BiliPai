@@ -5,6 +5,7 @@ import com.android.purebilibili.core.network.PassportApi
 import com.android.purebilibili.core.network.applyForcedCookieHeader
 import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -60,10 +61,18 @@ class TvQrConfirmationPolicyTest {
     }
 
     @Test
-    fun confirmationApiRequiresExplicitCookieOverride() {
+    fun confirmationApiUsesSignedFieldsWithoutForcedCookieHeader() {
         val method = PassportApi::class.java.methods.single { it.name == "confirmTvQrCode" }
-        assertTrue(method.parameterAnnotations.flatten().filterIsInstance<Header>().any {
-            it.value == FORCE_COOKIE_HEADER
-        })
+        val parameterAnnotations = method.parameterAnnotations.flatten()
+        // TV 扫码确认已改为 access_key + appkey/appsec 签名参数，必须携带 @FieldMap。
+        assertTrue(
+            "confirmTvQrCode must submit signed params via @FieldMap",
+            parameterAnnotations.any { it is retrofit2.http.FieldMap },
+        )
+        // 签名契约下不再注入强制 Cookie 覆盖头。
+        assertFalse(
+            "confirmTvQrCode must not force a Cookie header override",
+            parameterAnnotations.filterIsInstance<Header>().any { it.value == FORCE_COOKIE_HEADER },
+        )
     }
 }

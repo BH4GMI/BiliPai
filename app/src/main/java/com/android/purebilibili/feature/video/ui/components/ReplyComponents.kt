@@ -3737,7 +3737,11 @@ internal fun normalizeHttpImageUrl(url: String?): String {
 
 internal fun resolveDecorationImageUrl(url: String?): String {
     val trimmed = url?.trim().orEmpty()
-    if (trimmed.startsWith("file://") || trimmed.startsWith("/")) return trimmed
+    // `//host/path` is a protocol-relative URL, not a local path; only a single leading slash
+    // (and file:// URIs) should bypass HTTP normalization.
+    if (trimmed.startsWith("file://") || (trimmed.startsWith("/") && !trimmed.startsWith("//"))) {
+        return trimmed
+    }
     return normalizeHttpImageUrl(trimmed)
 }
 

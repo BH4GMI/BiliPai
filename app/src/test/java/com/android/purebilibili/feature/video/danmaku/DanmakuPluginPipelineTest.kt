@@ -95,6 +95,8 @@ class DanmakuPluginPipelineTest {
 
     @Test
     fun realNativeKeywordFilterStopsItemsBeforeLaterPluginsCanRewriteThem() {
+        // 共享屏蔽词由 DanmakuManager 的 runDanmakuFilters 首行拦截，必须先于插件改写生效。
+        installSharedKeywords("剧透", "前方高能")
         nativePlugins = listOf(
             DanmakuEnhancePlugin(),
             plugin(filter = { it.copy(content = "安全内容") })
@@ -202,6 +204,22 @@ class DanmakuPluginPipelineTest {
         jsonPlugins.value = listOf(
             LoadedJsonPlugin(JsonRulePlugin(id = "pipeline", name = "Pipeline", type = "danmaku", rules = rules), true, null)
         )
+    }
+
+    /**
+     * 共享屏蔽词由进程级规则流注入；测试直接写入 manager 的生效字段，
+     * 避免依赖 DataStore 的真实文件读写。
+     */
+    private fun installSharedKeywords(vararg keywords: String) {
+        val owner = DanmakuManager::class.java
+        owner.getDeclaredField("sharedKeywords").run {
+            isAccessible = true
+            set(manager, keywords.toList())
+        }
+        owner.getDeclaredField("sharedKeywordMatcher").run {
+            isAccessible = true
+            set(manager, com.android.purebilibili.core.store.ContentKeywordMatcher.compile(keywords.toList()))
+        }
     }
 
     private fun highlight(color: String?) = Rule(

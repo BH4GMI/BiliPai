@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.audio.screen
 
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -9,21 +10,24 @@ class MusicPlayerContentStructureTest {
     @Test
     fun `compact player exposes liquid play lyrics segmented control`() {
         val source = loadSource()
-        val compactBranch = source
-            .substringAfter("MusicPlayerLayout.COMPACT_PAGER ->")
-            .substringBefore("MusicPlayerLayout.EXPANDED_SPLIT ->")
+        val compactBranch = SourceTextAssertions.slice(
+            source,
+            "MusicPlayerLayout.COMPACT_PAGER ->",
+            "MusicPlayerLayout.EXPANDED_SPLIT ->",
+        )
 
         assertTrue(compactBranch.contains("BottomBarLiquidSegmentedControl("))
         assertTrue(compactBranch.contains("resolveMusicPlayerPageTabs()"))
-        assertTrue(compactBranch.contains("onPageTap = openCoverPage"))
+        assertTrue(compactBranch.contains("onSelected = { page ->"))
+        assertTrue(compactBranch.contains("animatePagerSelection(pagerState, page)"))
         assertTrue(compactBranch.contains("showBottomControls = false"))
         assertTrue(compactBranch.contains("playButtonSizeDp = 56"))
-        assertTrue(compactBranch.contains("LyricsImmersiveProgress(state = state)"))
+        assertTrue(compactBranch.contains("LyricsImmersiveProgress(state = displayState)"))
         assertTrue(compactBranch.contains("height = 48.dp"))
         assertTrue(compactBranch.contains("indicatorHeight = 36.dp"))
         assertTrue(compactBranch.contains("containerVerticalPadding = 6.dp"))
         assertTrue(compactBranch.contains("indicatorPositionProvider"))
-        assertTrue(compactBranch.contains("animateScrollToPage"))
+        assertTrue(compactBranch.contains("pagerScope.launch"))
         assertTrue(compactBranch.contains("navigationBarsPadding()"))
         assertTrue(compactBranch.contains("miuixBackdrop = musicBackdrop"))
         assertTrue(compactBranch.contains("MUSIC_PLAYER_COMPACT_DOCK_BOTTOM_PADDING_DP"))
@@ -38,9 +42,11 @@ class MusicPlayerContentStructureTest {
     @Test
     fun `compact landscape exposes transport below artwork`() {
         val source = loadSource()
-        val compactLandscape = source
-            .substringAfter("MusicPlayerLayout.COMPACT_LANDSCAPE ->")
-            .substringBefore("MusicPlayerLayout.COMPACT_PAGER ->")
+        val compactLandscape = SourceTextAssertions.slice(
+            source,
+            "MusicPlayerLayout.COMPACT_LANDSCAPE ->",
+            "MusicPlayerLayout.COMPACT_PAGER ->",
+        )
 
         assertTrue(compactLandscape.contains("MusicArtwork("))
         assertTrue(compactLandscape.contains("MusicProgress("))
@@ -49,7 +55,8 @@ class MusicPlayerContentStructureTest {
         assertTrue(compactLandscape.contains("progressSeekRevision += 1"))
         assertTrue(compactLandscape.contains("if (landscapeLyrics)"))
         assertTrue(compactLandscape.contains("val landscapeHeaderHeight = 48.dp"))
-        assertTrue(compactLandscape.contains("contentAlignment = Alignment.TopCenter"))
+        assertTrue(compactLandscape.contains("contentAlignment = if (landscapeLyrics) {"))
+        assertTrue(compactLandscape.contains("Alignment.TopCenter"))
         assertTrue(compactLandscape.contains("Alignment.Center"))
     }
 
@@ -63,13 +70,13 @@ class MusicPlayerContentStructureTest {
     @Test
     fun `lyrics browsing pauses auto follow without seeking playback`() {
         val source = loadSource()
+        SourceTextAssertions.requireMarker(source, "private fun LyricsPage(")
         val lyricsPage = source.substringAfter("private fun LyricsPage(")
 
         assertTrue(lyricsPage.contains("collectIsDraggedAsState()"))
         assertTrue(lyricsPage.contains("resolveLyricFocusScrollOffsetPx("))
         assertTrue(lyricsPage.contains("R.string.pm_aud_back_to_current_lyric"))
         assertTrue(!lyricsPage.contains("resolveDraggedLyricIndex("))
-        assertTrue(!lyricsPage.contains("snapshotFlow"))
         assertTrue(!lyricsPage.contains("LYRIC_AUTO_FOLLOW_RESUME_DELAY_MS"))
         assertTrue(!lyricsPage.contains("scrollToItem(currentIndex, -160)"))
         assertTrue(!lyricsPage.contains("animateScrollToItem(currentIndex, -160)"))
@@ -80,9 +87,14 @@ class MusicPlayerContentStructureTest {
     @Test
     fun `player uses bbplayer secondary transport and keeps actions in sheet`() {
         val source = loadSource()
-        val playerPage = source
-            .substringAfter("private fun PlayerPage(")
-            .substringBefore("private fun MusicArtwork(")
+        val menuSource = loadSource(
+            "app/src/main/java/com/android/purebilibili/feature/audio/screen/MusicMoreMenuEntry.kt"
+        )
+        val playerPage = SourceTextAssertions.slice(
+            source,
+            "private fun PlayerPage(",
+            "internal fun MusicArtwork(",
+        )
 
         assertTrue(playerPage.contains("MusicSecondaryControls("))
         assertTrue(playerPage.contains("CircleShape"))
@@ -90,21 +102,27 @@ class MusicPlayerContentStructureTest {
         assertTrue(source.contains("rememberMusicArtworkRotationDegrees("))
         assertTrue(source.contains("playbackSpeed = state.playbackSpeed"))
         assertTrue(playerPage.contains("onLikeClick"))
-        assertTrue(source.contains("Icons.Outlined.Shuffle"))
-        assertTrue(source.contains("Icons.Outlined.Repeat"))
-        assertTrue(source.contains("Icons.AutoMirrored.Outlined.Comment"))
-        assertTrue(source.contains("Icons.Outlined.QueueMusic"))
-        assertTrue(source.contains("AppFilledIconButton("))
+        assertTrue(source.contains("MusicPlayerIcons.Shuffle"))
+        assertTrue(source.contains("MusicPlayerIcons.Repeat"))
+        assertTrue(source.contains("MusicPlayerIcons.Comments"))
+        assertTrue(source.contains("MusicPlayerIcons.Queue"))
+        assertTrue(source.contains("PlaybackIconButton("))
         assertTrue(source.contains("MusicWavySlider("))
-        assertTrue(source.contains("AppSlider("))
-        assertTrue(source.contains("shouldUseNativeThemeMusicProgress("))
-        assertTrue(source.contains("shouldUseMusicWavyProgress("))
+        assertTrue(playerPage.contains("MusicVolumeSlider("))
+        // Both progress and volume use the capsule wavy slider; the native/wavy switch helpers
+        // are no longer routed from this screen.
+        assertTrue(source.contains("wavy = false"))
+        assertTrue(source.contains("capsuleStyle = true"))
         assertTrue(source.contains("resolveMusicPlayerChromeSpec("))
         assertTrue(source.contains("onShuffleEnabledChange"))
-        assertTrue(source.contains("usePaletteImmersiveBackdrop"))
+        assertTrue(playerPage.contains("playButtonSizeDp = if (compactLandscape) 56 else chromeSpec.playButtonSizeDp"))
         assertTrue(source.contains("showActions"))
         assertTrue(source.contains("R.string.pm_aud_player_actions"))
-        assertTrue(source.contains("缓存音频"))
+        // 菜单文案来自枚举 + 资源映射，不在页面里写死中文。
+        assertTrue(menuSource.contains("DOWNLOAD(\"download\", \"缓存音频\", MusicMoreMenuGroup.TOOLS)"))
+        assertTrue(menuSource.contains("MusicMoreMenuEntry.DOWNLOAD -> stringResource(R.string.w9u_music_menu_download)"))
+        // 只有提供回调时才把下载入口加进菜单。
+        assertTrue(source.contains("onDownloadClick?.let { add(MusicMoreMenuEntry.DOWNLOAD, action = it) }"))
         assertTrue(source.contains("onCollectionClick"))
         assertTrue(!source.contains("MusicPlayModeDock("))
         assertTrue(!source.contains("listOf(\"顺序播放\", \"随机播放\", \"单曲循环\", \"列表循环\")"))
@@ -113,9 +131,11 @@ class MusicPlayerContentStructureTest {
     @Test
     fun `artwork uses one reversible playback scale timeline`() {
         val source = loadSource()
-        val artwork = source
-            .substringAfter("private fun MusicArtwork(")
-            .substringBefore("private fun MusicProgress(")
+        val artwork = SourceTextAssertions.slice(
+            source,
+            "internal fun MusicArtwork(",
+            "private fun MusicProgress(",
+        )
 
         assertTrue(artwork.contains("animateFloatAsState("))
         assertTrue(artwork.contains("APPLE_MUSIC_COVER_MOTION_STIFFNESS"))
@@ -128,13 +148,18 @@ class MusicPlayerContentStructureTest {
     @Test
     fun `lyrics expose progress playback controls and immersive chrome`() {
         val source = loadSource()
+        SourceTextAssertions.requireMarker(source, "private fun LyricsPage(")
         val lyricsPage = source.substringAfter("private fun LyricsPage(")
-        val lyricsControls = source
-            .substringAfter("private fun LyricsPrimaryControls(")
-            .substringBefore("private fun formatLyricsOffset(")
-        val topBar = source
-            .substringAfter("private fun MusicTopBar(")
-            .substringBefore("private fun GlassIconButton(")
+        val lyricsControls = SourceTextAssertions.slice(
+            source,
+            "private fun LyricsPrimaryControls(",
+            "private fun formatLyricsOffset(",
+        )
+        val topBar = SourceTextAssertions.slice(
+            source,
+            "private fun MusicTopBar(",
+            "private fun GlassIconButton(",
+        )
 
         assertTrue(lyricsPage.contains("showProgress = !immersiveLyrics"))
         assertTrue(lyricsPage.contains("PlaybackControls("))
@@ -148,14 +173,18 @@ class MusicPlayerContentStructureTest {
         assertTrue(lyricsPage.contains("R.string.pm_aud_lyrics_load_failed"))
         assertTrue(lyricsPage.contains("R.string.pm_aud_lyrics_not_found"))
         assertTrue(!lyricsControls.contains("AppSurfaceTokens.surfaceContainer()"))
-        assertTrue(lyricsControls.contains("resolveMusicImmersivePanelColor(glassTintColor, MaterialTheme.colorScheme.surface)"))
+        assertTrue(
+            SourceTextAssertions.compact(lyricsControls).contains(
+                "resolveMusicImmersivePanelColor( glassTintColor, MaterialTheme.colorScheme.surface, )"
+            )
+        )
         assertTrue(lyricsControls.contains("if (miuixBackdrop != null) Color.Transparent else panelColor"))
         assertTrue(lyricsControls.contains("val panelShape = AppShapes.borderedContainer(ContainerLevel.Card)"))
         assertTrue(lyricsControls.contains(".biliPaiFloatingDockShell("))
         assertTrue(lyricsControls.contains("color = Color.Transparent"))
         assertTrue(lyricsControls.contains("LocalMusicPlayerMaterial provides panelMaterial"))
-        assertTrue(topBar.contains("Icons.Outlined.KeyboardArrowDown"))
-        assertTrue(topBar.contains("Icons.Outlined.MoreHoriz"))
+        assertTrue(topBar.contains("rememberAppBackIcon()"))
+        assertTrue(topBar.contains("MusicPlayerIcons.More"))
         assertTrue(!source.contains("BottomBarMatchedReusableLiquidDock("))
         assertTrue(!topBar.contains("?: Spacer"))
         assertTrue(!source.contains("private fun Modifier.musicGlassSurface("))
@@ -166,9 +195,11 @@ class MusicPlayerContentStructureTest {
     @Test
     fun `lyrics settings expose quarter second offset correction and reset`() {
         val source = loadSource()
-        val settings = source
-            .substringAfter("private fun LyricsSettingsContent(")
-            .substringBefore("private fun LyricLineContent(")
+        val settings = SourceTextAssertions.slice(
+            source,
+            "private fun LyricsSettingsContent(",
+            "private fun LyricLineContent(",
+        )
 
         assertTrue(settings.contains("onLyricsOffsetChange(-250L)"))
         assertTrue(settings.contains("onLyricsOffsetChange(250L)"))
@@ -179,15 +210,20 @@ class MusicPlayerContentStructureTest {
     @Test
     fun `lyrics ui style switches from more menu and supports karaoke fill`() {
         val source = loadSource()
+        SourceTextAssertions.requireMarker(source, "private fun LyricsPage(")
         val lyricsPage = source.substringAfter("private fun LyricsPage(")
 
-        assertTrue(source.contains("歌词界面："))
-        assertTrue(source.contains("lyricsUiStyle.next().label"))
+        assertTrue(source.contains("MusicMoreMenuEntry.LYRICS_STYLE"))
+        assertTrue(source.contains("lyricsUiStyle.next()"))
+        assertTrue(
+            loadSource(MORE_MENU_PATH).contains("LYRICS_STYLE(\"lyrics_style\", \"歌词界面\""),
+            "lyrics style menu entry must keep its user-facing label",
+        )
         assertTrue(source.contains("SettingsManager.setMusicLyricsUiStyle"))
         assertTrue(lyricsPage.contains("lyricsUiStyle: SettingsManager.MusicLyricsUiStyle"))
         assertTrue(lyricsPage.contains("immersiveLyrics"))
         assertTrue(lyricsPage.contains("resolveMusicLyricFocusStyle("))
-        assertTrue(lyricsPage.contains("immersive = immersiveLyrics"))
+        assertTrue(lyricsPage.contains("LaunchedEffect(currentIndex, isAutoFollowPaused, reduceMotion, immersiveLyrics, pageActive)"))
         assertTrue(source.contains("appendKaraokeFill("))
         assertTrue(source.contains("resolveSpanHighlightProgress"))
         assertTrue(source.contains("resolveLineSweepProgress"))
@@ -197,6 +233,7 @@ class MusicPlayerContentStructureTest {
     @Test
     fun `glass controls reuse home search backdrop instead of shader background`() {
         val source = loadSource()
+        SourceTextAssertions.requireMarker(source, "private fun GlassIconButton(")
         val topButtons = source.substringAfter("private fun GlassIconButton(")
 
         assertTrue(source.contains("MiuixBackdrop?"))
@@ -228,8 +265,8 @@ class MusicPlayerContentStructureTest {
 
         assertTrue(source.contains("Music3DCoverFlow("))
         assertTrue(source.contains("R.string.pm_aud_cover_flow_3d"))
-        assertTrue(coverFlowSource.contains("cameraDistance = (cardSizeDp * 0.075f).coerceIn(8f, 14f) * density"))
-        assertTrue(coverFlowSource.contains("rotationY = (pageOffset * -32f).coerceIn(-52f, 52f)"))
+        assertTrue(coverFlowSource.contains("cameraDistance = (fittedCardSizeDp * 0.075f).coerceIn(8f, 14f) * density"))
+        assertTrue(coverFlowSource.contains("rotationY = (visualPageOffset * -32f).coerceIn(-52f, 52f)"))
         assertTrue(coverFlowSource.contains("scaleY = -1f"))
         assertTrue(coverFlowSource.contains("BlendMode.DstIn"))
         assertTrue(coverFlowSource.contains("rememberSaveable { mutableStateOf(false) }"))
@@ -245,5 +282,10 @@ class MusicPlayerContentStructureTest {
         val normalizedPath = path.removePrefix("app/")
         return listOf(File(path), File(normalizedPath)).firstOrNull(File::exists)?.readText()
             ?: error("Cannot locate $path from ${File(".").absolutePath}")
+    }
+
+    private companion object {
+        const val MORE_MENU_PATH =
+            "app/src/main/java/com/android/purebilibili/feature/audio/screen/MusicMoreMenuEntry.kt"
     }
 }

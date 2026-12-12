@@ -82,10 +82,14 @@ class PersonalListSelectorStructureTest {
         assertFalse(categorySource.contains("AppFilterChip("))
         assertTrue(watchLaterSource.contains("AppThemeAdaptiveTabRow("))
         assertFalse(watchLaterSource.contains("AppFilterChip("))
-        val profileTabs = profileSource
-            .substringAfter("private fun ProfileSpaceTabs(")
-            .substringBefore("private fun ProfileSpaceTabBody(")
-        assertTrue(profileTabs.contains("AppNativeTabRow("))
+        val profileTabs = com.android.purebilibili.testutil.SourceTextAssertions.slice(
+            profileSource,
+            "private fun ProfileSpaceTabs(",
+            "private fun ProfileSpaceTabBody(",
+        )
+        // 个人页 tab 与筛选行统一走主题自适应分流。
+        assertTrue(profileTabs.contains("AppThemeAdaptiveTabRow("))
+        assertFalse(profileTabs.contains("AppNativeTabRow("))
         assertFalse(profileTabs.contains("BottomBarLiquidSegmentedControl("))
     }
 

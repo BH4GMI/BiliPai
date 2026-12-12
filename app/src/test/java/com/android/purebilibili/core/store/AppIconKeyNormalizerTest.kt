@@ -18,23 +18,28 @@ class AppIconKeyNormalizerTest {
 
     @Test
     fun normalizeAppIconKey_fallsBackToDefaultForUnknownOrBlankValues() {
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey(""))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("   "))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("non-existent"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("icon_retro"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Flat Material"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Blue"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Neon"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Pink"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Telegram Purple"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Green"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Telegram Blue Coin"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Yuki"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Anime"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Headphone"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Flat"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Telegram Blue"))
-        assertEquals("icon_blue_snow_maid", normalizeAppIconKey("Telegram Dark"))
+        // R34：默认桌面图标统一为白色 BiliPai，未知/废弃键回落到产品默认键。
+        listOf(
+            "",
+            "   ",
+            "non-existent",
+            "icon_retro",
+            "Flat Material",
+            "Blue",
+            "Neon",
+            "Pink",
+            "Telegram Purple",
+            "Green",
+            "Telegram Blue Coin",
+            "Yuki",
+            "Anime",
+            "Headphone",
+            "Flat",
+            "Telegram Blue",
+            "Telegram Dark",
+        ).forEach { rawKey ->
+            assertEquals(DEFAULT_APP_ICON_KEY, normalizeAppIconKey(rawKey), "rawKey=$rawKey")
+        }
     }
 
     @Test

@@ -1,9 +1,7 @@
 package com.android.purebilibili.feature.settings
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class AnimationSettingsScreenStructureTest {
 
@@ -11,47 +9,53 @@ class AnimationSettingsScreenStructureTest {
     fun animationSettingsScreen_controlsGlobalPredictivePreviewIndependently() {
         val source = animationSettingsSource()
 
-        assertTrue(source.contains("title = \"预测性返回手势\""))
-        assertTrue(source.contains("SettingsManager.setPredictiveBackEnabled(context, enabled)"))
-        val predictiveItem = source
-            .substringAfter("title = \"预测性返回手势\"")
-            .substringBefore("AppPreferenceDivider()")
-        assertFalse(predictiveItem.contains("enabled = state.cardTransitionEnabled"))
-        assertFalse(source.contains("setPredictiveBackAnimationStyle"))
-        assertFalse(source.contains("setPredictiveBackExitDirection"))
-        assertFalse(source.contains("resolvePredictiveBackStyleOptions"))
-        assertFalse(source.contains("resolvePredictiveBackExitDirectionOptions"))
+        SourceTextAssertions.assertContains(
+            source,
+            "SettingsItemAnchor(\"animation.predictive_back_enabled\")",
+        )
+        SourceTextAssertions.assertContains(
+            source,
+            "title = settingItemTitle(\"animation.predictive_back_enabled\")",
+        )
+        SourceTextAssertions.assertContains(
+            source,
+            "SettingsManager.setPredictiveBackEnabled(context, enabled)",
+        )
+        SourceTextAssertions.assertContains(source, "SettingsManager.setPredictiveBackAnimationStyle(")
+        SourceTextAssertions.assertContains(source, "SettingsManager.setPredictiveBackExitDirection(")
+        SourceTextAssertions.assertContains(source, "val predictiveBackStyleOptions = listOf(")
+        SourceTextAssertions.assertContains(source, "val predictiveBackExitDirectionOptions = listOf(")
+        val predictiveItem = SourceTextAssertions.slice(
+            source,
+            "SettingsItemAnchor(\"animation.predictive_back_enabled\")",
+            "AppPreferenceDivider()",
+        )
+        SourceTextAssertions.assertNotContains(predictiveItem, "enabled = state.cardTransitionEnabled")
     }
-
-
-
-
 
     @Test
     fun animationSettingsScreen_doesNotExposeLiveReturnPreviewToggle() {
         val source = animationSettingsSource()
 
-        assertFalse(source.contains("预测返回预览实时画面"))
-        assertFalse(source.contains("videoTransitionLiveReturnPreviewEnabled"))
-        assertFalse(source.contains("setVideoTransitionLiveReturnPreviewEnabled"))
-        assertFalse(source.contains("getVideoTransitionLiveReturnPreviewEnabled"))
+        SourceTextAssertions.assertNotContains(source, "预测返回预览实时画面")
+        SourceTextAssertions.assertNotContains(source, "videoTransitionLiveReturnPreviewEnabled")
+        SourceTextAssertions.assertNotContains(source, "setVideoTransitionLiveReturnPreviewEnabled")
+        SourceTextAssertions.assertNotContains(source, "getVideoTransitionLiveReturnPreviewEnabled")
     }
 
     @Test
     fun animationSettingsScreen_importsLiquidGlassSettingsAfterConfirmation() {
         val source = animationSettingsSource()
 
-        assertTrue(source.contains("ActivityResultContracts.OpenDocument()"))
-        assertTrue(source.contains("readLiquidGlassImportSession(uri)"))
-        assertTrue(source.contains("title = \"导入液态玻璃设置？\""))
-        assertTrue(source.contains("预览图片和其他应用设置不会改变"))
-        assertTrue(source.contains("applyLiquidGlassImport(importSession)"))
+        SourceTextAssertions.assertContains(source, "ActivityResultContracts.OpenDocument()")
+        SourceTextAssertions.assertContains(source, "readLiquidGlassImportSession(uri)")
+        // 文案已本地化，按资源 id 断言确认对话框与说明。
+        SourceTextAssertions.assertContains(source, "R.string.animation_import_title")
+        SourceTextAssertions.assertContains(source, "R.string.animation_import_unchanged")
+        SourceTextAssertions.assertContains(source, "applyLiquidGlassImport(importSession)")
     }
 
-    private fun animationSettingsSource(): String {
-        return listOf(
-            File("app/src/main/java/com/android/purebilibili/feature/settings/screen/AnimationSettingsScreen.kt"),
-            File("src/main/java/com/android/purebilibili/feature/settings/screen/AnimationSettingsScreen.kt"),
-        ).first { it.exists() }.readText()
-    }
+    private fun animationSettingsSource(): String = SourceTextAssertions.read(
+        "app/src/main/java/com/android/purebilibili/feature/settings/screen/AnimationSettingsScreen.kt",
+    )
 }

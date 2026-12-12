@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.video.ui.components
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -39,30 +39,71 @@ class CommentThreadDragPolicyTest {
             "feature/dynamic/components/DynamicCommentSheet.kt",
         ).forEach { path ->
             val source = source(path)
-            val overlay = source.substringAfter(".then(threadDrag.containerModifier)")
-                .substringBefore("SubReplyDetailContent(")
+            val overlay = SourceTextAssertions.slice(
+                source,
+                ".then(threadDrag.containerModifier)",
+                "SubReplyDetailContent(",
+            )
+            val dense = dense(source)
             assertTrue(overlay.indexOf(".graphicsLayer") >= 0)
             assertTrue(overlay.indexOf(".background(") > overlay.indexOf(".graphicsLayer"))
             assertTrue(overlay.contains("translationY = threadDrag.offsetPx.value +"))
             assertTrue(source.contains("headerDragModifier = threadDrag.headerModifier"))
-            assertTrue(source.contains("resolveCommentThreadCoveredBlurProgress(maxOf(threadBackProgress, threadDrag.revealProgress))"))
-            assertTrue(source.contains("slideInVertically"))
-            assertTrue(source.contains("slideOutVertically"))
-            assertTrue(source.contains("if (threadBackCompleted) androidx.compose.animation.ExitTransition.None"))
+            assertTrue(
+                source.contains(
+                    "resolveCommentThreadCoveredBlurProgress(maxOf(threadBackProgress, threadDrag.revealProgress))"
+                )
+            )
+            // 线程内容的进出场统一走共享原生弹层动画（竖向位移 + 淡入淡出），
+            // 不再在两个宿主里各写一份 slideIn/OutVertically。
+            assertTrue(Regex("enter = \\w+\\.contentEnter,").containsMatchIn(source))
+            assertTrue(
+                dense.contains(
+                    "exit=if(threadBackCompleted)androidx.compose.animation.ExitTransition.Noneelse"
+                )
+            )
+            assertTrue(source.contains(".contentExit"))
         }
+    }
+
+    @Test
+    fun `shared sheet motion keeps the vertical slide and fade transition`() {
+        val motionHost = SourceTextAssertions.read(
+            "design-system/src/main/java/com/android/purebilibili/core/ui/AppSheetComponents.kt"
+        )
+        val enter = SourceTextAssertions.slice(
+            motionHost,
+            "internal fun bottomSheetContentEnterTransition(",
+            "internal fun bottomSheetContentExitTransition(",
+        )
+        val exit = SourceTextAssertions.slice(
+            motionHost,
+            "internal fun bottomSheetContentExitTransition(",
+            "fun AppModalSheetNavigationHost(",
+        )
+        assertTrue(enter.contains("slideInVertically("))
+        assertTrue(enter.contains("fadeIn("))
+        assertTrue(exit.contains("slideOutVertically("))
+        assertTrue(exit.contains("fadeOut("))
     }
 
     @Test
     fun `thread does not drag the underlying main panel`() {
         val source = source("feature/video/ui/components/VideoCommentSheetHost.kt")
-        val handler = source.substringAfter(".pointerInput(mainSheetVisible, hostContent, mainSheetMeasuredHeightPx)")
+        val dense = dense(source)
+        assertTrue(
+            dense.contains("Modifier.pointerInput(mainSheetVisible,hostContent,mainSheetMeasuredHeightPx,)"),
+            "主面板拖动绑定应只依赖显隐/内容/高度三个 key",
+        )
+        val handler = dense.substringAfter(".pointerInput(mainSheetVisible,hostContent,mainSheetMeasuredHeightPx,)")
             .substringBefore("detectVerticalDragGestures")
-        assertTrue(handler.contains("hostContent != VideoCommentSheetHostContent.MAIN_LIST"))
+        assertTrue(handler.contains("hostContent!=VideoCommentSheetHostContent.MAIN_LIST"))
         assertTrue(source.contains("listState = mainCommentListState"))
     }
 
-    private fun source(path: String): String = listOf(
-        File("app/src/main/java/com/android/purebilibili/$path"),
-        File("src/main/java/com/android/purebilibili/$path"),
-    ).first { it.exists() }.readText()
+    private fun dense(source: String): String = source.replace(Regex("\\s+"), "")
+
+    private fun source(path: String): String = SourceTextAssertions.read(
+        "app/src/main/java/com/android/purebilibili/$path"
+    )
 }

@@ -28,14 +28,10 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -1840,48 +1836,3 @@ fun AdaptiveTextFieldRenderer(
     }
 }
 
-@Composable
-private fun MiuixAdaptiveSearchBar(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    modifier: Modifier,
-    placeholder: String,
-    containerColor: Color,
-    height: androidx.compose.ui.unit.Dp,
-    forceExpandedInput: Boolean = false,
-    onSearch: () -> Unit = {},
-    interactionSource: MutableInteractionSource? = null,
-) {
-    if (forceExpandedInput) {
-        InputField(
-            query = query,
-            onQueryChange = onQueryChange,
-            onSearch = { onSearch() },
-            expanded = true,
-            onExpandedChange = {},
-            modifier = modifier
-                .fillMaxWidth()
-                .height(height),
-            label = placeholder,
-            color = containerColor,
-            interactionSource = interactionSource,
-        )
-        return
-    }
-    var expanded by rememberSaveable {
-        mutableStateOf(query.isNotBlank())
-    }
-    InputField(
-        query = query,
-        onQueryChange = onQueryChange,
-        onSearch = { onSearch() },
-        expanded = expanded || query.isNotBlank(),
-        onExpandedChange = { expanded = it },
-        modifier = modifier
-            .fillMaxWidth()
-            .height(height),
-        label = placeholder,
-        color = containerColor,
-        interactionSource = interactionSource,
-    )
-}

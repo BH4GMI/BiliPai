@@ -339,6 +339,7 @@
     <string name="w16b_oss_color_pick">Color picker component for Jetpack Compose</string>
     <string name="w16b_oss_rich_ed">Rich text editing support</string>
     <string name="w16b_oss_lottie_cmp">Lottie vector animation library</string>
+    <string name="w16b_oss_backdrop">Miuix Blur Backdrop compositing layer for cross-component background sampling, blur, and refraction</string>
     <string name="w16b_oss_haze">Cross-platform blur and frosted-glass effects</string>
     <string name="w16b_oss_cupertino">Cupertino UI components and icons for Compose</string>
     <string name="w16b_oss_bbplayer">Reference for multi-source lyric matching and player UX</string>

@@ -15,7 +15,14 @@ class VideoDetailScreenMethodSizeStructureTest {
         assertTrue(source.lineSequence().count() <= 350)
         assertTrue(source.contains("fun VideoDetailScreen("))
         assertTrue(source.contains("VideoDetailScreenStateHolder("))
-        assertFalse(source.contains("collectAsStateWithLifecycle"))
+        // 入口只允许收集决定 PiP 入口形态的单个显示设置，不得收集业务状态（uiState/评论等）。
+        assertEquals(
+            1,
+            source.split("collectAsStateWithLifecycle(").size - 1,
+            "entry point may collect exactly the mini-player-mode setting flow",
+        )
+        assertTrue(source.contains("SettingsManager.getMiniPlayerMode(context)"))
+        assertFalse(source.contains("uiState.collectAsStateWithLifecycle"))
         assertFalse(source.contains("LaunchedEffect("))
         assertFalse(source.contains("VideoDetailRouteSheetHost("))
     }
@@ -25,7 +32,6 @@ class VideoDetailScreenMethodSizeStructureTest {
         listOf(
             "VideoDetailScreenContent.kt",
             "VideoDetailPlayerTransitionHost.kt",
-            "VideoDetailPhoneContent.kt",
             "TabletVideoLayout.kt",
             "LargeScreenVideoLayout.kt"
         ).forEach { name ->
@@ -33,6 +39,12 @@ class VideoDetailScreenMethodSizeStructureTest {
             assertFalse(source.contains("ViewModel"), "$name must remain ViewModel-free")
             assertFalse(source.contains("collectAsStateWithLifecycle"), "$name must not collect business state")
         }
+        // 手机正文层只收集两个展示类设置（评论数/在线人数），不订阅业务状态数据类。
+        val phone = loadSource("VideoDetailPhoneContent.kt")
+        assertEquals(2, phone.split("collectAsStateWithLifecycle(").size - 1)
+        assertTrue(phone.contains("SettingsManager.getShowVideoDetailCommentCount(context)"))
+        assertTrue(phone.contains("SettingsManager.getShowOnlineCount(context)"))
+        assertFalse(phone.contains("uiState.collectAsStateWithLifecycle"))
     }
 
     @Test
@@ -56,13 +68,17 @@ class VideoDetailScreenMethodSizeStructureTest {
         val holder = loadSource("VideoDetailScreenStateHolder.kt")
         val transitionHost = loadSource("VideoDetailTransitionHost.kt")
         val content = loadSource("VideoDetailScreenContent.kt")
+        val returnMedia = loadSource("VideoDetailReturnMediaLayout.kt")
+        val inlineLayout = loadSource("VideoDetailPhoneInlineLayout.kt")
 
         assertTrue(transitionHost.contains("label = \"video-detail-shared-morph-clock\""))
-        assertTrue(holder.contains("val detailTransitionProgress = transitionState.progress"))
-        assertTrue(holder.contains("resolveVideoDetailReturnMediaFrame("))
-        assertTrue(holder.contains(").coverAlpha"))
-        assertTrue(holder.contains(").playerAlpha"))
+        // 进度以命名参数下发到布局，不再在 holder 里另存一份 val。
+        assertTrue(holder.contains("detailTransitionProgress = transitionState.progress"))
         assertTrue(holder.contains("resolveVideoDetailReturnContentAlpha("))
+        // 返回媒体帧的 alpha 计算已下沉到 ReturnMediaLayout / PhoneInlineLayout。
+        assertTrue(returnMedia.contains("resolveVideoDetailReturnMediaFrame("))
+        assertTrue(returnMedia.contains(".coverAlpha"))
+        assertTrue(inlineLayout.contains(".playerAlpha"))
         assertTrue(content.contains("transitionState.routeSheetFrameProvider"))
     }
 
@@ -181,7 +197,9 @@ class VideoDetailScreenMethodSizeStructureTest {
         assertTrue(adapter.lineSequence().count() <= 350)
         assertTrue(adapter.contains("getQualitySwitchFailureDialogEnabled(context)"))
         assertTrue(adapter.contains("getDanmakuBlockRulesRaw(context, activeDanmakuScope)"))
-        assertTrue(adapter.contains("LaunchedEffect(danmakuManager, viewModel)"))
+        // 弹幕点击监听按菜单可见性分键，避免菜单状态变化就重建整段监听。
+        assertTrue(adapter.contains("LaunchedEffect(danmakuManager, selectedDanmakuMenu.visible)"))
+        assertTrue(adapter.contains("LaunchedEffect(danmakuManager, selectedDanmakuMenu,"))
         assertFalse(holder.contains("getQualitySwitchFailureDialogEnabled(context)"))
         assertFalse(holder.contains("getDanmakuBlockRulesRaw(context, activeDanmakuScope)"))
         assertFalse(holder.contains("setOnDanmakuClickListener"))

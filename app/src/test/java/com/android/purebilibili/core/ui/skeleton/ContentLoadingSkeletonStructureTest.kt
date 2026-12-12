@@ -25,7 +25,8 @@ class ContentLoadingSkeletonStructureTest {
         assertTrue(source.contains("fun TrendingListSkeleton("))
         assertTrue(source.contains("rememberContentSkeletonPulseState("))
         // Sweep progress stays in the shared State and is consumed by draw helpers.
-        assertTrue(source.contains("rememberSkeletonSweepState()"))
+        // 0.13 起调用方可以按需关闭扫光：带参调用（animated = ...），不再有无参形式。
+        assertTrue(source.contains("rememberSkeletonSweepState("))
         assertTrue(source.contains("colorProvider.skeletonBrush(size)"))
         assertFalse(source.contains("fun rememberContentSkeletonPulse(): Float"))
         assertFalse(source.contains("shimmerEffect()"))
@@ -73,17 +74,25 @@ class ContentLoadingSkeletonStructureTest {
 
     @Test
     fun searchScreen_usesSkeletonInsteadOfThemeLoadingForResults() {
-        val source = loadSource(
+        val screen = loadSource(
             "app/src/main/java/com/android/purebilibili/feature/search/SearchScreen.kt"
         )
-        assertTrue(source.contains("SearchResultBodyMode.LOADING"))
-        assertTrue(
-            source.contains("ContentVideoGridSkeletonFixedColumns(") ||
-                source.contains("ContentVideoGridSkeleton(")
+        // 结果体与状态判定已拆到独立文件：SearchScreen 只负责接线，
+        // LOADING 分支与骨架选择在 SearchResultPageContent / SearchContentStatePolicy 内。
+        val pageContent = loadSource(
+            "app/src/main/java/com/android/purebilibili/feature/search/SearchResultPageContent.kt"
         )
-        assertTrue(source.contains("ContentMediaListSkeleton("))
-        assertFalse(source.contains("LoadingAnimation("))
-        assertFalse(source.contains("text = \"搜索中...\""))
+        val statePolicy = loadSource(
+            "app/src/main/java/com/android/purebilibili/feature/search/SearchContentStatePolicy.kt"
+        )
+
+        assertTrue(screen.contains("SearchResultPageContent("))
+        assertTrue(statePolicy.contains("SearchResultBodyMode.LOADING"))
+        assertTrue(pageContent.contains("SearchResultBodyMode.LOADING"))
+        assertTrue(pageContent.contains("ContentVideoGridSkeletonFixedColumns("))
+        assertTrue(pageContent.contains("ContentMediaListSkeleton("))
+        assertFalse(screen.contains("LoadingAnimation("))
+        assertFalse(screen.contains("text = \"搜索中...\""))
     }
 
     @Test
@@ -103,7 +112,8 @@ class ContentLoadingSkeletonStructureTest {
 
         assertTrue(category.contains("ContentVideoGridSkeletonFixedColumns("))
         assertTrue(partition.contains("ContentMediaListSkeleton("))
-        assertTrue(watchLater.contains("ContentMediaListSkeleton("))
+        // 稍后看首屏改用与真实卡片同形的 PersonalMediaCardSkeleton（渐变扫光关闭时静态色块）。
+        assertTrue(watchLater.contains("PersonalMediaCardSkeleton("))
         assertTrue(liveSearch.contains("ContentVideoGridSkeletonFixedColumns("))
         assertTrue(liveSearch.contains("ContentMediaListSkeleton("))
     }

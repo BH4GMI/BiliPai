@@ -339,6 +339,7 @@
     <string name="w16b_oss_color_pick">Compose 颜色选择器</string>
     <string name="w16b_oss_rich_ed">富文本编辑能力</string>
     <string name="w16b_oss_lottie_cmp">矢量动画库</string>
+    <string name="w16b_oss_backdrop">Miuix Blur 的 Backdrop 合成层，提供跨组件背景采样、模糊与折射能力</string>
     <string name="w16b_oss_haze">毛玻璃效果</string>
     <string name="w16b_oss_cupertino">Compose Cupertino 组件与图标</string>
     <string name="w16b_oss_bbplayer">多来源歌词匹配与播放器交互实现参考</string>

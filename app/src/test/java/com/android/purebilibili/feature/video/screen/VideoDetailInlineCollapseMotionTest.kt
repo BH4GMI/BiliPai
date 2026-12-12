@@ -11,6 +11,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.android.purebilibili.feature.video.policy.VideoDetailScrollUpdate
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -66,6 +67,11 @@ class VideoDetailInlineCollapseMotionTest {
         val clock = BroadcastFrameClock()
         val recomposer = Recomposer(coroutineContext + clock)
         val composition = Composition(UnitApplier(), recomposer)
+        // Recomposer 必须真正运行：setContent 只做首次组合，LaunchedEffect 的副作用
+        // 由 runRecomposeAndApplyChanges() 应用。缺了它，动画协程永远不会启动，
+        // 折叠高度就停在 snap 值（测试表现为「恢复无动画」）。该循环自身要求上下文里
+        // 存在 MonotonicFrameClock，因此必须显式把测试时钟作为 launch 的上下文元素。
+        val recomposeJob = launch(clock) { recomposer.runRecomposeAndApplyChanges() }
         val state = InlinePortraitPlayerCollapseState()
         lateinit var motion: InlinePlayerCollapseMotion
         try {
@@ -87,6 +93,7 @@ class VideoDetailInlineCollapseMotionTest {
             block(state, motion, clock)
         } finally {
             composition.dispose()
+            recomposeJob.cancel()
             recomposer.cancel()
         }
     }

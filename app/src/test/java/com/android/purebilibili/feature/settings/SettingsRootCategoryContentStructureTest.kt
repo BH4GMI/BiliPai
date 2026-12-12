@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.settings
 
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -16,17 +17,9 @@ class SettingsRootCategoryContentStructureTest {
 
         assertTrue(source.contains("internal data class SettingsRootCategoryActions("))
         assertTrue(source.contains("internal data class SettingsRootCategoryState("))
-        assertTrue(
-            source.contains(
-                """
-                internal fun SettingsRootCategoryContent(
-                    category: SettingsRootCategory,
-                    actions: SettingsRootCategoryActions,
-                    state: SettingsRootCategoryState
-                )
-                """.trimIndent()
-            )
-        )
+        assertTrue(source.contains("internal fun SettingsRootCategoryContent("))
+        assertTrue(source.contains("category: SettingsRootCategory,"))
+        assertTrue(source.contains("state: SettingsRootCategoryState,"))
     }
 
     @Test
@@ -54,11 +47,16 @@ class SettingsRootCategoryContentStructureTest {
             File("src/main/java/com/android/purebilibili/feature/settings/ui/SettingsSections.kt")
         ).first { it.exists() }.readText().replace("\r\n", "\n")
 
-        assertTrue(source.contains("SettingsSearchFocusIds.PLAYBACK_DECODER"))
         assertTrue(source.contains("SettingsSearchFocusIds.BOTTOM_BAR_START"))
         assertTrue(source.contains("SettingsSearchFocusIds.PLAYBACK_COMMENTS"))
         assertTrue(source.contains("SettingsSearchFocusIds.PLAYBACK_FULLSCREEN"))
         assertTrue(source.contains("SettingsSearchFocusIds.PLAYBACK_DEBUG"))
+        // 解码入口已收口到播放设置目录，focusId 仍由目录条目声明。
+        val directorySource = listOf(
+            File("app/src/main/java/com/android/purebilibili/feature/settings/PlaybackSettingDirectory.kt"),
+            File("src/main/java/com/android/purebilibili/feature/settings/PlaybackSettingDirectory.kt"),
+        ).first { it.exists() }.readText().replace("\r\n", "\n")
+        assertTrue(directorySource.contains("SettingsSearchFocusIds.PLAYBACK_DECODER"))
     }
 
     @Test
@@ -73,11 +71,11 @@ class SettingsRootCategoryContentStructureTest {
             .substringBefore("@Composable\nprivate fun FeedDynamicTabVisibilityItem(")
 
         assertTrue(feedApiBlock.contains("SettingSwitchItem("))
-        assertTrue(feedApiBlock.contains("SettingSliderItem("))
+        assertTrue(feedApiBlock.contains("SettingsSingleChoicePreference("))
         assertTrue(feedApiBlock.contains("SettingsAdaptiveDivider()"))
-        assertTrue(feedApiBlock.contains("浏览动态时收起顶部栏"))
+        assertTrue(feedApiBlock.contains("settingItemTitle(\"home.dynamic_top_bar_collapse_on_scroll\")"))
         assertTrue(feedApiBlock.contains("dynamicTopBarCollapseOnScroll"))
-        assertTrue(feedApiBlock.contains("动态详情图片展示"))
+        assertTrue(feedApiBlock.contains("R.string.feed_dynamic_detail_image_title"))
         assertTrue(feedApiBlock.contains("dynamicDetailImageLayout"))
         assertFalse(feedApiBlock.contains("private fun FeedSwitchItem("))
     }
@@ -113,7 +111,9 @@ class SettingsRootCategoryContentStructureTest {
         assertTrue(contentBlock.contains("SettingsRootCategoryEntranceSection {"))
         assertTrue(
             contentBlock.indexOf("SettingsRootCategoryEntranceSection {") <
-                contentBlock.indexOf("SettingsDetailGroup(title = \"动效\")")
+                contentBlock.indexOf(
+                    "SettingsDetailGroup(title = stringResource(R.string.settings_group_display_style))"
+                )
         )
     }
 
@@ -215,9 +215,9 @@ class SettingsRootCategoryContentStructureTest {
             File("src/main/java/com/android/purebilibili/feature/settings/screen/SettingsSearchScreen.kt")
         ).first { it.exists() }.readText().replace("\r\n", "\n")
 
-        assertTrue(source.contains("SettingsSearchFocusController.submit(result.target, result.focusId)"))
+        assertTrue(source.contains("SettingsSearchFocusController.submit("))
         assertTrue(
-            source.indexOf("SettingsSearchFocusController.submit(result.target, result.focusId)") <
+            source.indexOf("SettingsSearchFocusController.submit(") <
                 source.indexOf("onSearchResultClick(result)")
         )
     }
@@ -229,11 +229,11 @@ class SettingsRootCategoryContentStructureTest {
             File("src/main/java/com/android/purebilibili/feature/settings/screen/SettingsTabletShell.kt")
         ).first { it.exists() }.readText().replace("\r\n", "\n")
 
-        assertTrue(source.contains("SettingsHomeSearchEntry(onClick = onSearchOpen)"))
-        assertTrue(source.contains("NavigationDrawerItem("))
-        assertTrue(source.contains("text = category.subtitle"))
+        assertTrue(source.contains("SettingsHomeSearchEntry("))
+        assertTrue(source.contains("AppNavigationDrawerItem("))
+        assertTrue(source.contains("stringResource(category.subtitleResource())"))
         assertTrue(source.contains("rightPane()"))
-        assertTrue(source.contains("if (selectedCategory == null) emptyDetailPane() else detailPane()"))
+        assertTrue(source.contains("if (!isDetailActive) emptyDetailPane() else detailPane()"))
         assertTrue(source.contains("text = stringResource(R.string.settings_tablet_select_category_title)"))
         assertTrue(source.contains("AppTopBar("))
         assertTrue(source.contains(".padding(horizontal = layoutPolicy.detailPanePaddingDp.dp)"))
@@ -252,18 +252,18 @@ class SettingsRootCategoryContentStructureTest {
 
         assertTrue(shellSource.contains("resolveSettingsCategoryNavKey(category)"))
         assertFalse(shellSource.contains("BiliPaiNavKey.SettingsCategory(category)"))
-        assertTrue(navigationSource.contains("pushNavigation3Key(resolveSettingsCategoryNavKey(category))"))
+        // 分类单入口直达由 shell 解析最终键，AppNavigation 对 SettingsCategory 统一走 push/replace 分发。
+        assertTrue(navigationSource.contains("is BiliPaiNavKey.SettingsCategory -> pushOrReplaceSettingsCategoryNavKey("))
         assertFalse(navigationSource.contains("resolveSettingsCategoryDirectTargetKey(category)"))
     }
 
     @Test
     fun appNavigation_wrapsSettingsSubtreeRoutesWithTabletShell() {
         val source = listOf(
-            File("app/src/main/java/com/android/purebilibili/navigation/AppNavigation.kt"),
-            File("src/main/java/com/android/purebilibili/navigation/AppNavigation.kt")
+            File("app/src/main/java/com/android/purebilibili/navigation/AppNavigationSettingsDestinations.kt"),
+            File("src/main/java/com/android/purebilibili/navigation/AppNavigationSettingsDestinations.kt"),
         ).first { it.exists() }.readText().replace("\r\n", "\n")
 
-        assertTrue(source.contains("fun SettingsTabletEntry(content: @Composable () -> Unit)"))
         assertTrue(source.contains("SettingsTabletNavEntryShell("))
         assertTrue(source.contains("forceSinglePaneContent = true"))
         listOf(
@@ -275,8 +275,8 @@ class SettingsRootCategoryContentStructureTest {
         ).forEach { marker ->
             val block = source.substringAfter(marker)
             assertTrue(
-                block.contains("SettingsTabletEntry {"),
-                "Expected SettingsTabletEntry wrapper after $marker"
+                block.contains("SettingsTabletNavEntryShell("),
+                "Expected SettingsTabletNavEntryShell wrapper after $marker"
             )
         }
     }
@@ -302,9 +302,11 @@ class SettingsRootCategoryContentStructureTest {
 
         val aboutBlock = source
             .substringAfter("SettingsRootCategory.SYSTEM_ABOUT -> {")
-            .substringBefore("@Composable\nfun SupportToolsSection(")
+            .substringBefore("SettingsRootCategory.GAMEPAD_CONTROL -> {")
 
-        assertTrue(aboutBlock.indexOf("AboutSection(") < aboutBlock.indexOf("ReleaseChannelPinnedCard("))
+        // 关于页总览已拆到独立组件，分类内容只负责编排。
+        assertTrue(aboutBlock.contains("SettingsAboutCategoryContent("))
+        assertFalse(aboutBlock.contains("ReleaseChannelPinnedCard("))
         assertFalse(aboutBlock.contains("FollowAuthorSection("))
     }
 
@@ -317,10 +319,11 @@ class SettingsRootCategoryContentStructureTest {
 
         val aboutSectionBlock = source
             .substringAfter("fun AboutSection(")
-            .substringBefore("@Composable\nprivate fun AboutProjectOverviewCard(")
+            .substringBefore("@Composable\nprivate fun AppUpdateMirrorPreferences(")
 
-        assertTrue(aboutSectionBlock.contains("AboutProjectOverviewCard(versionName = versionName)"))
-        assertTrue(aboutSectionBlock.indexOf("AboutProjectOverviewCard(") < aboutSectionBlock.indexOf("SettingsCardGroup {"))
+        assertTrue(aboutSectionBlock.contains("MiuixAboutOverview("))
+        assertTrue(aboutSectionBlock.contains("MaterialAboutOverview("))
+        assertTrue(aboutSectionBlock.indexOf("MiuixAboutOverview(") < aboutSectionBlock.indexOf("SettingsCardGroup {"))
         assertTrue(source.contains("internal val AboutDevelopers = listOf("))
         assertTrue(source.contains("AboutDeveloper(\"jay3-yy\", \"jay3-yy\", R.drawable.avatar_jay3_yy)"))
         assertTrue(source.contains("name = \"Piracola\""))
@@ -342,35 +345,33 @@ class SettingsRootCategoryContentStructureTest {
             File("app/src/main/java/com/android/purebilibili/feature/settings/ui/SettingsSections.kt"),
             File("src/main/java/com/android/purebilibili/feature/settings/ui/SettingsSections.kt")
         ).first { it.exists() }.readText().replace("\r\n", "\n")
+        val miuixAbout = listOf(
+            File("app/src/main/java/com/android/purebilibili/feature/settings/ui/MiuixAboutContent.kt"),
+            File("src/main/java/com/android/purebilibili/feature/settings/ui/MiuixAboutContent.kt")
+        ).first { it.exists() }.readText().replace("\r\n", "\n")
 
         val developerBlock = source
             .substringAfter("internal data class AboutDeveloper(")
             .substringBefore("// 名单依据仓库的 GitHub 贡献记录维护")
-        val overviewBlock = source
-            .substringAfter("private fun AboutProjectOverviewCard(")
-            .substringBefore("@Composable\nprivate fun AboutDeveloperItem(")
-        val itemBlock = source
-            .substringAfter("private fun AboutDeveloperItem(")
+        val itemBlock = SourceTextAssertions.slice(
+            source,
+            "internal fun AboutDeveloperItem(",
+            "TextOverflow.Ellipsis",
+        )
 
         assertTrue(developerBlock.contains("val githubLogin: String"))
         assertTrue(developerBlock.contains("val avatarResId: Int?"))
         assertTrue(developerBlock.contains("\"https://github.com/${'$'}githubLogin\""))
         assertTrue(developerBlock.contains("val avatarUrl: String?"))
         assertTrue(source.contains("https://avatars.githubusercontent.com/u/114979598?v=4"))
-        assertTrue(overviewBlock.contains("text = \"开发者\""))
-        assertFalse(overviewBlock.contains("其他贡献者"))
-        assertFalse(overviewBlock.contains("顺手"))
-        assertTrue(overviewBlock.contains("remember { AboutSlogans.random() }"))
-        assertTrue(source.contains("删繁留简见初心"))
-        assertTrue(source.contains("广告退场方显净"))
-        assertTrue(source.contains("弱水三千凡君取"))
-        assertFalse(source.contains("主题:"))
-        assertTrue(overviewBlock.contains("FlowRow("))
-        assertFalse(overviewBlock.contains("horizontalScroll("))
+        // 关于页总览拆到 MiuixAboutContent，标题改用资源 id。
+        assertTrue(miuixAbout.contains("R.string.w16b_about_developers"))
+        assertTrue(miuixAbout.contains("R.string.w16b_about_other_contribs"))
+        assertTrue(miuixAbout.contains("LazyRow("))
         assertTrue(itemBlock.contains("LocalUriHandler.current"))
-        assertTrue(itemBlock.contains("uriHandler.openUri(contributor.profileUrl)"))
+        assertTrue(itemBlock.contains("uriHandler.openUri(developer.profileUrl)"))
         assertTrue(itemBlock.contains("Box("))
-        assertTrue(itemBlock.contains("AsyncImage("))
+        assertTrue(itemBlock.contains("PageAwareAsyncImage("))
         assertTrue(itemBlock.contains("model = avatarUrl"))
         assertTrue(itemBlock.contains("painterResource(id = avatarResId)"))
         assertTrue(itemBlock.contains("contentScale = ContentScale.Crop"))
@@ -415,17 +416,31 @@ class SettingsRootCategoryContentStructureTest {
 
     @Test
     fun aboutProjectOverview_usesRasterLauncherAssetForComposePainter() {
-        val source = listOf(
-            File("app/src/main/java/com/android/purebilibili/feature/settings/ui/SettingsSections.kt"),
-            File("src/main/java/com/android/purebilibili/feature/settings/ui/SettingsSections.kt")
+        val miuixAbout = listOf(
+            File("app/src/main/java/com/android/purebilibili/feature/settings/ui/MiuixAboutContent.kt"),
+            File("src/main/java/com/android/purebilibili/feature/settings/ui/MiuixAboutContent.kt")
+        ).first { it.exists() }.readText().replace("\r\n", "\n")
+        val materialAbout = listOf(
+            File("app/src/main/java/com/android/purebilibili/feature/settings/ui/MaterialAboutContent.kt"),
+            File("src/main/java/com/android/purebilibili/feature/settings/ui/MaterialAboutContent.kt")
         ).first { it.exists() }.readText().replace("\r\n", "\n")
 
-        val overviewBlock = source
-            .substringAfter("private fun AboutProjectOverviewCard(")
-            .substringBefore("@Composable\nprivate fun ContributorAvatarRow(")
+        val miuixOverview = SourceTextAssertions.slice(
+            miuixAbout,
+            "internal fun MiuixAboutOverview(",
+            "@Composable\ninternal fun AboutDevelopersSection(",
+        )
+        val materialOverview = SourceTextAssertions.slice(
+            materialAbout,
+            "internal fun MaterialAboutOverview(",
+            "AboutDevelopersSection(modifier = Modifier.fillMaxWidth())",
+        )
 
-        assertFalse(overviewBlock.contains("R.mipmap.ic_launcher_bilipai)"))
-        assertTrue(overviewBlock.contains("R.mipmap.ic_launcher_bilipai_foreground"))
+        assertFalse(miuixOverview.contains("R.mipmap.ic_launcher_bilipai)"))
+        assertTrue(miuixOverview.contains("PageAwareAsyncImage("))
+        assertTrue(miuixOverview.contains("model = appIconRes"))
+        assertTrue(materialOverview.contains("PageAwareAsyncImage("))
+        assertTrue(materialOverview.contains("model = appIconRes"))
     }
 
     @Test
@@ -437,7 +452,7 @@ class SettingsRootCategoryContentStructureTest {
 
         val aboutSectionBlock = source
             .substringAfter("fun AboutSection(")
-            .substringBefore("@Composable\nfun CheckUpdateSection(")
+            .substringBefore("@Composable\nprivate fun AppUpdateMirrorPreferences(")
 
         assertFalse(aboutSectionBlock.contains("title = \"发布渠道声明\""))
         assertFalse(aboutSectionBlock.contains("SettingsSearchTarget.DISCLAIMER"))
@@ -450,7 +465,7 @@ class SettingsRootCategoryContentStructureTest {
             File("src/main/java/com/android/purebilibili/feature/settings/screen/SettingsTabletShell.kt")
         ).first { it.exists() }.readText().replace("\r\n", "\n")
 
-        assertTrue(source.contains("text = category.subtitle"))
+        assertTrue(source.contains("stringResource(category.subtitleResource())"))
     }
 
     @Test

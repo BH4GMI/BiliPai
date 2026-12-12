@@ -54,7 +54,6 @@ import com.android.purebilibili.core.ui.components.AppText
 import com.android.purebilibili.core.util.HapticType
 import com.android.purebilibili.core.util.rememberHapticFeedback
 import kotlinx.coroutines.delay
-import kotlin.math.abs
 
 internal fun resolveImagePreviewThumbnailScrubIndex(
     pointerX: Float,
@@ -70,8 +69,9 @@ internal fun resolveImagePreviewThumbnailScrubIndex(
         var nearestIndex = 0
         var nearestDistance = Float.MAX_VALUE
         itemHorizontalBounds.forEachIndexed { index, (start, end) ->
-            val center = (start + end) * 0.5f
-            val distance = abs(pointerX - center)
+            // Measure the distance to the thumbnail interval, not its center: wide (selected)
+            // thumbnails otherwise steal pointers that clearly belong to a narrower neighbour.
+            val distance = maxOf(start - pointerX, pointerX - end, 0f)
             if (distance < nearestDistance) {
                 nearestDistance = distance
                 nearestIndex = index

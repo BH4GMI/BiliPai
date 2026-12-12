@@ -1,6 +1,7 @@
 // 文件路径: feature/dynamic/components/DynamicTopBar.kt
 package com.android.purebilibili.feature.dynamic.components
 
+import com.android.purebilibili.core.ui.AppChromeSizeTokens
 import com.android.purebilibili.core.ui.AppContentColors
 import com.android.purebilibili.core.ui.components.AppThemeAdaptiveTabRow
 import com.android.purebilibili.core.ui.components.AppSegmentOption
@@ -250,7 +251,10 @@ fun DynamicTopBarWithTabs(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (onFilterClick != null) {
-                            AppIconButton(onClick = onFilterClick) {
+                            AppIconButton(
+                                onClick = onFilterClick,
+                                modifier = Modifier.size(AppChromeSizeTokens.MinimumTouchTarget),
+                            ) {
                                 AppIcon(
                                     imageVector = Icons.Outlined.FilterList,
                                     contentDescription = stringResource(R.string.w11_dynamic_filter),

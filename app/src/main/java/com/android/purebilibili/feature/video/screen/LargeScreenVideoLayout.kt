@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.android.purebilibili.core.ui.LocalAppThemeConfig
 import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.store.TabletSecondaryDefaultTab
@@ -86,6 +85,7 @@ import com.android.purebilibili.R
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun LargeScreenVideoLayout(
+    displayState: VideoDetailLargeScreenDisplayState,
     windowWidthDp: Float,
     windowHeightDp: Float,
     playerState: VideoPlayerState,
@@ -159,9 +159,7 @@ internal fun LargeScreenVideoLayout(
     } else Modifier
         val danmakuChrome = rememberTabletDanmakuChromeState(danmakuManager)
         val context = LocalContext.current
-        val secondaryDefaultTab by SettingsManager
-            .getTabletSecondaryDefaultTab(context)
-            .collectAsStateWithLifecycle(initialValue = TabletSecondaryDefaultTab.RELATED)
+        val secondaryDefaultTab = displayState.secondaryDefaultTab
         // 竖屏舞台（Split）里简介在侧栏 tab 中，互动操作固定在画面右缘的竖向 dock；
         // 评论按钮把侧栏 pager 切到评论 tab，分享复用详情页的分享面板。
         var requestedSideTabName by rememberSaveable(bvid) { mutableStateOf<String?>(null) }
@@ -189,9 +187,7 @@ internal fun LargeScreenVideoLayout(
             )
         }
         val companionPane = LocalVideoCompanionPane.current
-        val theaterModePreferred by SettingsManager
-            .getTabletTheaterModeEnabled(context)
-            .collectAsStateWithLifecycle(initialValue = false)
+        val theaterModePreferred = displayState.theaterModePreferred
         val theaterScope = rememberCoroutineScope()
         var theaterSideCurtainOpen by rememberSaveable(bvid) { mutableStateOf(false) }
         val canUseTheater = !companionPane && resolveLargeScreenTheaterAvailable(
@@ -326,6 +322,7 @@ internal fun LargeScreenVideoLayout(
             ) {
                 if (success != null) {
                     TabletVideoInfoPane(
+                        displayState = displayState,
                         currentPositionMsProvider = { playerState.player.currentPosition },
                         success = success,
                         engagementState = engagementState,
@@ -376,6 +373,7 @@ internal fun LargeScreenVideoLayout(
                 ) {
                     if (success != null) {
                         TabletSecondaryContent(
+                            displayState = displayState,
                             success = success,
                             commentStateHandle = commentStateHandle,
                             subReplyStateHandle = subReplyStateHandle,

@@ -7,7 +7,6 @@ import com.android.purebilibili.core.store.home.HomeSettingsStore
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 class HomeSettingsStoreParityTest {
 
@@ -47,7 +46,8 @@ class HomeSettingsStoreParityTest {
         assertEquals(HomeWallpaperEffectScope.GLOBAL, result.homeWallpaperEffectScope)
         assertFalse(result.showHomeUpBadges)
         assertFalse(result.showHomeUpAvatars)
-        assertTrue(result.showHomePublishTime)
+        // R04：首页卡片默认不显示发布日期。
+        assertFalse(result.showHomePublishTime)
         assertEquals(HomeDurationStyle.OUTSIDE_COVER, result.homeDurationStyle)
     }
 

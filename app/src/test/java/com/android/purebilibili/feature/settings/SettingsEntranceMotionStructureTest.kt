@@ -1,47 +1,52 @@
 package com.android.purebilibili.feature.settings
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
-import kotlin.test.assertTrue
 
 class SettingsEntranceMotionStructureTest {
 
     @Test
     fun bottomPagerHostBypassesSettingsRootEntrance() {
-        val navigationSource = source("app/src/main/java/com/android/purebilibili/navigation/AppNavigation.kt")
+        val navigationSource = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/navigation/AppNavigation.kt",
+        )
+        val destinationsSource = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/navigation/AppNavigationSettingsDestinations.kt",
+        )
 
-        assertTrue(navigationSource.contains("isBottomPagerHosted = true"))
-        assertTrue(navigationSource.contains("rootEntranceEnabled = !isBottomPagerHosted"))
+        SourceTextAssertions.assertContains(navigationSource, "isBottomPagerHosted = true")
+        SourceTextAssertions.assertContains(destinationsSource, "rootEntranceEnabled = !isBottomPagerHosted")
     }
 
     @Test
     fun settingsRootWaitsForNavigationAndBypassesGroupWhenDisabled() {
-        val settingsSource = source(
-            "app/src/main/java/com/android/purebilibili/feature/settings/screen/SettingsScreen.kt"
+        val settingsSource = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/settings/screen/SettingsScreen.kt",
         )
 
-        assertTrue(settingsSource.contains("LocalAnimatedVisibilityScope.current?.transition?.isRunning == true"))
-        assertTrue(settingsSource.contains("EntranceGroup(startWhen = rootEntranceStartWhen)"))
-        assertTrue(settingsSource.contains("if (rootEntranceEnabled)"))
-        assertTrue(settingsSource.contains("else {\n            SettingsRootContent()"))
+        SourceTextAssertions.assertContains(settingsSource, "shouldStartSettingsEntrance(")
+        SourceTextAssertions.assertContains(settingsSource, "entranceEnabled = rootEntranceEnabled")
+        SourceTextAssertions.assertContains(
+            settingsSource,
+            "navigationTransitionRunning = navigationTransitionRunning",
+        )
+        val entranceBranch = SourceTextAssertions.slice(
+            settingsSource,
+            "if (rootEntranceEnabled) {",
+            "val miuixAbout =",
+        )
+        SourceTextAssertions.assertContains(entranceBranch, "EntranceGroup(startWhen = rootEntranceStartWhen)")
+        SourceTextAssertions.assertContains(entranceBranch, "SettingsRootContent(")
     }
 
     @Test
     fun settingsSearchUsesSameNavigationGate() {
-        val searchSource = source(
-            "app/src/main/java/com/android/purebilibili/feature/settings/screen/SettingsSearchScreen.kt"
+        val searchSource = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/settings/screen/SettingsSearchScreen.kt",
         )
 
-        assertTrue(searchSource.contains("LocalAnimatedVisibilityScope.current?.transition?.isRunning == true"))
-        assertTrue(searchSource.contains("shouldStartSettingsEntrance("))
-        assertTrue(searchSource.contains("EntranceGroup(startWhen = rootEntranceStartWhen)"))
-    }
-
-    private fun source(path: String): String {
-        val normalizedPath = path.removePrefix("app/")
-        // 统一换行为 \n：Windows CRLF 检出会让多行子串匹配失效。
-        return listOf(File(path), File(normalizedPath)).first { it.exists() }
-            .readText()
-            .replace("\r\n", "\n")
+        SourceTextAssertions.assertContains(searchSource, "shouldStartSettingsEntrance(")
+        SourceTextAssertions.assertContains(searchSource, "navigationTransitionRunning = navigationTransitionRunning")
+        SourceTextAssertions.assertContains(searchSource, "EntranceGroup(startWhen = rootEntranceStartWhen)")
     }
 }

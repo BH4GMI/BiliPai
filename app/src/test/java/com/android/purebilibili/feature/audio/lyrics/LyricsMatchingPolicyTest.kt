@@ -83,7 +83,7 @@ class LyricsMatchingPolicyTest {
     }
 
     @Test
-    fun `quoted song and performer are extracted from noisy video title`() {
+    fun `quoted song and performer are ranked but a live version is not auto adopted`() {
         val noisyVideo = LyricQuery(
             title = "【4K修复】超甜！周杰伦《可爱女人》官方现场版",
             artist = "zyl2012_音乐无限",
@@ -97,7 +97,10 @@ class LyricsMatchingPolicyTest {
             durationMs = 215_000L
         )
 
-        assertEquals(candidate, selectBestLyricCandidate(noisyVideo, listOf(candidate)))
+        // Auto adoption requires matching version markers; the studio candidate still stays
+        // in the presented candidate list so the user can pick it manually.
+        assertNull(selectBestLyricCandidate(noisyVideo, listOf(candidate)))
+        assertEquals(listOf(candidate), rankLyricCandidates(noisyVideo, listOf(candidate)))
     }
 
     @Test
@@ -115,7 +118,9 @@ class LyricsMatchingPolicyTest {
             durationMs = 184_000L
         )
 
-        assertEquals(candidate, selectBestLyricCandidate(noisyQuery, listOf(candidate)))
+        // Ranking tolerates the version suffix, but automatic adoption does not cross versions.
+        assertEquals(listOf(candidate), rankLyricCandidates(noisyQuery, listOf(candidate)))
+        assertNull(selectBestLyricCandidate(noisyQuery, listOf(candidate)))
     }
 
     @Test
@@ -128,7 +133,9 @@ class LyricsMatchingPolicyTest {
             durationMs = 276_000L
         )
 
-        assertEquals(candidate, selectBestLyricCandidate(query, listOf(candidate)))
+        // Candidate ranking tolerates ±30s for strong metadata; automatic adoption stays at ±8s.
+        assertEquals(listOf(candidate), rankLyricCandidates(query, listOf(candidate)))
+        assertNull(selectBestLyricCandidate(query, listOf(candidate)))
     }
 
     @Test

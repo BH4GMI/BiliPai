@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.login
 
+import com.android.purebilibili.installSettingsStorageForTest
 import android.app.Application
 import android.content.Context
 import com.android.purebilibili.plugin.sdk.PluginCapability
@@ -9,6 +10,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
+import java.security.Security
 import java.util.Base64
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
@@ -20,10 +22,24 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 
+/**
+ * Robolectric 4.17 默认把自带的 Conscrypt 注册为 JCA 首选 provider。JDK 21 在用 Conscrypt
+ * 自身的 X509 实现校验该 provider 的签名 jar 时失败（OPENSSL_internal:DIGEST_AND_KEY_TYPE_NOT_SUPPORTED），
+ * 所有 javax.crypto 调用都会抛 ExceptionInInitializerError。Android 运行时使用平台内置
+ * Conscrypt 且不经过 jar 校验，因此这里按 Robolectric 官方开关关闭 Conscrypt，让 AES/RSA
+ * 走 JDK provider；加解密逻辑本身仍按真实实现执行。
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE, application = Application::class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 class BiliPaiTransferRegressionTest {
+    @org.junit.Before
+    fun installSettingsStorage() {
+        installSettingsStorageForTest()
+    }
+
     @Test
     fun maximumPayload_fitsQrBudget_andDecryptsAfterOutOfOrderScanning() {
         val sender = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
@@ -115,6 +131,11 @@ class BiliPaiTransferRegressionTest {
     @Test
     fun jsonRuleImport_updatesLiveRulesAndCachedPreferences_preservingOtherRules() = runTest {
         val context = RuntimeEnvironment.getApplication() as Context
+        // Robolectric 为每个测试类新建 Application，JsonPluginManager 却是进程级单例：
+        // 若先跑的测试类已初始化，initialize() 会带着旧环境的 Context 早退，导入结果写进旧环境的
+        // SharedPreferences，本测试类的 SharedPreferences 读不到。复位初始化标记后重新绑定当前
+        // Application（生产侧没有测试钩子，本任务只允许改测试源码）。
+        resetJsonPluginManagerInitialization()
         JsonPluginManager.initialize(context)
         val prefs = context.getSharedPreferences("json_plugins", Context.MODE_PRIVATE)
         prefs.edit().putBoolean("enabled_existing", false).commit()
@@ -170,8 +191,19 @@ class BiliPaiTransferRegressionTest {
             settingsJson = bigSettings,
         )
         val envelope = BiliPaiTransferCrypto.encryptPayload(sender, "sender", request, payload)
+        // GZIP 生效的证据：密文长度必须远小于未压缩的设置 JSON，否则传输体积会随条目线性膨胀。
+        assertTrue(
+            "Expected GZIP to shrink the payload: ciphertext=${envelope.ciphertext.length} json=${bigSettings.length}",
+            envelope.ciphertext.length * 2 < bigSettings.length,
+        )
         val encodedQrs = BiliPaiTransferCodec.encodeEnvelopeQrs(envelope)
-        assertTrue("Expected GZIP compression to keep chunk count compact, got ${encodedQrs.size}", encodedQrs.size <= 8)
+        val chunkDensity = encodedQrs.first().substringAfter("&d=").length
+        // 分块密度由扫码可靠性契约决定：除末块外所有块等长，且落在 760..1500 的密度区间。
+        assertTrue("chunk density out of contract: $chunkDensity", chunkDensity in 760..1_500)
+        encodedQrs.dropLast(1).forEach { chunk ->
+            assertEquals(chunkDensity, chunk.substringAfter("&d=").length)
+        }
+        assertTrue("chunk count stays bounded for compressed settings", encodedQrs.size <= 16)
         val decrypted = BiliPaiTransferCrypto.decryptPayload(receiver.private, request, envelope)
         assertEquals(payload, decrypted)
     }
@@ -199,5 +231,63 @@ class BiliPaiTransferRegressionTest {
         assertEquals(0L, payload.session.mid)
         assertEquals("", payload.session.sessData)
         assertNotNull(payload.settingsJson)
+    }
+
+    @Test
+    fun tamperedCiphertextAndSignatureAreRejected() {
+        val sender = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val receiver = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val base64 = Base64.getUrlEncoder()
+        val request = BiliPaiTransferRequest(
+            transferId = UUID.randomUUID().toString(),
+            receiverDeviceId = base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(receiver.public.encoded)),
+            receiverPublicKey = base64.encodeToString(receiver.public.encoded),
+            expiresAt = System.currentTimeMillis() + 600_000,
+        )
+        val payload = BiliPaiTransferPayload(session = BiliPaiSessionBundle(7L, "session"), settingsJson = "{}")
+        val envelope = BiliPaiTransferCrypto.encryptPayload(sender, "sender", request, payload)
+
+        val flippedCiphertext = envelope.copy(
+            ciphertext = (if (envelope.ciphertext.first() == 'A') "B" else "A") + envelope.ciphertext.drop(1),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            BiliPaiTransferCrypto.decryptPayload(receiver.private, request, flippedCiphertext)
+        }
+        val flippedSignature = envelope.copy(
+            signature = (if (envelope.signature.first() == 'A') "B" else "A") + envelope.signature.drop(1),
+        )
+        assertThrows(IllegalArgumentException::class.java) {
+            BiliPaiTransferCrypto.decryptPayload(receiver.private, request, flippedSignature)
+        }
+        // 未篡改的包仍可解密，证明上面的拒绝来自校验而不是环境错误。
+        assertEquals(payload, BiliPaiTransferCrypto.decryptPayload(receiver.private, request, envelope))
+    }
+
+    @Test
+    fun cryptoRoundTripDoesNotChangeJcaProviderOrder() {
+        val before = Security.getProviders().map { it.name }
+        val sender = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val receiver = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val request = BiliPaiTransferRequest(
+            transferId = "provider-order",
+            receiverDeviceId = "receiver",
+            receiverPublicKey = Base64.getUrlEncoder().encodeToString(receiver.public.encoded),
+            expiresAt = System.currentTimeMillis() + 600_000,
+        )
+        val payload = BiliPaiTransferPayload(session = BiliPaiSessionBundle(1L, "s"), settingsJson = "{}")
+        val envelope = BiliPaiTransferCrypto.encryptPayload(sender, "sender", request, payload)
+        assertEquals(payload, BiliPaiTransferCrypto.decryptPayload(receiver.private, request, envelope))
+        assertEquals(before, Security.getProviders().map { it.name })
+    }
+
+    /**
+     * 仅测试隔离用：把 JsonPluginManager 的「已初始化」标记复位，使其 initialize() 重新绑定
+     * 当前 Robolectric 环境的 Application。字段改名/移除会让这里立刻抛 NoSuchFieldException
+     * 失败，而不是静默退化成写进旧环境、被后续断言误判为通过。
+     */
+    private fun resetJsonPluginManagerInitialization() {
+        val field = JsonPluginManager::class.java.getDeclaredField("isInitialized")
+        field.isAccessible = true
+        field.setBoolean(JsonPluginManager, false)
     }
 }

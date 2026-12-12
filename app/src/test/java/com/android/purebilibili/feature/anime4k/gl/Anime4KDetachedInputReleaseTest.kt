@@ -17,8 +17,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class Anime4KDetachedInputReleaseTest {
+    // 真实临时目录：relaxed mock 的 File.path 为 null，GlProgramBinaryCache 构造时会因
+    // File(parent, name) 读取 parent.path 抛 NPE；真机 cacheDir 恒为合法目录。
+    private val cacheDir = java.nio.file.Files.createTempDirectory("anime4k-cache").toFile()
+
     @AfterTest
-    fun tearDown() = unmockkAll()
+    fun tearDown() {
+        unmockkAll()
+        cacheDir.deleteRecursively()
+    }
 
     @Test
     fun skippedGlCleanupStillReleasesNativeInputExactlyOnceWithoutGles() {
@@ -28,6 +35,7 @@ class Anime4KDetachedInputReleaseTest {
         every { GLES20.glDeleteTextures(any(), any<IntArray>(), any()) } just Runs
         val context = mockk<Context>(relaxed = true)
         every { context.applicationContext } returns context
+        every { context.cacheDir } returns cacheDir
         val notifications = mutableListOf<android.view.Surface?>()
         val renderer = Anime4KPipelineRenderer(
             context, Anime4KConfig(), {}, notifications::add, {}, {},

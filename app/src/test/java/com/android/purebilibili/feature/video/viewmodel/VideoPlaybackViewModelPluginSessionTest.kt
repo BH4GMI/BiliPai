@@ -67,6 +67,103 @@ class VideoPlaybackViewModelPluginSessionTest {
             fixture.assertReleased(expectedPhase = SponsorContributionPhase.READY)
             assertEquals(2, fixture.definition.sessions.size)
             assertEquals(2L, fixture.definition.sessions.last().loadedCid)
+            assertEquals(1, fixture.definition.sessions.last().updates)
+        }
+    }
+
+    @Test fun pausedEventsReachBothPluginsAndResumeAtSamePosition() = runTest(dispatcher) {
+        withFixture { fixture ->
+            fixture.playing = false
+            fixture.loadPlayer()
+            fixture.owner.callPrivate("startPlaybackTasks")
+            runCurrent()
+            val second = Definition("second")
+            fixture.enabled.value += PluginInfo(second, true)
+            runCurrent()
+            val sessions = listOf(fixture.definition.sessions.single(), second.sessions.single())
+            fixture.notifyPlayerChanged()
+            runCurrent()
+            assertEquals(listOf(1, 1), sessions.map { it.updates })
+            assertEquals(0.65f, fixture.volume)
+            fixture.playing = true
+            fixture.notifyPlayerChanged()
+            runCurrent()
+            fixture.notifyPlayerChanged()
+            runCurrent()
+            assertEquals(listOf(2, 2), sessions.map { it.updates })
+            assertEquals(0f, fixture.volume)
+        }
+    }
+
+    @Test fun adjacentEpisodesWithAdsEachOwnTheirMute() = runTest(dispatcher) {
+        withFixture { fixture ->
+            fixture.loadPlayer()
+            fixture.owner.callPrivate("startPlaybackTasks")
+            runCurrent()
+            assertEquals(listOf(0f), fixture.volumeWrites)
+            fixture.definition.adCid = 2L
+            fixture.state.value = success(cid = 2L)
+            runCurrent()
+            assertEquals(listOf(0f, 0.65f, 0f), fixture.volumeWrites)
+            fixture.enabled.value = emptyList()
+            runCurrent()
+            assertEquals(listOf(0f, 0.65f, 0f, 0.65f), fixture.volumeWrites)
+        }
+    }
+
+    @Test fun explicitSeekInvalidatesSuspendedMute() = runTest(dispatcher) {
+        withFixture { fixture ->
+            fixture.loadPlayer()
+            val session = fixture.definition.sessions.single()
+            val late = CompletableDeferred<SkipAction>()
+            session.pendingAction = late
+            fixture.owner.callPrivate("startPlaybackTasks")
+            runCurrent()
+            fixture.position = 80_000L
+            fixture.owner.notifyPluginsOfExplicitSeek(fixture.position)
+            session.pendingAction = null
+            late.complete(SkipAction.Mute(60_000L, "late mute", showToast = false))
+            runCurrent()
+            assertTrue(fixture.volumeWrites.isEmpty())
+            assertEquals(0.65f, fixture.volume)
+        }
+    }
+
+    @Test fun endingOldSessionRestoresOnlyItsOwnPlayer() = runTest(dispatcher) {
+        withFixture { fixture ->
+            fixture.prepareMutedReview()
+            var otherVolume = 0.3f
+            val replacement = mockk<ExoPlayer>(relaxed = true)
+            every { replacement.volume } answers { otherVolume }
+            every { replacement.volume = any() } answers { otherVolume = firstArg() }
+            fixture.owner.setField("exoPlayer", replacement)
+            fixture.enabled.value = emptyList()
+            runCurrent()
+            assertEquals(0.3f, otherVolume)
+            assertEquals(listOf(0f, 0.65f), fixture.volumeWrites)
+            fixture.assertReleased()
+        }
+    }
+
+    @Test fun endingSessionRespectsVolumeChangedDuringMute() = runTest(dispatcher) {
+        withFixture { fixture ->
+            fixture.prepareMutedReview()
+            fixture.volume = 0.4f
+            fixture.enabled.value = emptyList()
+            runCurrent()
+            assertEquals(0.4f, fixture.volume)
+            assertEquals(listOf(0f), fixture.volumeWrites)
+        }
+    }
+
+    @Test fun originalZeroVolumeSurvivesRepeatedSeek() = runTest(dispatcher) {
+        withFixture { fixture ->
+            fixture.volume = 0f
+            fixture.prepareMutedReview()
+            fixture.owner.notifyPluginsOfExplicitSeek(80_000L)
+            fixture.owner.notifyPluginsOfExplicitSeek(81_000L)
+            assertEquals(0f, fixture.volume)
+            assertTrue(fixture.volumeWrites.isEmpty())
         }
     }
 
@@ -147,10 +244,11 @@ class VideoPlaybackViewModelPluginSessionTest {
             fixture.playing = true
             fixture.notifyPlayerChanged()
             runCurrent()
+            assertEquals(initialUpdates + 2, session.updates)
             fixture.position = 9_000L
             advanceTimeBy(750L)
             runCurrent()
-            assertEquals(initialUpdates + 2, session.updates)
+            assertEquals(initialUpdates + 3, session.updates)
         }
     }
 
@@ -210,9 +308,12 @@ class VideoPlaybackViewModelPluginSessionTest {
         val enabled = MutableStateFlow(listOf(PluginInfo(definition, true)))
         every { PluginManager.pluginsFlow } returns enabled
         every { PluginManager.getEnabledPlayerPlugins() } answers {
-            if (enabled.value.any { it.enabled }) listOf(definition) else emptyList()
+            enabled.value.filter { it.enabled }.map { it.plugin as PlayerPluginApi }
         }
-        every { PluginManager.isEnabled(any()) } answers { enabled.value.any { it.enabled } }
+        every { PluginManager.isEnabled(any()) } answers {
+            val id = firstArg<String>()
+            enabled.value.any { it.enabled && it.plugin.id == id }
+        }
         val owner = VideoPlaybackViewModel(application)
         val fixture = Fixture(owner, definition, enabled, this)
         try {
@@ -231,13 +332,17 @@ class VideoPlaybackViewModelPluginSessionTest {
     ) {
         @Suppress("UNCHECKED_CAST")
         val state = owner.field("_uiState") as MutableStateFlow<VideoPlaybackUiState>
+        val volumeWrites = mutableListOf<Float>()
         var volume = 0.65f
         var position = 1_000L
         var playing = true
         var positionReads = 0
         private val player = mockk<ExoPlayer>(relaxed = true).also { player ->
             every { player.volume } answers { volume }
-            every { player.volume = any() } answers { volume = firstArg() }
+            every { player.volume = any() } answers {
+                volume = firstArg()
+                volumeWrites.add(volume)
+            }
             every { player.currentPosition } answers { positionReads++; position }
             every { player.duration } returns 120_000L
             every { player.isPlaying } answers { playing }
@@ -274,8 +379,7 @@ class VideoPlaybackViewModelPluginSessionTest {
 
         fun assertReleased(expectedPhase: SponsorContributionPhase = SponsorContributionPhase.HIDDEN) {
             assertEquals(0.65f, volume)
-            assertNull(owner.field("sponsorMutedOriginalVolume"))
-            assertNull(owner.field("sponsorMuteRestoreAtMs"))
+            assertNull(owner.field("sponsorMute"))
             assertFalse(owner.showSkipButton.value)
             assertNull(owner.currentSponsorSegment.value)
             assertTrue(owner.sponsorProgressMarkers.value.isEmpty())
@@ -285,15 +389,15 @@ class VideoPlaybackViewModelPluginSessionTest {
         }
     }
 
-    private class Definition : BuiltinPlugin, PlayerPluginApi {
-        override val id = "test_sponsor_session"
+    private class Definition(override val id: String = "test_sponsor_session") : BuiltinPlugin, PlayerPluginApi {
         override val name = "Test sponsor"
         override val description = ""
         override val version = "1"
         val sessions = mutableListOf<Session>()
         var failNextLoads = 0
         var loads = 0
-        override fun createSession() = Session {
+        var adCid = 1L
+        override fun createSession() = Session(adCid) {
             loads++
             if (failNextLoads > 0) {
                 failNextLoads--
@@ -302,7 +406,7 @@ class VideoPlaybackViewModelPluginSessionTest {
         }.also(sessions::add)
     }
 
-    private class Session(private val load: () -> Unit) : SponsorBlockSessionApi {
+    private class Session(private val adCid: Long, private val load: () -> Unit) : SponsorBlockSessionApi {
         var ends = 0
         var updates = 0
         var loadedCid = 0L
@@ -317,17 +421,19 @@ class VideoPlaybackViewModelPluginSessionTest {
         override suspend fun onVideoLoad(bvid: String, cid: Long) { load(); loadedCid = cid }
         override suspend fun onPositionUpdate(positionMs: Long): SkipAction {
             pendingAction?.let { return it.await() }
-            return if (updates++ == 0) SkipAction.Mute(60_000L, "mute", showToast = false)
+            updates++
+            if (loadedCid != adCid) return SkipAction.None
+            return if (positionMs == 1_000L) SkipAction.Mute(60_000L, "mute", showToast = false)
             else SkipAction.ShowButton(30_000L, "skip", "segment")
         }
         override fun onVideoEnd() { ends++ }
         override fun markAsSkipped(segmentId: String): SponsorSegment? = null
         override fun getProgressMarkers(): List<SponsorProgressMarker> =
-            if (loadedCid == 1L) listOf(
+            if (loadedCid == adCid) listOf(
                 SponsorProgressMarker("segment", SponsorCategory.SPONSOR, 1_000L, 30_000L),
             ) else emptyList()
         override fun getSegments(): List<SponsorSegment> =
-            if (loadedCid == 1L) listOf(segment) else emptyList()
+            if (loadedCid == adCid) listOf(segment) else emptyList()
         override fun getActiveSegment(): SponsorSegment = segment
         override fun isCommunityContributionEnabled() = true
         override fun isLocalModeOnly() = localOnly

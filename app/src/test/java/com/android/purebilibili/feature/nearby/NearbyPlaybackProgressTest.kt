@@ -83,7 +83,8 @@ class NearbyPlaybackProgressTest {
         val outgoingStart = resolveNearbyFlightTransform(progress = 0f, incoming = false, travelPx = 500f, reduceMotion = false)
         val outgoingLiftPeak = resolveNearbyFlightTransform(progress = 0.32f, incoming = false, travelPx = 500f, reduceMotion = false)
         val outgoingEnd = resolveNearbyFlightTransform(progress = 1f, incoming = false, travelPx = 500f, reduceMotion = false)
-        assertEquals(0f, outgoingStart.translationYPx)
+        // -14f * 0f 得到 -0.0，Float 精确相等会区分正负零；位移是连续插值结果，按容差比较。
+        assertEquals(0f, outgoingStart.translationYPx, 1e-4f)
         assertTrue(outgoingLiftPeak.scale > 1f)
         assertTrue(outgoingLiftPeak.haloAlpha > 0f)
         assertTrue(outgoingLiftPeak.scrimAlpha > 0f)
@@ -148,7 +149,8 @@ class NearbyPlaybackProgressTest {
         assertEquals(1f, start.backdropBlurFraction)
         assertTrue(impact.targetPillImpactScale < 1f)
         assertEquals(-480f, end.translationYPx)
-        assertEquals(0.24f, end.scale)
+        // startScale + (0.24f - startScale) * 1f 在 Float 下得 0.24000001；插值结果按容差比较。
+        assertEquals(0.24f, end.scale, 1e-4f)
         assertEquals(16f, end.rotationXDeg)
         assertEquals(0f, end.alpha)
         assertEquals(0f, end.scrimAlpha)

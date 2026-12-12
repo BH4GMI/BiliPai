@@ -2,6 +2,7 @@ package com.android.purebilibili.core.ui.components
 
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -26,7 +27,11 @@ class AppPreferenceApiStructureTest {
         assertTrue(source.contains(") = AdaptivePreferenceContent("))
         assertTrue(source.contains(") = AdaptiveSwitchPreferenceContent("))
         assertTrue(source.contains(") = AdaptiveSliderPreferenceRenderer("))
-        assertTrue(source.contains(") = AdaptivePreferenceGroupRenderer("))
+        // 分组需要包一层 ProvideAppEntryIconColors（同级分组是入口配色边界），
+        // 因此委托是多行表达式而不是 `) = AdaptivePreferenceGroupRenderer(`。
+        assertTrue(source.contains("AdaptivePreferenceGroupRenderer("))
+        assertTrue(source.contains("ProvideAppEntryIconColors"))
+        assertTrue(source.contains("AppPreferenceGroupSegment"))
 
         val dialogSource = loadSource(
             "design-system/src/main/java/com/android/purebilibili/core/ui/AppDialogComponents.kt"
@@ -60,7 +65,8 @@ class AppPreferenceApiStructureTest {
 
         val requiredNeutralCalls = mapOf(
             pilotPaths[0] to listOf("AppPreferenceGroup", "SettingsSingleChoicePreference", "AppAlertDialog"),
-            pilotPaths[1] to listOf("AppPreferenceGroup", "SettingsSingleChoicePreference", "AppTextField"),
+            // 外观设置屏不再有文本输入项：数值类偏好统一走 AppSliderDialogPreference（弹窗式滑杆）。
+            pilotPaths[1] to listOf("AppPreferenceGroup", "SettingsSingleChoicePreference", "AppSliderDialogPreference"),
             pilotPaths[2] to listOf("AppPreferenceGroup", "AppSliderDialogPreference", "AppAlertDialog"),
             pilotPaths[3] to listOf("AppTextField"),
         )
@@ -102,9 +108,31 @@ class AppPreferenceApiStructureTest {
 
         assertTrue(selectionSource.contains("AppSingleChoicePreference("))
         assertFalse(screenSources.contains("AppSegmentedPreference("))
-        assertFalse(screenSources.contains("AppSegmentedControl("))
+        // 内联分段控件只保留在「CDN 加速模式 / 线程上限」这组复合控件里：它带逐项说明与插件
+        // 门控，不是偏好选择项；其余设置屏一律走偏好组件。这里冻结为单文件 + 2 处，
+        // 任何新增都必须在设计上先收敛（新增设置屏不得再引入内联分段控件）。
+        val inlineSegmentScreens = settingsRoot.walkTopDown()
+            .filter { it.isFile && it.extension == "kt" && it.name.endsWith("SettingsScreen.kt") }
+            .filter { it.readText().contains("AppSegmentedControl(") }
+            .map { it.name }
+            .sorted()
+            .toList()
+        assertEquals(listOf("PlaybackNetworkSettingsScreen.kt"), inlineSegmentScreens)
+        val cdnScreenSource = settingsRoot.walkTopDown()
+            .first { it.isFile && it.name == "PlaybackNetworkSettingsScreen.kt" }
+            .readText()
+        assertEquals(
+            2,
+            Regex("""\bAppSegmentedControl\(""").findAll(cdnScreenSource).count(),
+            "CDN 加速模式与线程上限是唯一允许的内联分段控件",
+        )
         assertFalse(pluginSources.contains("AppNativeSegmentedControl("))
-        assertFalse(screenSources.contains("AppSlider("))
+        // 0.13 的设置屏在实时预览/编辑器里仍保留内联 AppSlider（所见即所得），
+        // 但一律走 AppSlider facade，不得直接调用 Material3 Slider。
+        assertFalse(
+            Regex("""(?<![A-Za-z0-9_])Slider\(""").containsMatchIn(screenSources),
+            "设置屏滑杆必须走 AppSlider，而不是 Material3 Slider",
+        )
         assertTrue(screenSources.contains("AppSliderDialogPreference("))
         assertFalse(appearanceSource.contains("ThemePresetDropdownSetting("))
         assertFalse(appearanceSource.contains("AppDropdownMenu("))

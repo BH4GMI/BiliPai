@@ -3,6 +3,7 @@ package com.android.purebilibili.feature.plugin
 import android.app.Application
 import android.database.sqlite.SQLiteDatabase
 import com.android.purebilibili.data.model.response.SponsorActionType
+import com.android.purebilibili.testutil.ShadowAndroidSystemOs
 import kotlinx.coroutines.test.runTest
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,7 +19,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], manifest = Config.NONE, application = Application::class)
+@Config(sdk = [35], manifest = Config.NONE, application = Application::class, shadows = [ShadowAndroidSystemOs::class])
 class LocalSponsorCommunityBackupTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val bvid = "BV1Z4k6zNEY1"

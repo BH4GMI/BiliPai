@@ -2,6 +2,7 @@ package com.android.purebilibili.core.theme
 
 import androidx.compose.ui.graphics.Color
 import com.android.purebilibili.feature.settings.Md3ColorSource
+import com.android.purebilibili.testutil.ColorSchemeAssertions
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import kotlin.test.Test
@@ -96,7 +97,14 @@ class SeedColorSchemeTest {
             seed, false, false, PaletteStyle.Monochrome, ColorSpec.SpecVersion.SPEC_2025,
             seedPaletteStyle = SeedPaletteStyle.CandyPop,
         )
-        assertEquals(createSeedColorScheme(seed, false, SeedPaletteStyle.CandyPop), actual)
+        // 旧版风格忽略 SPEC_2025：createBiliPaiStyleColorScheme 走 seedPaletteStyle 分支，
+        // 结果必须与 createSeedColorScheme 的角色取值一致（ColorScheme 无结构化 equals，
+        // 只能逐角色比较）。
+        ColorSchemeAssertions.assertSameScheme(
+            expected = createSeedColorScheme(seed, false, SeedPaletteStyle.CandyPop),
+            actual = actual,
+            label = "legacy CandyPop",
+        )
         assertNotEquals(actual.primary, seed)
     }
 

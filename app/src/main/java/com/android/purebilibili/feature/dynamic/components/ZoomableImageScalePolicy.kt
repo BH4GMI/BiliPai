@@ -63,6 +63,14 @@ internal fun resolveZoomableImageScaleLimits(
         containerHeight / (imageHeight * fitScale)
     )
 
+    // Fill-the-viewport zoom is only meaningful for very tall or very wide images. A regular
+    // 16:9 image must keep the ordinary 2.5x double tap instead of jumping to ~3.85x.
+    if (!isExtremeAspectRatio(imageWidth, imageHeight)) {
+        return ZoomableImageScaleLimits(
+            doubleTapScale = DEFAULT_DOUBLE_TAP_SCALE,
+            maxScale = DEFAULT_MAX_SCALE
+        )
+    }
     return ZoomableImageScaleLimits(
         doubleTapScale = max(DEFAULT_DOUBLE_TAP_SCALE, fillViewportScale),
         maxScale = max(DEFAULT_MAX_SCALE, fillViewportScale * EXTRA_DETAIL_SCALE)

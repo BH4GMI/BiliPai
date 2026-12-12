@@ -79,7 +79,12 @@ class FairMemoryRecoveryTest {
     @Test
     fun persistedCheckpointIsConsumedOnlyOnce() = runTest {
         val context: Application = RuntimeEnvironment.getApplication()
-        val saved = snapshot().copy(accountMid = TokenManager.midCache ?: 0L)
+        // 无登录上下文时 consume 用「当前播放账号 mid ?: 登录 mid ?: 0」校验，
+        // 两个 mid 都必须落在 0，否则会被跨账号规则判成不可恢复（产品既定行为）。
+        val saved = snapshot().copy(
+            accountMid = TokenManager.midCache ?: 0L,
+            playbackAccountMid = TokenManager.midCache ?: 0L,
+        )
         val store = MultiProcessPreferences.get(context, "fair_memory_recovery")
         store.edit {
             it[stringPreferencesKey("navigation_snapshot")] = FairMemoryRecoveryStore.json.encodeToString(saved)

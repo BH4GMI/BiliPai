@@ -35,10 +35,12 @@ class SettingsDiscoveryPolicyTest {
             resolveSettingsSearchResults("声音忽大忽小").any { it.target == SettingsSearchTarget.PLAYBACK_QUALITY },
             "Colloquial alias 声音忽大忽小 should match playback settings",
         )
-        assertTrue(
-            resolveSettingsSearchResults("长按锁倍速").any { it.target == SettingsSearchTarget.FULLSCREEN_GESTURE },
-            "Colloquial alias 长按锁倍速 should match fullscreen gesture settings",
-        )
+        // 该别名现在由具体目录条目承接（比 legacy 全屏条目更精确）。
+        val speedLock = resolveSettingsSearchResults("长按锁倍速").first {
+            it.settingId == "playback.long_press_speed_lock_enabled"
+        }
+        assertEquals(SettingsSearchTarget.PLAYBACK, speedLock.target)
+        assertEquals(SettingsSearchFocusIds.PLAYBACK_SPEED, speedLock.focusId)
     }
 
     @Test

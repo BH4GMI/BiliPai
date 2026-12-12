@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.home.components
 
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -16,12 +17,19 @@ class LinkedBottomDockStructureTest {
         assertTrue(source.contains("searchProgressProvider"))
         assertTrue(source.contains("nowPlayingSlot.invoke("))
         assertTrue(source.contains("presenceProgressProvider"))
-        assertTrue(source.contains("navigationContent()"))
-        assertFalse(source.contains("if (merge.value < 0.999f)"))
+        assertTrue(source.contains("navigationContent(allocatedNavigationWidth"))
         assertFalse(source.contains("if (merge.value > 0.001f)"))
         assertFalse(source.contains("merge.value.coerceIn(0f, 1f),"))
         assertFalse(source.contains("search.value.coerceIn(0f, 1f),"))
         assertFalse(source.contains("fieldAlpha = search.value"))
+        // 合并进度的门控只允许出现在布局阶段（Modifier.layout）的延迟读取里；
+        // 组合体一旦按进度门控子项就会整棵子树重组，dock 也就无法保持常驻。
+        val layoutDeferredBlock = SourceTextAssertions.slice(
+            source,
+            "Modifier.layout { measurable, constraints ->",
+            ".pointerInput(phase)",
+        )
+        assertTrue(layoutDeferredBlock.contains("if (merge.value < 0.999f)"))
     }
 
     @Test

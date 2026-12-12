@@ -28,7 +28,7 @@ class PugvSeasonModelsParsingTest {
             "evaluate": "系统化学习 Compose 进阶与调优",
             "ep_count": 10,
             "brief": {
-              "desc": "本课程从基础原理到实战深度拆解"
+              "content": "本课程从基础原理到实战深度拆解"
             },
             "stat": {
               "views": 88888,
@@ -93,7 +93,9 @@ class PugvSeasonModelsParsingTest {
         assertEquals("精品课程：Kotlin Compose 架构演进", detail.title)
         assertEquals(10, detail.seasonType)
         assertEquals("课堂", detail.seasonTypeName)
-        assertEquals("本课程从基础原理到实战深度拆解", detail.evaluate)
+        // 简介优先级：evaluate → brief.content → subtitle；此处 evaluate 非空即取它。
+        assertEquals("系统化学习 Compose 进阶与调优", detail.evaluate)
+        assertEquals("本课程从基础原理到实战深度拆解", data.brief?.content)
         assertEquals(88888L, detail.stat?.views)
         assertEquals(9999L, detail.stat?.favorites)
         assertEquals(666L, detail.stat?.reply)

@@ -1,7 +1,7 @@
 package com.android.purebilibili.feature.video.ui.section
 
 import com.android.purebilibili.core.ui.transition.VideoSharedTransitionTargetMode
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -512,7 +512,7 @@ class VideoPlayerCoverPolicyTest {
     }
 
     @Test
-    fun horizontalManualStartCover_usesCoverSharedBoundsWithoutViewportFill() {
+    fun horizontalManualStartCover_usesCoverSharedBoundsAndFillsInlineViewport() {
         val spec = resolveVideoPlayerEntryPresentationSpec(
             shouldKeepCoverForManualStart = true,
             forceCoverDuringReturnAnimation = false,
@@ -521,7 +521,8 @@ class VideoPlayerCoverPolicyTest {
         )
 
         assertTrue(spec.coverUsesSharedBounds)
-        assertFalse(spec.fillCoverViewport)
+        // 手动起播封面按播放区域填满（调用点 VideoPlayerSection.kt 对横向 inline 亦无条件填满视口）。
+        assertTrue(spec.fillCoverViewport)
         assertTrue(spec.showManualStartPlayButton)
         assertTrue(spec.enableManualStartCoverOverlay)
         assertEquals(VideoPlayerCoverContentScaleMode.Crop, spec.coverContentScaleMode)
@@ -671,40 +672,59 @@ class VideoPlayerCoverPolicyTest {
 
     @Test
     fun detailReturnCoverUsesSingleAlphaTimelineWithoutCoilCrossfade() {
-        val source = File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt")
-            .readText()
-        val residentCoverBlock = source
-            .substringAfter("val residentCoverImageRequest =")
-            .substringBefore("PortraitInlineVideoPlayerHost(")
+        // 返回封面已抽到 VideoDetailReturnCoverImage.kt：Coil 侧禁用 crossfade，
+        // 透明度由 VideoDetailTransitionPolicy 的单一帧进度（coverAlpha）驱动。
+        val coverSource = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailReturnCoverImage.kt"
+        )
+        val requestBlock = SourceTextAssertions.slice(
+            coverSource,
+            "internal fun rememberVideoDetailResidentCoverRequest(",
+            "internal fun VideoDetailPhoneReturnCover(",
+        )
+        assertTrue(requestBlock.contains(".crossfade(false)"))
+        assertTrue(requestBlock.contains(".homeCoverDecodePolicy()"))
+        assertTrue(requestBlock.contains(".suppressGlobalImagePlaceholder()"))
+        assertFalse(requestBlock.contains("FormatUtils.fixImageUrl("))
 
-        assertTrue(residentCoverBlock.contains(".crossfade(false)"))
-        assertTrue(residentCoverBlock.contains("resolveVideoDetailReturnMediaFrame("))
-        assertTrue(residentCoverBlock.contains(").coverAlpha"))
-        assertTrue(residentCoverBlock.contains(".zIndex(1f)"))
-        // 返回封面透明度由合成视觉进度驱动：animatedVisibility 进度 + morph 深度进度
-        assertTrue(residentCoverBlock.contains("resolveVideoDetailReturnVisualProgress("))
-        assertTrue(residentCoverBlock.contains("animatedVisibilityProgress ="))
-        assertTrue(residentCoverBlock.contains("detailTransitionProgress.value"))
-        assertFalse(residentCoverBlock.contains("coverCrossfadeAlpha"))
+        // 常驻封面的透明度与圆角都由同一返回媒体帧提供，不再额外叠一层 crossfade。
+        assertTrue(coverSource.contains("val frameAlpha = returnMediaFrameProvider().coverAlpha"))
+        assertTrue(coverSource.contains("clipCornerDp = phoneReturnGeometry.returnMediaClipCornerDp"))
+        assertTrue(coverSource.contains("alphaProvider = {"))
+
+        val layoutSource = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailReturnMediaLayout.kt"
+        )
+        assertTrue(layoutSource.contains("resolveVideoDetailReturnMediaFrame("))
+        assertTrue(layoutSource.contains("transitionProgress = resolveVideoDetailReturnVisualProgress("))
+        assertTrue(layoutSource.contains("animatedVisibilityProgress = detailTransitionProgress.value"))
+        assertTrue(layoutSource.contains("morphDepthProgress ="))
+        assertFalse(coverSource.contains("coverCrossfadeAlpha"))
+        assertFalse(layoutSource.contains("coverCrossfadeAlpha"))
     }
 
     @Test
     fun manualStartPlaybackButton_usesPiliTvAssetWithThemeColor() {
-        val source = listOf(
-            File("app/src/main/java/com/android/purebilibili/feature/video/ui/section/VideoPlayerSection.kt"),
-            File("src/main/java/com/android/purebilibili/feature/video/ui/section/VideoPlayerSection.kt"),
-        ).first(File::exists).readText()
-        val buttonSource = source
-            .substringAfter("if (entryPresentationSpec.showManualStartPlayButton)")
-            .substringBefore("// 2. DanmakuView")
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/ui/section/VideoPlayerSection.kt"
+        )
+        // 手动起播按钮已抽成 ManualStartCoverPlayButton（不再内联 `manualStartPlayIcon` 变量）。
+        val buttonSource = SourceTextAssertions.slice(
+            source,
+            "internal fun BoxScope.ManualStartCoverPlayButton(",
+            "private class VideoPlayerTransientUiState(",
+        )
 
         assertTrue(buttonSource.contains("AppIconButton("))
         assertFalse(buttonSource.contains("AppFilledIconButton("))
-        assertTrue(buttonSource.contains("painter = manualStartPlayIcon"))
-        assertTrue(source.contains("val manualStartPlayIcon = painterResource(R.drawable.ic_pili_tv_play)"))
+        assertTrue(buttonSource.contains("painter = painterResource(R.drawable.ic_pili_tv_play)"))
+        assertTrue(buttonSource.contains("stringResource(R.string.w10v_play_video)"))
         assertTrue(buttonSource.contains("tint = AppContentColors.accent()"))
         assertTrue(buttonSource.contains("Modifier.size(60.dp)"))
         assertFalse(buttonSource.contains("Color(0xFF4D5160)"))
         assertFalse(buttonSource.contains("Color.White.copy(alpha = 0.96f)"))
+        // 入口仍在封面覆盖层里按策略渲染，并复用同一 insert-or-scroll 播放回调。
+        assertTrue(source.contains("if (entryPresentationSpec.showManualStartPlayButton && manualStartAvailable) {"))
+        assertTrue(source.contains("ManualStartCoverPlayButton(onPlay = playFromManualStartCover)"))
     }
 }

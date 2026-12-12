@@ -21,11 +21,16 @@ class AppearanceSettingsNavigationPolicyTest {
     fun bottomBarSearchBelongsToNavigationSettings() {
         val appearanceSource = loadSource("app/src/main/java/com/android/purebilibili/feature/settings/screen/AppearanceSettingsScreen.kt")
         val navigationSource = loadSource("app/src/main/java/com/android/purebilibili/feature/settings/screen/BottomBarSettingsScreen.kt")
+        val directorySource = loadSource("app/src/main/java/com/android/purebilibili/feature/settings/SettingsAdditionalDirectory.kt")
 
         assertFalse(appearanceSource.contains("title = \"底栏搜索按钮\""))
         assertFalse(appearanceSource.contains("setBottomBarSearchLayoutMode"))
-        assertTrue(navigationSource.contains("title = \"底栏搜索按钮\""))
-        assertTrue(navigationSource.contains("显示搜索按钮，并随浏览收起或展开"))
+        // 标题已本地化，按 settingId + 资源 id 断言归属，避免文案迁移再次失效。
+        assertTrue(navigationSource.contains("SettingsItemAnchor(\"navigation.bottom_bar_search_enabled\")"))
+        assertTrue(navigationSource.contains("settingItemTitle(\"navigation.bottom_bar_search_enabled\")"))
+        assertTrue(directorySource.contains("PlaybackSettingItem(\"navigation.bottom_bar_search_enabled\""))
+        assertTrue(directorySource.contains("R.string.w16a_dir_bar_search_btn"))
+        assertTrue(navigationSource.contains("R.string.nav_bottom_search_summary"))
         assertFalse(navigationSource.contains("title = \"底栏搜索布局\""))
         assertFalse(navigationSource.contains("title = \"搜索框自动展开\""))
     }

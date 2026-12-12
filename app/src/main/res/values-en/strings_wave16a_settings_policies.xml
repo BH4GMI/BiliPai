@@ -453,6 +453,7 @@
     <string name="w16a_dest_disclaimer">Release Channels</string>
     <string name="w16a_dest_disclaimer_sub">GitHub · Telegram channels &amp; groups</string>
     <string name="w16a_dest_nearby_sub">Encrypted LAN pairing and two-way playback handoff between phone and tablet</string>
+    <string name="w16a_dest_appearance">Appearance settings</string>
     <string name="w16a_dest_appearance_sub">Choose UI style, colors, fonts, display scale, and splash screen</string>
     <string name="w16a_dest_playback">Player &amp; Quality</string>
     <string name="w16a_dest_playback_sub">Configure decoding, resolution, speed, mini-player, and fullscreen gestures</string>

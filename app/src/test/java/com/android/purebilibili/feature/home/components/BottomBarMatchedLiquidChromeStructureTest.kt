@@ -35,8 +35,15 @@ class BottomBarMatchedLiquidChromeStructureTest {
         assertFalse(source.contains("legacyBackdrop"))
         assertFalse(source.contains("legacyContentBackdrop"))
         assertFalse(source.contains("biliPaiFloatingDockSurface("))
-        assertTrue(source.contains("val localBackdrop = if (backdrop == null) rememberLayerBackdrop() else null"))
-        assertTrue(source.contains("val effectiveBackdrop = backdrop ?: localBackdrop"))
+        // 采样源统一收口到 rememberChromeBackdropSource；父级玻璃容器优先复用其 backdrop。
+        assertTrue(source.contains("val suppliedBackdrop = if (parentGlass != null) parentGlass.backdrop else backdrop"))
+        assertTrue(source.contains("val localBackdrop = if (suppliedBackdrop == null) {"))
+        assertTrue(source.contains("com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource("))
+        assertTrue(
+            source.contains(
+                "val effectiveBackdrop = (suppliedBackdrop ?: localBackdrop?.takeIf { it.isReady }?.backdrop)"
+            )
+        )
         assertTrue(source.contains("if (localBackdrop != null)"))
         assertFalse(source.contains("rememberCombinedBackdrop(localBackdrop, backdrop)"))
         assertTrue(source.contains("bottomBarMatchedCaptureOverflow(captureSafeInset)"))
@@ -80,11 +87,12 @@ class BottomBarMatchedLiquidChromeStructureTest {
             "app/src/main/java/com/android/purebilibili/feature/home/components/BottomBarMatchedLiquidChrome.kt"
         )
 
-        listOf(bottomBar, topBar).forEach { source ->
-            assertTrue(source.contains("rememberBottomBarMatchedLiquidChromeState("))
-            assertTrue(source.contains("BottomBarMatchedLiquidIndicator("))
-        }
-        assertTrue(bottomBar.contains("BottomBarMatchedLiquidDock("))
+        // 共享实现仍声明状态/指示器；顶栏继续委托共享 dock surface，
+        // 底栏已迁移到 FloatingBottomBar 渲染路径（由 FloatingBottomBar 结构测试覆盖）。
+        assertTrue(sharedChrome.contains("internal fun rememberBottomBarMatchedLiquidChromeState("))
+        assertTrue(sharedChrome.contains("internal fun BottomBarMatchedLiquidDock("))
+        assertTrue(sharedChrome.contains("internal fun BoxScope.BottomBarMatchedLiquidIndicator("))
+        assertTrue(bottomBar.contains("BiliPaiFloatingBottomBar("))
         assertTrue(topBar.contains(".bottomBarMatchedLiquidDockSurface("))
         assertFalse(topBar.contains(".biliPaiFloatingDockSurface("))
         assertFalse(topBar.contains(".biliPaiMiuixFloatingDockSurface("))
@@ -93,12 +101,12 @@ class BottomBarMatchedLiquidChromeStructureTest {
         assertTrue(floating.contains("FloatingBottomBarItem("))
         assertFalse(floating.contains(".drawBackdrop("))
         assertTrue(sharedChrome.contains("drawShellLens = drawShellLens"))
-        assertTrue(
-            bottomBar.contains("homeIndicatorLens(")
+        // 顶栏搜索/头像胶囊关闭 shell lens；指示器透镜实现收口在 FloatingDockChrome。
+        assertTrue(topBar.contains("drawShellLens = false"))
+        val dockChrome = loadSource(
+            "app/src/main/java/com/android/purebilibili/feature/home/components/FloatingDockChrome.kt"
         )
-        assertTrue(
-            floating.contains("homeIndicatorLens(")
-        )
+        assertTrue(dockChrome.contains("homeIndicatorLens("))
         assertFalse(bottomBar.contains("chromaticAberration = 0.5f"))
         assertFalse(segmented.contains(".biliPaiFloatingDockSurface("))
         assertFalse(segmented.contains(".biliPaiMiuixFloatingDockSurface("))
@@ -133,7 +141,12 @@ class BottomBarMatchedLiquidChromeStructureTest {
         assertTrue(dynamicScreen.contains("BottomBarMatchedDockVisibility("))
         assertTrue(dynamicScreen.contains("edge = BottomBarMatchedDockEdge.TOP"))
         assertFalse(search.contains("BottomBarMatchedReusableLiquidDock("))
-        assertTrue(search.contains("drawShellLens = false"))
+        // 搜索页改用共享沉浸顶栏；胶囊 lens 的关闭发生在 TopBar/HomeHeader 内部调用点。
+        assertTrue(search.contains("BiliPaiImmersiveTopBar("))
+        assertTrue(
+            loadSource("app/src/main/java/com/android/purebilibili/feature/home/components/TopBar.kt")
+                .contains("drawShellLens = false")
+        )
         assertTrue(bottomInput.contains("BottomBarMatchedReusableLiquidDock("))
         // 独立评论胶囊保留 lens，并按实际高度缩放折射几何。
         assertTrue(bottomInput.contains("drawShellLens = true"))

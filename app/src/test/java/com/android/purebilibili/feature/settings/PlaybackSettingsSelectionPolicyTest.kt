@@ -8,6 +8,7 @@ import com.android.purebilibili.core.store.FullscreenAspectRatio
 import com.android.purebilibili.core.store.FullscreenMode
 import com.android.purebilibili.core.store.player.DEFAULT_AUDIO_QUALITY_FOLLOW_LAST
 import com.android.purebilibili.core.store.PortraitPlayerCollapseMode
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -112,8 +113,11 @@ class PlaybackSettingsSelectionPolicyTest {
     fun `ios liquid segmented control default label size matches tall indicator`() {
         val source = loadSource("app/src/main/java/com/android/purebilibili/feature/settings/AppSegmentedControl.kt")
 
-        assertTrue(source.contains("labelFontSize: TextUnit = 14.sp"))
-        assertFalse(source.contains("labelFontSize: TextUnit = 12.sp"))
+        // 默认字号改为 TextUnit.Unspecified，由 resolveAppSegmentedLabelFontSizeSp 自适应。
+        assertTrue(source.contains("labelFontSize: TextUnit = TextUnit.Unspecified"))
+        // Unspecified 时回退到共享标签字号，显式字号直接透传。
+        assertTrue(source.contains("if (labelFontSize == TextUnit.Unspecified) com.android.purebilibili.core.ui.appTabLabelFontSize() else labelFontSize"))
+        assertTrue(source.contains("labelFontSize = resolvedLabelFontSize"))
         assertEquals(
             12f,
             resolveAppSegmentedLabelFontSizeSp(
@@ -314,7 +318,9 @@ class PlaybackSettingsSelectionPolicyTest {
         val source = File("src/main/java/com/android/purebilibili/feature/settings/screen/PlaybackSettingsScreen.kt")
             .readText()
 
-        assertTrue(source.contains("隐藏视频内互动提示"))
+        // 标题已本地化，按 settingId + 标题解析函数断言入口仍在。
+        assertTrue(source.contains("SettingsItemAnchor(\"playback.hide_interactive_command_danmaku\")"))
+        assertTrue(source.contains("playbackSettingTitle(\"playback.hide_interactive_command_danmaku\", context)"))
         assertTrue(source.contains("getDanmakuHideInteractiveCommands"))
         assertTrue(source.contains("setDanmakuHideInteractiveCommands"))
     }
@@ -324,12 +330,10 @@ class PlaybackSettingsSelectionPolicyTest {
         val source = File("src/main/java/com/android/purebilibili/feature/settings/screen/PlaybackSettingsScreen.kt")
             .readText()
 
-        assertTrue(source.contains("双击快进或后退"))
-        assertTrue(source.contains("getDoubleTapSeekEnabled"))
+        assertTrue(source.contains("R.string.pb_double_tap_seek_title"))
+        assertTrue(source.contains("playerConfiguration.doubleTapSeekEnabled"))
         assertTrue(source.contains("setDoubleTapSeekEnabled"))
-        assertTrue(source.contains("getSeekForwardSeconds"))
         assertTrue(source.contains("setSeekForwardSeconds"))
-        assertTrue(source.contains("getSeekBackwardSeconds"))
         assertTrue(source.contains("setSeekBackwardSeconds"))
     }
 
@@ -338,8 +342,8 @@ class PlaybackSettingsSelectionPolicyTest {
         val source = File("src/main/java/com/android/purebilibili/feature/settings/screen/PlaybackSettingsScreen.kt")
             .readText()
 
-        assertTrue(source.contains("画质切换失败时提示"))
-        assertTrue(source.contains("只提醒一次"))
+        assertTrue(source.contains("SettingsItemAnchor(\"playback.quality_switch_failure_dialog_enabled\")"))
+        assertTrue(source.contains("SettingsItemAnchor(\"playback.quality_switch_failure_dialog_once_enabled\")"))
         assertTrue(source.contains("getQualitySwitchFailureDialogEnabled"))
         assertTrue(source.contains("setQualitySwitchFailureDialogEnabled"))
         assertTrue(source.contains("getQualitySwitchFailureDialogOnceEnabled"))
@@ -351,16 +355,18 @@ class PlaybackSettingsSelectionPolicyTest {
         val source = File("src/main/java/com/android/purebilibili/feature/settings/screen/PlaybackSettingsScreen.kt")
             .readText()
 
-        assertTrue(source.contains("显示视频笔记"))
-        assertTrue(source.contains("默认折叠视频笔记"))
+        assertTrue(source.contains("SettingsItemAnchor(\"playback.video_note_enabled\")"))
+        assertTrue(source.contains("SettingsItemAnchor(\"playback.video_note_default_collapsed\")"))
         assertTrue(source.contains("getVideoNoteEnabled"))
         assertTrue(source.contains("setVideoNoteEnabled"))
         assertTrue(source.contains("getVideoNoteDefaultCollapsed"))
         assertTrue(source.contains("setVideoNoteDefaultCollapsed"))
 
-        val noteSwitchBlock = source
-            .substringAfter("title = \"显示视频笔记\"")
-            .substringBefore("title = \"默认折叠视频笔记\"")
+        val noteSwitchBlock = SourceTextAssertions.slice(
+            source,
+            "SettingsItemAnchor(\"playback.video_note_enabled\")",
+            "SettingsItemAnchor(\"playback.video_note_default_collapsed\")",
+        )
         assertTrue(noteSwitchBlock.contains("if (videoNoteEnabled)"))
     }
 
@@ -369,9 +375,9 @@ class PlaybackSettingsSelectionPolicyTest {
         val source = File("src/main/java/com/android/purebilibili/feature/settings/screen/PlaybackSettingsScreen.kt")
             .readText()
 
-        assertTrue(source.contains("自动选择账号和设备支持的最高画质"))
-        assertTrue(source.contains("视频本身无更高档不打断播放"))
-        assertTrue(source.contains("关闭“自动最高画质”后生效"))
+        assertTrue(source.contains("R.string.pb_auto_highest_on"))
+        assertTrue(source.contains("R.string.pb_auto_highest_off"))
+        assertTrue(source.contains("R.string.pb_require_auto_highest_off"))
     }
 
     private fun loadSource(path: String): String {

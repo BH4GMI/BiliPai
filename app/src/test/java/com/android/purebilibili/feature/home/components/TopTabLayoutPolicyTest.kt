@@ -93,8 +93,10 @@ class TopTabLayoutPolicyTest {
             ),
             0.001f
         )
+        // iOS 5 分类在 360dp 上：可用宽 356dp（左右各 2dp padding），按 80dp 最小宽只放得下 4 槽，
+        // 每槽 89dp，且不低于 88dp 下限 —— 宁可横向滚动也不把图文压成省略号。
         assertEquals(
-            80f,
+            89f,
             resolveIosTopTabItemWidthDp(
                 containerWidthDp = 360f,
                 categoryCount = 5,
@@ -625,7 +627,9 @@ class TopTabLayoutPolicyTest {
             labelMode = 0
         )
         assertTrue(iconTextWidth >= resolveMd3TopTabMinItemWidthDp(0))
-        assertTrue(iconTextWidth * 4f <= 320f + 0.001f)
+        // 4 槽图文在 320dp 上保留 88dp 下限，允许总宽超出容器并交给 LazyRow 滚动。
+        assertEquals(resolveMd3TopTabMinItemWidthDp(0).coerceAtLeast(88f), iconTextWidth, 0.001f)
+        assertTrue(iconTextWidth * 4f > 320f)
     }
 
     @Test

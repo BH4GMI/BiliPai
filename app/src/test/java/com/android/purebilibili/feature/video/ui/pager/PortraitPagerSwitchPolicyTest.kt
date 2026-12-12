@@ -7,6 +7,7 @@ import com.android.purebilibili.data.model.response.Owner
 import com.android.purebilibili.data.model.response.RelatedVideo
 import com.android.purebilibili.data.model.response.Stat
 import com.android.purebilibili.data.model.response.VideoItem
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -717,26 +718,35 @@ class PortraitPagerSwitchPolicyTest {
 
     @Test
     fun requestVideoChange_insertsMissingPortraitPageInsteadOfNoOp() {
-        val source = java.io.File(
+        val text = SourceTextAssertions.read(
             "app/src/main/java/com/android/purebilibili/feature/video/ui/pager/PortraitVideoPager.kt"
-        ).takeIf { it.exists() }
-            ?: java.io.File("src/main/java/com/android/purebilibili/feature/video/ui/pager/PortraitVideoPager.kt")
-        val text = source.readText()
+        )
 
+        // helper 依旧存在；两个入口通过 rememberUpdatedState 的最新引用调用同一 insert-or-scroll 路径。
         assertTrue(
-            text.contains("val jumpToPortraitPageForVideo: (String, Long, UgcSeason?) -> Unit"),
+            text.contains(
+                "fun jumpToPortraitPageForVideo(targetBvid: String, targetCid: Long, collectionContext: UgcSeason?)"
+            ),
             "竖屏点视频应复用 insert-or-scroll 跳转 helper。"
         )
         assertTrue(
-            text.contains("onRequestVideoChange = { targetBvid ->"),
+            text.contains("val latestJumpToPortraitPageForVideo = rememberUpdatedState(::jumpToPortraitPageForVideo)"),
+            "helper 需要以 rememberUpdatedState 持有最新引用，避免 lambda 捕获过期 state。"
         )
+        // 入口实参指向 remember 出来的 handleRequestVideoChange，内部先 trim、空值拒绝，再走同一 helper。
+        assertTrue(text.contains("onRequestVideoChange = handleRequestVideoChange"))
+        assertTrue(text.contains("val handleRequestVideoChange = remember {"))
+        assertTrue(text.contains("val normalizedBvid = targetBvid.trim()"))
+        assertTrue(text.contains("if (normalizedBvid.isNotEmpty())"))
         assertTrue(
-            text.contains("jumpToPortraitPageForVideo(normalizedBvid, 0L, null)"),
+            text.contains("latestJumpToPortraitPageForVideo.value(normalizedBvid, 0L, null)"),
             "Up 预览点视频必须走 jumpToPortraitPageForVideo，不能静默 no-op。"
         )
         assertTrue(
-            text.contains("onRequestCollectionItem = jumpToPortraitPageForVideo"),
+            text.contains("latestJumpToPortraitPageForVideo.value(targetBvid, targetCid, season)"),
             "合集点击与 Up 预览点击共用同一 insert-or-scroll 路径。"
         )
+        assertTrue(text.contains("onRequestCollectionItem = handleRequestCollectionItem"))
+        assertFalse(text.contains("onRequestCollectionItem = jumpToPortraitPageForVideo"))
     }
 }

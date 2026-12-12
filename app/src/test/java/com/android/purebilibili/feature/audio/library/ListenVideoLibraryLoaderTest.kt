@@ -13,11 +13,13 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import kotlin.test.Test
@@ -49,7 +51,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `folder loader follows pagination until has more is false`() = runTest {
+    fun `folder loader follows pagination until has more is false`() = runTest(dispatcher) {
         val source = FakeListenVideoDataSource(
             folderPages = mapOf(
                 1L to mapOf(
@@ -66,7 +68,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `default loader serializes favorite folder requests`() = runTest {
+    fun `default loader serializes favorite folder requests`() = runTest(dispatcher) {
         val source = SerialFavoriteRequestDataSource()
         val loader = ListenVideoLibraryLoader(source)
 
@@ -84,7 +86,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `index keeps successful folders when one folder fails`() = runTest {
+    fun `index keeps successful folders when one folder fails`() = runTest(dispatcher) {
         val source = FakeListenVideoDataSource(
             folderPages = mapOf(
                 1L to mapOf(1 to Result.success(page("BV1", hasMore = false))),
@@ -101,7 +103,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `index stops after risk control and marks untouched folders for retry`() = runTest {
+    fun `index stops after risk control and marks untouched folders for retry`() = runTest(dispatcher) {
         val riskError = com.android.purebilibili.data.repository.FavoriteRequestException(
             httpCode = 412,
             message = "HTTP 412",
@@ -132,7 +134,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `folder pagination applies minimum spacing between requests`() = runTest {
+    fun `folder pagination applies minimum spacing between requests`() = runTest(dispatcher) {
         val delays = mutableListOf<Long>()
         val source = FakeListenVideoDataSource(
             folderPages = mapOf(
@@ -155,7 +157,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `playlist previews use a video cover from each folder first page`() = runTest {
+    fun `playlist previews use a video cover from each folder first page`() = runTest(dispatcher) {
         val source = FakeListenVideoDataSource(
             folderPages = mapOf(
                 1L to mapOf(1 to Result.success(coverPage("cover-a", "cover-b"))),
@@ -177,7 +179,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `index reuses preview first page instead of requesting it twice`() = runTest {
+    fun `index reuses preview first page instead of requesting it twice`() = runTest(dispatcher) {
         val source = FakeListenVideoDataSource(
             folderPages = mapOf(
                 1L to mapOf(1 to Result.success(coverPage("cover-a")))
@@ -196,7 +198,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `new refresh cancels old generation and only latest result is published`() = runTest {
+    fun `new refresh cancels old generation and only latest result is published`() = runTest(dispatcher) {
         val source = RestartingListenVideoDataSource()
         val viewModel = createViewModel(source, mid = 42L)
 
@@ -212,7 +214,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `logged out refresh skips remote requests`() = runTest {
+    fun `logged out refresh skips remote requests`() = runTest(dispatcher) {
         val source = FakeListenVideoDataSource()
         val viewModel = createViewModel(source, mid = 0L)
 
@@ -224,7 +226,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `detail retry repeats the last playlist request`() = runTest {
+    fun `detail retry repeats the last playlist request`() = runTest(dispatcher) {
         val source = RetryDetailListenVideoDataSource()
         val viewModel = createViewModel(source, mid = 42L)
         viewModel.refresh()
@@ -232,18 +234,16 @@ class ListenVideoLibraryLoaderTest {
         val playlist = viewModel.uiState.value.playlists.single()
 
         viewModel.openPlaylist(playlist)
-        advanceUntilIdle()
-        assertTrue(viewModel.uiState.value.detailError != null)
+        awaitUiState { viewModel.uiState.value.detailError != null }
 
         viewModel.retryDetail()
-        advanceUntilIdle()
+        awaitUiState { viewModel.uiState.value.selectedTracks.map { it.bvid } == listOf("BV-RETRY") }
 
-        assertEquals(listOf("BV-RETRY"), viewModel.uiState.value.selectedTracks.map { it.bvid })
         assertEquals(3, source.detailRequests)
     }
 
     @Test
-    fun `first page is published while next page is still waiting`() = runTest {
+    fun `first page is published while next page is still waiting`() = runTest(dispatcher) {
         val nextPageStarted = CompletableDeferred<Unit>()
         val releaseNextPage = CompletableDeferred<Unit>()
         val source = object : FakeListenVideoDataSource() {
@@ -270,7 +270,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `retry retains successful pages and only repeats failed page network request`() = runTest {
+    fun `retry retains successful pages and only repeats failed page network request`() = runTest(dispatcher) {
         val requested = mutableListOf<Int>()
         var secondPageAttempts = 0
         val source = object : FakeListenVideoDataSource() {
@@ -289,7 +289,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `index keeps first page when a later page of same folder fails`() = runTest {
+    fun `index keeps first page when a later page of same folder fails`() = runTest(dispatcher) {
         val source = FakeListenVideoDataSource(folderPages = mapOf(1L to mapOf(
             1 to Result.success(page("BV1", hasMore = true)),
             2 to Result.failure(IOException("offline")),
@@ -301,7 +301,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `repeated pagination stops instead of loading indefinitely`() = runTest {
+    fun `repeated pagination stops instead of loading indefinitely`() = runTest(dispatcher) {
         val source = FakeListenVideoDataSource(folderPages = mapOf(1L to mapOf(
             1 to Result.success(page("BV1", hasMore = true)),
             2 to Result.success(page("BV1", hasMore = true)),
@@ -312,7 +312,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `switching between albums and artists does not restart active index`() = runTest {
+    fun `switching between albums and artists does not restart active index`() = runTest(dispatcher) {
         var folderRequests = 0
         val source = object : FakeListenVideoDataSource() {
             override suspend fun ownedFolders(mid: Long) = Result.success(
@@ -338,7 +338,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `closing playlist detail allows album and artist indexing to resume`() = runTest {
+    fun `closing playlist detail allows album and artist indexing to resume`() = runTest(dispatcher) {
         val source = object : FakeListenVideoDataSource(
             folderPages = mapOf(1L to mapOf(1 to Result.success(page("BV1", hasMore = false)))),
         ) {
@@ -356,13 +356,13 @@ class ListenVideoLibraryLoaderTest {
         viewModel.closeDetail()
 
         viewModel.selectSection(ListenVideoSection.ARTISTS)
-        advanceUntilIdle()
+        awaitUiState { viewModel.uiState.value.artists.isNotEmpty() }
 
         assertTrue(viewModel.uiState.value.artists.isNotEmpty())
     }
 
     @Test
-    fun `index emits initial batch promptly then batches remaining pages per folder`() = runTest {
+    fun `index emits initial batch promptly then batches remaining pages per folder`() = runTest(dispatcher) {
         val source = FakeListenVideoDataSource(
             folderPages = mapOf(
                 1L to mapOf(
@@ -435,7 +435,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `album previews backfill blank album cover and reuse first page cache`() = runTest {
+    fun `album previews backfill blank album cover and reuse first page cache`() = runTest(dispatcher) {
         val source = FakeListenVideoDataSource(
             albumPages = mapOf(
                 101L to mapOf(
@@ -485,7 +485,7 @@ class ListenVideoLibraryLoaderTest {
     }
 
     @Test
-    fun `selecting albums section backfills blank covers for collected albums`() = runTest {
+    fun `selecting albums section backfills blank covers for collected albums`() = runTest(dispatcher) {
         val source = object : FakeListenVideoDataSource(
             albumPages = mapOf(
                 201L to mapOf(
@@ -512,6 +512,26 @@ class ListenVideoLibraryLoaderTest {
         advanceUntilIdle()
 
         assertEquals("https://i0.hdslb.com/bfs/archive/season201.jpg", viewModel.uiState.value.albums.single().coverUrl)
+    }
+
+    /**
+     * The view model builds artist/album/detail snapshots on Dispatchers.Default, which the
+     * virtual test scheduler cannot drive. Advance the shared scheduler, then give a real
+     * worker thread a turn so a pending snapshot can land, until [predicate] holds.
+     */
+    private suspend fun TestScope.awaitUiState(
+        timeoutMillis: Long = 2_000L,
+        predicate: () -> Boolean,
+    ) {
+        val deadlineNanos = System.nanoTime() + timeoutMillis * 1_000_000L
+        while (true) {
+            advanceUntilIdle()
+            if (predicate()) return
+            check(System.nanoTime() < deadlineNanos) {
+                "UI state did not settle within ${timeoutMillis}ms"
+            }
+            withContext(Dispatchers.Default) { Thread.sleep(1L) }
+        }
     }
 }
 

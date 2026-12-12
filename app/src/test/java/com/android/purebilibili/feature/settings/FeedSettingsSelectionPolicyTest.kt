@@ -77,7 +77,12 @@ class FeedSettingsSelectionPolicyTest {
         val source = locate("src/main/java/com/android/purebilibili/feature/settings/ui/SettingsPageScaffold.kt")
             .readText()
 
-        assertTrue(source.contains("LocalAppPreferenceGroupPresentation provides if (nonGlassMiuix)"))
+        // 非玻璃 Miuix 使用卡片分组，其余风格保持平面；呈现入口仍在设置页脚手架。
+        assertTrue(
+            source.contains(
+                "LocalAppPreferenceGroupPresentation provides if (LocalAppUiStyle.current == AppUiStyle.MIUIX)"
+            )
+        )
         assertTrue(source.contains("AppPreferenceGroupPresentation.CARD"))
         assertTrue(source.contains("AppPreferenceGroupPresentation.FLAT"))
     }

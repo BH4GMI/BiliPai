@@ -16,6 +16,22 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeHeaderScrollStateTest {
     @Test
+    fun searchFollowsPartialDragsAndDoesNotMoveTabs() {
+        val state = HomeHeaderScrollState(
+            mutableFloatStateOf(-8f), mutableFloatStateOf(0f), mutableStateOf(false), mutableFloatStateOf(0f),
+        )
+        state.followSearchScroll(-12.5f, 48f)
+        assertEquals(-12.5f, state.searchOffsetPx)
+        state.followSearchScroll(-70f, 48f)
+        assertEquals(-48f, state.searchOffsetPx)
+        state.followSearchScroll(5f, 40f)
+        assertEquals(-35f, state.searchOffsetPx)
+        state.followSearchScroll(80f, 40f)
+        assertEquals(0f, state.searchOffsetPx)
+        assertEquals(-8f, state.offsetPx)
+    }
+
+    @Test
     fun invalidatedScrollDoesNotRevealTheNextPagesHeader() = runTest {
         val globalOffset = mutableFloatStateOf(0f)
         val state = HomeHeaderScrollState(

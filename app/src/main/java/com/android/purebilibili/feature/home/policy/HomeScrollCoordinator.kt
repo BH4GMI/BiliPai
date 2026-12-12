@@ -3,6 +3,7 @@ package com.android.purebilibili.feature.home.policy
 import com.android.purebilibili.core.store.CommonListHeaderCollapseMode
 import com.android.purebilibili.core.store.HomeBarHideType
 import com.android.purebilibili.core.store.HomeHeaderCollapseMode
+import com.android.purebilibili.core.ui.resolveCollapseScrollOffset
 import com.android.purebilibili.feature.home.resolveNextHomeGlobalScrollOffset
 import kotlin.math.abs
 import kotlin.math.round
@@ -179,7 +180,7 @@ internal fun reduceHomePreScroll(
         hideType == HomeBarHideType.INSTANT && headerDeltaY <= -instantDirectionThresholdPx -> minHeaderOffsetPx
         hideType == HomeBarHideType.INSTANT && headerDeltaY >= instantDirectionThresholdPx -> 0f
         hideType == HomeBarHideType.INSTANT -> currentHeaderOffsetPx.coerceIn(minHeaderOffsetPx, 0f)
-        else -> (currentHeaderOffsetPx + headerDeltaY).coerceIn(minHeaderOffsetPx, 0f)
+        else -> resolveCollapseScrollOffset(currentHeaderOffsetPx, headerDeltaY, minHeaderOffsetPx)
     }
     val shouldAnimateHeader = hideType == HomeBarHideType.INSTANT &&
         !isHeaderRevealLocked && headerConsumedY == 0f && abs(nextHeaderOffset - currentHeaderOffsetPx) > 0.5f

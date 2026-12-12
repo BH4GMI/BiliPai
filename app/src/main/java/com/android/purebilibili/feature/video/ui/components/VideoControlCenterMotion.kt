@@ -53,7 +53,8 @@ internal class VideoControlCenterMotion {
     }
 
     fun dragBy(delta: Float) {
-        progress = (progress + delta).coerceIn(0f, 1.5f)
+        // Share the landscape damping: 1.0 is fully open, pulling further only adds 35% travel.
+        progress = ControlCenterMotionSpec.dragProgress(progress, delta)
     }
 
     suspend fun settle(target: Float, velocity: Float = 0f) {

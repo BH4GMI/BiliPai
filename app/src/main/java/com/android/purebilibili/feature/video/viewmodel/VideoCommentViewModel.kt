@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.video.viewmodel
 
-import com.android.purebilibili.core.filter.contentFiltered
+import com.android.purebilibili.core.filter.contentFilteredState
 
 import android.content.Context
 import android.net.Uri
@@ -42,8 +42,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableSet
@@ -51,6 +53,8 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
+import com.android.purebilibili.core.store.ContentFilterRules
+import com.android.purebilibili.core.store.ContentFilterSnapshot
 import com.android.purebilibili.core.ui.AppStatusPillBus
 
 internal const val VIDEO_COMMENT_TYPE = 1
@@ -245,11 +249,23 @@ data class FullCommentSearchUiState(
     val isComplete: Boolean = false,
 )
 
-class VideoCommentViewModel : ViewModel() {
+class VideoCommentViewModel internal constructor(
+    private val filterRules: Flow<ContentFilterSnapshot?>,
+    private val filterDispatcher: CoroutineDispatcher,
+) : ViewModel() {
+    /**
+     * 无参构造供 ViewModelProvider 反射使用。依赖注入路径只给单测用，
+     * 因此不能把参数都改成默认值——那会破坏 Java 反射签名。
+     */
+    constructor() : this(
+        filterRules = ContentFilterRules.current.filterNotNull(),
+        filterDispatcher = Dispatchers.Default,
+    )
+
     // 竖屏全屏面板可卸载重建，位置跟随评论 ViewModel 存活，不与详情/横屏共用滚动对象。
     internal val fullscreenCommentScrollMemory = CommentScrollMemory()
     private val _commentState = MutableStateFlow(CommentUiState())
-    val commentState = _commentState.filteredComments(viewModelScope)
+    val commentState = _commentState.filteredComments(viewModelScope, filterRules, filterDispatcher)
 
     private val pendingReactions = mutableSetOf<Pair<Long, Long>>()
     private val pendingDeletes = mutableSetOf<Pair<Long, Long>>()
@@ -274,7 +290,7 @@ class VideoCommentViewModel : ViewModel() {
     private var subReplySession = 0L
     private var activeSubReplyRootId = 0L
     private val _subReplyState = MutableStateFlow(SubReplyUiState())
-    val subReplyState = _subReplyState.filteredSubReplies(viewModelScope)
+    val subReplyState = _subReplyState.filteredSubReplies(viewModelScope, filterRules, filterDispatcher)
 
     // [新增] 评论反诈检测事件流（one-shot event）
     private val _fraudEvent = MutableSharedFlow<CommentDetailFraudResult>(extraBufferCapacity = 1)
@@ -294,7 +310,9 @@ class VideoCommentViewModel : ViewModel() {
     val fullSearchState = _fullSearchState.asStateFlow()
     private val _fullSearchReplies = MutableStateFlow<List<ReplyItem>>(emptyList())
     private val fullSearchRepliesProjection = ReplyListProjection()
-    val fullSearchReplies = _fullSearchReplies.contentFiltered(viewModelScope) { replies, rules ->
+    val fullSearchReplies = _fullSearchReplies.contentFilteredState(
+        viewModelScope, filterRules, filterDispatcher,
+    ) { replies, rules ->
         fullSearchRepliesProjection.project(replies, rules, _commentState.value.upMid)
     }
     private var fullSearchJob: Job? = null
@@ -920,7 +938,13 @@ class VideoCommentViewModel : ViewModel() {
                 isRefreshing = true,
                 error = null,
                 conversationAnchor = anchor,
-                targetReplyId = if (current.rootReply == null) current.targetReplyId else 0L,
+                // 刷新意味着重新从楼层顶部读；只有楼层始终读不到（读取已结束、没有在途请求）时，
+                // 目标定位才是唯一可达的入口。
+                targetReplyId = if (current.rootReply == null && !current.isLoading) {
+                    current.targetReplyId
+                } else {
+                    0L
+                },
             )
         }
         if (anchor != null) {
@@ -933,7 +957,6 @@ class VideoCommentViewModel : ViewModel() {
     fun loadMoreSubReplies() {
         val state = _subReplyState.value
         if (!state.visible || state.isLoading ||
-            (state.rootReply == null && state.conversationAnchor == null) ||
             (state.isEnd && state.error == null)) return
         if (state.conversationAnchor != null && dialogPagingSession != null) {
             dialogPagingSession?.loadMore()
@@ -943,7 +966,15 @@ class VideoCommentViewModel : ViewModel() {
             subReplyPagingSession?.appendOrRetry()
             return
         }
-        if (state.rootReply == null) return
+        if (state.rootReply == null) {
+            // 楼层还没读到时唯一能续的入口是目标定位请求：失败后重试同一目标，
+            // 不能退化成普通游标分页（此时没有任何可续接的游标）。
+            if (state.targetReplyId > 0L && state.error != null) {
+                _subReplyState.update { it.copy(isLoading = true, error = null) }
+                loadSubReplies(currentSubject, activeSubReplyRootId, page = 1, paginationOffset = null)
+            }
+            return
+        }
         val request = resolveSubReplyNextRequest(state)
         _subReplyState.update { it.copy(isLoading = true, error = null) }
         val anchor = state.conversationAnchor

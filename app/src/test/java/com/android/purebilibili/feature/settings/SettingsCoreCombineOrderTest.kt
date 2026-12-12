@@ -46,14 +46,15 @@ class SettingsCoreCombineOrderTest {
                 "getMiniPlayerMode",
                 "getDarkThemeSchedule",
                 "getThemeColorContrast",
+                "getSeedPaletteStyle",
             ),
             flows,
             "coreSettingsFlow 按下标取值：新增偏好只能追加到末尾，插在中间会让后面所有项错位",
         )
         assertEquals(
-            "getThemeColorContrast",
-            flows.last(),
-            "新增偏好必须排在最后一项",
+            listOf("getThemeColorContrast", "getSeedPaletteStyle"),
+            flows.takeLast(2),
+            "新增偏好必须追加在最后，且最后一项与 CoreSettings 解包下标（values[13]）一致",
         )
     }
 }

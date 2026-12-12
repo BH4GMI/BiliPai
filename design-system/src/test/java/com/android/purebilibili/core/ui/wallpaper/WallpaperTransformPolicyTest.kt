@@ -13,8 +13,20 @@ class WallpaperTransformPolicyTest {
         assertEquals(-(centered.width - 400f) / 2f, centered.left, 0.01f)
         val left = resolveWallpaperCropGeometry(400f, 800f, 1600f, 900f, WallpaperTransform(offsetX = -1f))
         val right = resolveWallpaperCropGeometry(400f, 800f, 1600f, 900f, WallpaperTransform(offsetX = 1f))
-        assertEquals(0f, left.left)
+        // 左边缘负溢出乘零会产生 -0f，装箱 equals 与 0f 不同，这里按数值零比较。
+        assertEquals(0f, left.left, 0f)
         assertEquals(400f, right.left + right.width, 0.01f)
+    }
+
+    @Test
+    fun negativeZeroEdgeAlignsNumericallyWithPositiveZero() {
+        val left = resolveWallpaperCropGeometry(400f, 800f, 1600f, 900f, WallpaperTransform(offsetX = -1f))
+        val upper = resolveWallpaperCropGeometry(400f, 800f, 1600f, 900f, WallpaperTransform(offsetY = -1f))
+
+        assertEquals(0.0f, left.left, 0.0f)
+        assertEquals(0.0f, upper.top, 0.0f)
+        // 非零错位仍必须失败：真值不允许被容差吞掉。
+        assertTrue(kotlin.math.abs(left.left - 0.5f) > 0f)
     }
 
     @Test

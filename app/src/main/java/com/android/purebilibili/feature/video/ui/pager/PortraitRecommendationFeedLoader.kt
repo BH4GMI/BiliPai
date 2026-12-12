@@ -64,8 +64,17 @@ internal suspend fun fetchPortraitRecommendationAppendBatch(
         onlyVerticalRecommendations = request.onlyVertical,
     )
 
+    // The batch size counts items that will actually be appended, not raw fetched rows:
+    // duplicates already present in the feed must not consume the target.
+    fun novelRecommendationCount(): Int = verifiedRecommendations
+        .asSequence()
+        .map { it.bvid }
+        .filter { it.isNotBlank() && it != request.currentBvid && it !in request.existingBvids }
+        .distinct()
+        .count()
+
     var storyAttempts = 0
-    while (storyAttempts < fetchAttemptLimit && verifiedRecommendations.size < request.targetBatchSize) {
+    while (storyAttempts < fetchAttemptLimit && novelRecommendationCount() < request.targetBatchSize) {
         val storyPage = fetchStoryPage(request.currentAid, request.currentBvid, nextStoryDisplayId)
         nextStoryDisplayId += 1
         storyAttempts += 1
@@ -74,7 +83,7 @@ internal suspend fun fetchPortraitRecommendationAppendBatch(
     }
 
     var homeAttempts = 0
-    while (homeAttempts < fetchAttemptLimit && verifiedRecommendations.size < request.targetBatchSize) {
+    while (homeAttempts < fetchAttemptLimit && novelRecommendationCount() < request.targetBatchSize) {
         val homePage = fetchHomePage(nextHomeFeedCursor)
         nextHomeFeedCursor += 1
         homeAttempts += 1
@@ -82,7 +91,7 @@ internal suspend fun fetchPortraitRecommendationAppendBatch(
         verifiedRecommendations += filterVertical(homePage, request.onlyVertical, request.minVerticalRatio)
     }
 
-    val relatedFallback = if (verifiedRecommendations.size < request.targetBatchSize) {
+    val relatedFallback = if (novelRecommendationCount() < request.targetBatchSize) {
         filterVertical(fetchRelated(request.currentBvid), request.onlyVertical, request.minVerticalRatio)
     } else {
         emptyList()

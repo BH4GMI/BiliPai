@@ -7,8 +7,9 @@ import kotlin.test.assertEquals
 class SettingsLanguageStateTest {
 
     @Test
-    fun settingsUiState_defaultsToMiuixStyle() {
-        assertEquals(AppUiStyle.MIUIX, SettingsUiState().themeSelection)
+    fun settingsUiState_defaultsToMaterial3Style() {
+        // 默认值由 ThemeSelectionStore 的迁移表决定：全量缺失时回落 Material 3。
+        assertEquals(AppUiStyle.MATERIAL3, SettingsUiState().themeSelection)
     }
 
     @Test

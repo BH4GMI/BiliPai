@@ -88,11 +88,11 @@ class HomeCoverPreloadIdentityStructureTest {
     fun colorExtractionReusesTheSameDiskEntry() {
         val code = code(COVER_COLOR_STORE)
 
-        // 取色端复用 cacheKey 对应的磁盘条目，是"零二次网络"的唯一前提：
-        // 若这里改回按 URL 哈希，每张封面的取色都会再发一次请求或再解一次码。
+        // 取色端复用 cacheKey 对应的磁盘条目（SurfaceKey.cover 即 cacheKey），
+        // 是"零二次网络"的唯一前提：若这里改回按 URL 哈希，每张封面的取色都会再发一次请求或再解一次码。
         assertTrue(
-            code.contains("diskCacheKey(cacheKey)"),
-            "取色请求不再复用 diskCacheKey(cacheKey)：封面会被二次下载或二次解码，取色延迟与流量同时劣化",
+            code.contains("diskCacheKey(surfaceKey.cover)"),
+            "取色请求不再复用 surfaceKey.cover 的磁盘条目：封面会被二次下载或二次解码，取色延迟与流量同时劣化",
         )
     }
 

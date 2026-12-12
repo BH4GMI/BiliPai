@@ -29,8 +29,12 @@ class CategoryUiStateSingleSourceStructureTest {
             source.contains("val uiState by viewModel.uiState.collectAsStateWithLifecycle()"),
             "CategoryScreen must collect the single uiState directly"
         )
+        // 反向断言必须排除唯一的 uiState 本身，否则会与上面的正向断言自相矛盾。
+        val perFieldStateCollects = Regex(
+            """viewModel\.(?!uiState\b)\w+State\.collectAsStateWithLifecycle\(\)"""
+        )
         assertFalse(
-            Regex("""viewModel\.\w+State\.collectAsStateWithLifecycle\(\)""").containsMatchIn(source),
+            perFieldStateCollects.containsMatchIn(source),
             "CategoryScreen must not collect per-field StateFlows"
         )
     }

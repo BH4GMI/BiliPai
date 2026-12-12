@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.comment
 
 import androidx.lifecycle.ViewModelStore
+import com.android.purebilibili.CommentRepositoryFixture
 import com.android.purebilibili.core.store.AccountSessionIdentity
 import com.android.purebilibili.core.store.TokenManager
 import com.android.purebilibili.data.model.response.ReplyContent
@@ -37,6 +38,7 @@ class CommentDetailReplyVisibilityTest {
     private val dispatcher = StandardTestDispatcher()
     private val store = ViewModelStore()
     private val accounts = MutableStateFlow(AccountSessionIdentity(1L, 1L))
+    private val filterRules = CommentRepositoryFixture.neutralFilterRules()
     private lateinit var model: CommentDetailViewModel
     private val root = ReplyItem(rpid = 10L, oid = 1001L, count = 6, rcount = 6)
     private val first = ReplyItem(rpid = 20L, root = 10L, parent = 10L)
@@ -49,22 +51,22 @@ class CommentDetailReplyVisibilityTest {
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(dispatcher)
-        mockkObject(CommentRepository, TokenManager)
+        mockkObject(TokenManager)
         every { TokenManager.accountIdentity } returns accounts
         SentCommentReplyStores.clear()
-        coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
-        } coAnswers {
-            Result.success(remotePage(arg(0), arg(1), arg(2), arg(3), arg(4), arg(5)))
-        }
-        coEvery {
-            CommentRepository.getDialogCommentsForSubject(any(), any(), any(), any(), any(), any())
-        } returns Result.success(ReplyData(cursor = ReplyCursor(isEnd = true)))
+        CommentRepositoryFixture.stubCommentRepository(
+            threadPage = { oid, type, rootId, mode, offset, targetId, _ ->
+                Result.success(remotePage(oid, type, rootId, mode, offset, targetId))
+            },
+            dialogPage = { _, _, _, _, _, _ ->
+                Result.success(ReplyData(cursor = ReplyCursor(isEnd = true)))
+            },
+        )
         coEvery {
             CommentRepository.addCommentForSubject(any(), any(), any(), any(), any(), any(), any())
         } returns Result.success(sent)
         coEvery { CommentRepository.deleteCommentForSubject(any(), any(), any()) } returns Result.success(Unit)
-        model = CommentDetailViewModel()
+        model = CommentDetailViewModel(filterRules, dispatcher)
         store.put("detail", model)
         model.loadInitial(1001L, root.rpid)
         dispatcher.scheduler.runCurrent()
@@ -124,7 +126,7 @@ class CommentDetailReplyVisibilityTest {
         assertFalse(model.isSending.value)
 
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.failure(IllegalStateException("offline"))
         model.refresh()
         runCurrent()
@@ -140,7 +142,7 @@ class CommentDetailReplyVisibilityTest {
         val local = sent.copy(root = 10L, parent = 10L, oid = 1001L, replyType = 47)
         SentCommentReplyStores.forSubject(1001L, 47).record(local, listOf(bgmRoot))
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             if (arg<Long>(5) != 0L) Result.failure(IllegalStateException("Target not propagated"))
             else Result.success(page(listOf(first, second), root = bgmRoot))
@@ -161,7 +163,7 @@ class CommentDetailReplyVisibilityTest {
             listOf(root.copy(replyType = 47))
         )
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.failure(IllegalStateException("offline"))
         model.loadInitial(1001L, 10L, type = 47, targetReplyId = 50L)
         runCurrent()
@@ -288,7 +290,7 @@ class CommentDetailReplyVisibilityTest {
         val anchor = first.copy(rpid = 25L, parent = 20L, dialog = 20L)
         remotePage = { _, _, _, _, _, _ -> page(listOf(first, anchor)) }
         coEvery {
-            CommentRepository.getDialogCommentsForSubject(any(), any(), any(), any(), any(), any())
+            CommentRepository.getDialogCommentsForSubject(any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(
             ReplyData(replies = listOf(anchor), cursor = ReplyCursor(isEnd = true))
         )
@@ -483,7 +485,7 @@ class CommentDetailReplyVisibilityTest {
     fun `late refresh response cannot replace a newly selected subject`() = runTest(dispatcher) {
         val response = CompletableDeferred<Result<ReplyData>>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             if (arg<Long>(0) == 1001L) {
                 withContext(NonCancellable) { response.await() }
@@ -527,7 +529,7 @@ class CommentDetailReplyVisibilityTest {
         assertEquals(listOf(51L, 50L), subjectStore.merge(listOf(bgmRoot)).single().replies.orEmpty().map { it.rpid })
 
         repeat(2) { index ->
-            val detail = CommentDetailViewModel()
+            val detail = CommentDetailViewModel(filterRules, dispatcher)
             store.put("bgm-detail-$index", detail)
             detail.loadInitial(9001L, 10L, type = 47)
             runCurrent()
@@ -551,7 +553,7 @@ class CommentDetailReplyVisibilityTest {
         assertTrue(shared.merge(listOf(root)).single().replies.orEmpty().isEmpty())
 
         remotePage = { _, _, _, _, _, _ -> page(listOf(first, sent.copy(root = 10L), second)) }
-        val freshDetail = CommentDetailViewModel()
+        val freshDetail = CommentDetailViewModel(filterRules, dispatcher)
         store.put("fresh-after-delete", freshDetail)
         freshDetail.loadInitial(1001L, 10L)
         runCurrent()
@@ -579,7 +581,7 @@ class CommentDetailReplyVisibilityTest {
         var fail = true
         val targets = mutableListOf<Long>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             targets += arg<Long>(5)
             if (fail) Result.failure(IllegalStateException("target unavailable"))
@@ -603,7 +605,7 @@ class CommentDetailReplyVisibilityTest {
         val firstResponse = CompletableDeferred<Result<ReplyData>>()
         val secondResponse = CompletableDeferred<Result<ReplyData>>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             withContext(NonCancellable) {
                 if (arg<Long>(2) == 90L) firstResponse.await() else secondResponse.await()
@@ -630,7 +632,7 @@ class CommentDetailReplyVisibilityTest {
     fun `detail account switch discards old routed data while reloading the same root`() = runTest(dispatcher) {
         val response = CompletableDeferred<Result<ReplyData>>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             if (accounts.value.mid == 1L) withContext(NonCancellable) { response.await() }
             else Result.success(page(emptyList(), root = root.copy(rpid = 90L, count = 0, rcount = 0)))
@@ -651,7 +653,7 @@ class CommentDetailReplyVisibilityTest {
     fun `wrong server root is an error and retry can open a root only thread without children`() = runTest(dispatcher) {
         var correctRoot = false
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             Result.success(page(emptyList(), root = root.copy(
                 rpid = if (correctRoot) 90L else 10L, count = 0, rcount = 0,
@@ -675,7 +677,7 @@ class CommentDetailReplyVisibilityTest {
         val pending = CompletableDeferred<Result<ReplyData>>()
         val requests = mutableListOf<Pair<String?, Long>>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             val target = arg<Long>(5)
             val offset = arg<String?>(4)
@@ -714,7 +716,7 @@ class CommentDetailReplyVisibilityTest {
         subjectStore.record(sent.copy(root = 10L, parent = 10L), listOf(root.copy(replyType = 47)))
         subjectStore.record(ReplyItem(rpid = 500L, root = 0L), emptyList())
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.failure(IllegalStateException("offline"))
         model.loadInitial(1001L, 10L, type = 47, targetReplyId = 50L)
         runCurrent()

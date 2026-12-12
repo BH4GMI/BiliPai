@@ -4,6 +4,7 @@ import com.android.purebilibili.core.ui.components.resolveAppLiquidSegmentedCont
 import com.android.purebilibili.core.ui.components.resolveAppSegmentedLabelFontSizeSp
 import com.android.purebilibili.core.ui.components.resolveAppSegmentedLiquidGlassRequest
 import com.android.purebilibili.core.ui.components.shouldFillMaxWidthAppSegmentedControl
+import com.android.purebilibili.core.ui.roundMatchedLiquidIndicatorHeightDp
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -29,7 +30,11 @@ class AppSegmentedControlPolicyTest {
 
         assertEquals(66, policy.itemWidthDp)
         assertEquals(44, policy.heightDp)
-        assertEquals(33, policy.indicatorHeightDp)
+        // 指示条高度按液控高度匹配，与产品几何函数同源。
+        assertEquals(
+            roundMatchedLiquidIndicatorHeightDp(policy.heightDp.toFloat()),
+            policy.indicatorHeightDp,
+        )
         assertEquals(15, policy.labelFontSizeSp)
         assertFalse(policy.liquidGlassEffectsEnabled)
         assertFalse(policy.tapPressRefractionEnabled)

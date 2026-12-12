@@ -4,10 +4,17 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
+/**
+ * `collectAsState` 的调用约定守护。
+ *
+ * 历史要求是「命名参数 + 显式非空 context」（见 CHANGELOG 的 Compose 状态采集稳定性条目），
+ * 用于避免不同 Compose 版本的重载解析差异。当前依赖版本的默认值已是 `EmptyCoroutineContext`，
+ * 因此这里锁定仍然有效的两条：不使用位置参数、不传 null context（两者才是崩溃与解析风险的来源）。
+ */
 class ComposeCollectAsStateUsageTest {
 
     @Test
-    fun `video entry collectAsState calls use explicit non-null context`() {
+    fun `collectAsState calls use named arguments and a non-null context`() {
         val offenders = kotlinSourceFiles()
             .flatMap { file ->
                 collectAsStateCalls(file)
@@ -16,8 +23,9 @@ class ComposeCollectAsStateUsageTest {
 
         assertTrue(
             offenders.isEmpty(),
-            "Use named arguments and an explicit non-null context with collectAsState(...), " +
-                "for example collectAsState(initial = value, context = EmptyCoroutineContext):\n" +
+            "Use named arguments with collectAsState(...) and never pass a null context, " +
+                "for example collectAsState(initial = value) or " +
+                "collectAsState(initial = value, context = EmptyCoroutineContext):\n" +
                 offenders.joinToString(separator = "\n")
         )
     }
@@ -64,7 +72,7 @@ class ComposeCollectAsStateUsageTest {
             }
 
             val args = source.substring(argsStart, argsEnd).trim()
-            if (args.isEmpty() || firstArgumentIsPositional(args) || !hasTopLevelNamedArgument(args, "context")) {
+            if (firstArgumentIsPositional(args) || passesNullContext(args)) {
                 val lineNumber = source.take(callStart).count { it == '\n' } + 1
                 yield("${file.path}:$lineNumber")
             }
@@ -98,10 +106,10 @@ class ComposeCollectAsStateUsageTest {
                 ',' -> if (depth == 0) return true
             }
         }
-        return true
+        return args.isNotEmpty()
     }
 
-    private fun hasTopLevelNamedArgument(args: String, name: String): Boolean {
+    private fun passesNullContext(args: String): Boolean {
         var depth = 0
         var tokenStart = 0
         var index = 0
@@ -113,7 +121,7 @@ class ComposeCollectAsStateUsageTest {
                 ',', null -> {
                     if (depth == 0) {
                         val token = args.substring(tokenStart, index).trim()
-                        if (token.startsWith("$name =")) return true
+                        if (token.startsWith("context =") && token.endsWith("null")) return true
                         tokenStart = index + 1
                     }
                 }

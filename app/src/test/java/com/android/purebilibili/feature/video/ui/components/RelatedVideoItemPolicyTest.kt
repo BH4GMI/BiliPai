@@ -3,7 +3,7 @@ package com.android.purebilibili.feature.video.ui.components
 import com.android.purebilibili.data.model.response.Owner
 import com.android.purebilibili.data.model.response.RelatedVideo
 import com.android.purebilibili.data.model.response.Stat
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -79,12 +79,14 @@ class RelatedVideoItemPolicyTest {
 
     @Test
     fun `related skeleton mirrors the single column transition geometry`() {
-        val source = File(
-            "src/main/java/com/android/purebilibili/feature/video/ui/components/SkeletonComponents.kt"
-        ).readText()
-        val relatedSkeleton = source
-            .substringAfter("private fun RelatedVideoGridRowSkeleton()")
-            .substringBefore("private fun RelatedVideoItemSkeleton(")
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/ui/components/SkeletonComponents.kt"
+        )
+        val relatedSkeleton = SourceTextAssertions.slice(
+            source,
+            "private fun RelatedVideoGridRowSkeleton()",
+            "private fun RelatedVideoItemSkeleton(",
+        )
 
         assertTrue(relatedSkeleton.contains("coverAspectRatio = cardLayout.coverAspectRatio"))
         assertTrue(relatedSkeleton.contains("RelatedVideoItemSkeleton("))
@@ -93,8 +95,9 @@ class RelatedVideoItemPolicyTest {
 
     @Test
     fun `related video cover uses shared CDN sizing policy`() {
-        val source = File("src/main/java/com/android/purebilibili/feature/video/ui/components/RelatedVideoItem.kt")
-            .readText()
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/ui/components/RelatedVideoItem.kt"
+        )
 
         assertTrue(source.contains("FormatUtils.resolveVideoCoverUrl(video.pic, useLowQuality = false)"))
         assertFalse(source.contains("FormatUtils.fixImageUrl(video.pic)"))
@@ -102,16 +105,16 @@ class RelatedVideoItemPolicyTest {
 
     @Test
     fun `related video return media keeps the rounded cover clip through handoff`() {
-        val source = File(
-            "src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt"
-        ).readText()
-
-        assertTrue(source.contains("val returnMediaClipShape = AppShapes.mediaCover()"))
-        assertTrue(
-            Regex("videoDetailReturnMediaLayout\\([\\s\\S]*?clipShape = returnMediaClipShape")
-                .findAll(source)
-                .count() >= 2
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailReturnMediaLayout.kt"
         )
+        // 圆角由几何层 returnMediaClipCornerDp（AppShapes.mediaCoverCornerDp）统一驱动，
+        // 再传进封面/返回帧的裁切形状；整条链路保持一致，不再使用已删除的 returnMediaClipShape。
+        assertTrue(source.contains("val returnMediaClipCornerDp = "))
+        assertTrue(source.contains("AppShapes.mediaCoverCornerDp()"))
+        assertTrue(source.contains("clipCornerDp = phoneReturnGeometry.returnMediaClipCornerDp"))
+        assertTrue(source.contains("shape = RoundedCornerShape(clipCornerDp * progress)"))
+        assertTrue(source.contains("phoneReturnGeometry.returnMediaClipCornerDp.toPx() * handoffProgress"))
     }
 
     @Test
@@ -132,8 +135,9 @@ class RelatedVideoItemPolicyTest {
 
     @Test
     fun `related cards expose more menu entry`() {
-        val source = File("src/main/java/com/android/purebilibili/feature/video/ui/components/RelatedVideoItem.kt")
-            .readText()
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/ui/components/RelatedVideoItem.kt"
+        )
         assertTrue(source.contains("onMoreClick: (() -> Unit)? = null"))
         assertTrue(source.contains("AppDropdownMenu("))
         assertFalse(source.contains("RelatedVideoActionSheet("))

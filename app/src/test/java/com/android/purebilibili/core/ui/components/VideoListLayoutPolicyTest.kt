@@ -26,18 +26,38 @@ class VideoListLayoutPolicyTest {
     }
 
     @Test
-    fun ordinaryVideoListsExposeThemeAdaptiveLayoutControl() {
+    fun videoListLayoutToggleIsRenderedOnlyWhereTheListCanSwitchColumns() {
+        // 0.13 合并后只剩「下载」与「个人主页」仍在渲染切换按钮，且状态确实驱动列数推导。
+        listOf(
+            "feature/download/DownloadListScreen.kt",
+            "feature/profile/ProfileScreen.kt",
+        ).forEach { path ->
+            val source = source(path)
+            assertTrue(source.contains("rememberVideoListLayoutControl("), path)
+            assertTrue(source.contains("VideoListLayoutToggle("), path)
+            assertTrue(source.contains("singleColumn = listLayout.singleColumn"), path)
+            assertTrue(source.contains("onClick = listLayout.toggle"), path)
+            assertTrue(source.contains("resolveVideoListColumns("), path)
+        }
+
+        // 其余视频列表屏共享同一行修饰符，不得再各自造一套布局控制。
         listOf(
             "feature/list/CommonListScreen.kt",
             "feature/watchlater/WatchLaterScreen.kt",
-            "feature/search/SearchScreen.kt",
-            "feature/profile/ProfileScreen.kt",
-            "feature/download/DownloadListScreen.kt",
+            "feature/search/SearchResultPageContent.kt",
         ).forEach { path ->
             val source = source(path)
-            assertTrue(source.contains("VideoListLayoutToggle("), path)
-            assertTrue(source.contains("videoListItemModifier(") || source.contains("videoListBoundsAnimation("), path)
+            assertTrue(source.contains("videoListItemModifier("), path)
+            assertFalse(source.contains("VideoListLayoutToggle("), path)
         }
+
+        // 搜索屏保留布局状态并把它交给结果页消费（不是「读了不用」的死状态）；
+        // 现状没有切换入口，属入口缺失待产品确认，已记录在批次报告。
+        val search = source("feature/search/SearchScreen.kt")
+        assertTrue(search.contains("rememberVideoListLayoutControl("))
+        assertTrue(search.contains("singleColumn = listLayout.singleColumn"))
+
+        // 固定卡片布局的页面不得引入切换按钮。
         listOf(
             "feature/home/HomeScreen.kt",
             "feature/partition/PartitionScreen.kt",

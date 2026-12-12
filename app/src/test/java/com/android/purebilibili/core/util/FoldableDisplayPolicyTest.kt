@@ -96,7 +96,7 @@ class FoldableDisplayPolicyTest {
     }
 
     @Test
-    fun `portrait-held Pura cover with wide displayMode resolves as portrait-natural`() {
+    fun `portrait-held Pura cover with wide displayMode resolves as landscape-natural`() {
         val context = resolveAppDisplayContext(
             AppDisplayContextInput(
                 currentWindowWidthDp = 460,
@@ -112,8 +112,10 @@ class FoldableDisplayPolicyTest {
         )
 
         assertEquals(AppFoldableDisplayRole.Cover, context.foldableDisplayRole)
-        assertEquals(AppDisplayNaturalOrientation.Portrait, context.naturalOrientation)
-        assertFalse(context.usesInWindowFullscreen)
+        // 外屏本身是横向（1848×1264）：竖着拿只是把整块横向外屏转过来，
+        // 播放器在这块外屏内做 in-window 全屏，而不是按竖屏手机处理。
+        assertEquals(AppDisplayNaturalOrientation.Landscape, context.naturalOrientation)
+        assertTrue(context.usesInWindowFullscreen)
     }
 
     @Test

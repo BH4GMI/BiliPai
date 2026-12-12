@@ -1,12 +1,14 @@
 package com.android.purebilibili.feature.home.components.miuix
 
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import androidx.compose.runtime.BroadcastFrameClock
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -112,6 +114,27 @@ class DampedDragAnimationTargetTest {
             testScheduler.runCurrent()
             assertTrue(owner.isCompleted)
         }
+    }
+
+    /**
+     * Drives one Compose frame in a pure JVM test.
+     *
+     * Sending a frame clock tick alone is not enough: production code awaits `snapshotFlow`
+     * emissions (which need an apply notification) and `withTimeoutOrNull` timeouts (which need
+     * the test scheduler's virtual clock to advance). Without both, released animations never
+     * schedule their shrink and stay at `pressedScale`.
+     */
+    private fun advanceFrame(
+        scheduler: TestCoroutineScheduler,
+        clock: BroadcastFrameClock,
+        frameTimeNanos: Long,
+        stepMillis: Long = 16,
+    ) {
+        scheduler.runCurrent()
+        clock.sendFrame(frameTimeNanos)
+        Snapshot.sendApplyNotifications()
+        scheduler.advanceTimeBy(stepMillis)
+        scheduler.runCurrent()
     }
 
     private fun createAnimation(
@@ -227,9 +250,7 @@ class DampedDragAnimationTargetTest {
             )
             animation.press()
             repeat(90) { frame ->
-                testScheduler.runCurrent()
-                clock.sendFrame(frame * 16_000_000L)
-                testScheduler.runCurrent()
+                advanceFrame(testScheduler, clock, frame * 16_000_000L)
             }
             assertTrue(animation.scaleX > 1.05f)
             assertTrue(animation.scaleY > 1.05f)
@@ -237,9 +258,7 @@ class DampedDragAnimationTargetTest {
             animation.updateValue(1f)
             animation.release(fromDrag = true)
             repeat(90) { frame ->
-                testScheduler.runCurrent()
-                clock.sendFrame((frame + 90) * 16_000_000L)
-                testScheduler.runCurrent()
+                advanceFrame(testScheduler, clock, (frame + 90) * 16_000_000L)
                 assertTrue(animation.scaleX >= 1f)
                 assertTrue(animation.scaleY >= 1f)
             }
@@ -257,9 +276,7 @@ class DampedDragAnimationTargetTest {
             animation.animateToValue(1f)
             var peak = 1f
             repeat(240) { frame ->
-                testScheduler.runCurrent()
-                clock.sendFrame(frame * 16_000_000L)
-                testScheduler.runCurrent()
+                advanceFrame(testScheduler, clock, frame * 16_000_000L)
                 peak = maxOf(peak, animation.scaleX)
             }
             assertTrue(peak > 1.05f)
@@ -286,9 +303,7 @@ class DampedDragAnimationTargetTest {
                     animation.animateToValue(1f, animatePress = false)
                     animation.release()
                 }
-                testScheduler.runCurrent()
-                clock.sendFrame(frame * 16_000_000L)
-                testScheduler.runCurrent()
+                advanceFrame(testScheduler, clock, frame * 16_000_000L)
             }
             assertEquals(1f, animation.value, 0.001f)
             assertEquals(1f, animation.scaleX, 0.001f)
@@ -305,9 +320,7 @@ class DampedDragAnimationTargetTest {
             animation.animateToValue(0f)
             var peak = 1f
             repeat(240) { frame ->
-                testScheduler.runCurrent()
-                clock.sendFrame(frame * 16_000_000L)
-                testScheduler.runCurrent()
+                advanceFrame(testScheduler, clock, frame * 16_000_000L)
                 peak = maxOf(peak, animation.scaleX)
             }
             assertTrue(peak > 1.05f)

@@ -529,15 +529,23 @@ class PortraitVideoPagerPolicyTest {
 
         assertFalse(source.contains("portrait_comment_player_scale"))
         assertFalse(source.contains("commentExpandedPlayerScale by animateFloatAsState"))
-        assertTrue(source.contains("resolvePortraitCommentPlayerTransform("))
-        assertTrue(source.contains("commentExpansionTransform.scale"))
+        // 评论/UP 半屏展开进度先经共享策略折算，再一次性生成画面缩放与位移（无二次 tween）。
+        assertTrue(source.contains("val expansion = resolvePortraitOverlaySheetExpansion("))
+        assertTrue(source.contains("val transform = resolvePortraitCommentPlayerTransform("))
+        assertTrue(source.contains("scaleX = transform.scale"))
+        assertTrue(source.contains("scaleY = transform.scale"))
+        assertTrue(source.contains("translationY = transform.translationYPx"))
     }
 
     @Test
     fun portraitOverlay_receivesCommentExpansionProgress() {
         val source = File("src/main/java/com/android/purebilibili/feature/video/ui/pager/PortraitVideoPager.kt").readText()
 
-        assertTrue(source.contains("commentExpansionProgress = commentSheetVisibilityProgress"))
+        // 字幕只关心「评论半屏是否进入紧凑态」：由评论可见进度 >0.35 派生，再以 1f/0f 传入。
+        assertTrue(source.contains("val commentSheetSubtitleCompact by remember(bvid) {"))
+        assertTrue(source.contains("commentSheetVisibilityProgressState.floatValue > 0.35f"))
+        assertTrue(source.contains("commentExpansionProgress = if (commentSheetSubtitleCompact) 1f else 0f"))
+        assertFalse(source.contains("commentExpansionProgress = commentSheetVisibilityProgress"))
     }
 
     @Test

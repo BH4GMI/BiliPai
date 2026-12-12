@@ -38,7 +38,7 @@ fun resolveWallpaperProtectionAlpha(
     val minimum = if (blurred) 0.08f else 0.16f
     if (contrast(minimum) >= 4.5f) return minimum
     var low = minimum
-    var high = 0.90f
+    var high = 1f
     repeat(12) {
         val midpoint = (low + high) / 2f
         if (contrast(midpoint) >= 4.5f) high = midpoint else low = midpoint

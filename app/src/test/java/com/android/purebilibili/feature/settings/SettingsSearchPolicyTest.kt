@@ -28,7 +28,7 @@ class SettingsSearchPolicyTest {
             assertEquals(SettingsRootCategory.HOME_RECOMMENDATION, result.page)
             assertEquals("home_options", result.focusId)
             assertEquals(
-                com.android.purebilibili.navigation3.BiliPaiNavKey.SettingsCategory(SettingsRootCategory.HOME_RECOMMENDATION),
+                com.android.purebilibili.navigation3.BiliPaiNavKey.HomeSettings,
                 resolveSettingsSearchNavigation(result),
             )
         }
@@ -50,10 +50,11 @@ class SettingsSearchPolicyTest {
 
     @Test
     fun personalizationSwitchRemainsSearchable() {
-        assertEquals(
-            SettingsSearchTarget.PRIVACY_PERMISSION,
-            resolveSettingsSearchResults("个性化搜索推荐").firstOrNull()?.target
-        )
+        // 该开关已是「导航设置」分组里的真实条目。
+        val result = resolveSettingsSearchResults("个性化搜索推荐")
+            .first { it.settingId == "privacy.search_suggestions_enabled" }
+        assertEquals(SettingsSearchTarget.BOTTOM_BAR, result.target)
+        assertEquals("navigation_search_display", result.focusId)
     }
 
     @Test
@@ -107,10 +108,10 @@ class SettingsSearchPolicyTest {
     }
 
     @Test
-    fun queryByGlassKeyword_hitsAppearanceEntry() {
+    fun queryByGlassKeyword_hitsAnimationGlassEntry() {
         val results = resolveSettingsSearchResults("玻璃")
 
-        assertTrue(results.any { it.target == SettingsSearchTarget.APPEARANCE })
+        assertTrue(results.any { it.target == SettingsSearchTarget.ANIMATION })
     }
 
     @Test
@@ -118,7 +119,7 @@ class SettingsSearchPolicyTest {
         val glass = resolveSettingsSearchResults("卡片毛玻璃")
         val tint = resolveSettingsSearchResults("卡片动态取色")
 
-        assertEquals(SettingsSearchTarget.HOME_FEED, glass.firstOrNull()?.target)
+        assertEquals(SettingsSearchTarget.ANIMATION, glass.firstOrNull()?.target)
         assertEquals(SettingsSearchTarget.HOME_FEED, tint.firstOrNull()?.target)
     }
 
@@ -239,21 +240,24 @@ class SettingsSearchPolicyTest {
     fun queryByPinyin_hitsChineseAlias() {
         val results = resolveSettingsSearchResults("waiguan")
 
-        assertTrue(results.any { it.target == SettingsSearchTarget.APPEARANCE })
+        assertTrue(results.any { it.target == SettingsSearchTarget.INTERFACE_THEME })
     }
 
     @Test
-    fun queryByRemovedBackPreview_noLongerHitsSettingsEntry() {
+    fun queryByPredictiveBack_hitsAnimationCardEntry() {
+        // 预测性返回开关已重新加入动效目录，按具体条目断言而不是「不再命中」。
         val results = resolveSettingsSearchResults("预测性返回")
-
-        assertTrue(results.none { it.target == SettingsSearchTarget.ANIMATION })
+        val entry = results.first { it.settingId == "animation.predictive_back_enabled" }
+        assertEquals(SettingsSearchTarget.ANIMATION, entry.target)
+        assertEquals("animation_card", entry.focusId)
     }
 
     @Test
-    fun queryByRemovedBackPreviewAlias_noLongerHitsSettingsEntry() {
+    fun queryByPredictiveBackPreviewAlias_hitsAnimationCardEntry() {
         val results = resolveSettingsSearchResults("预测性返回预览")
-
-        assertTrue(results.none { it.target == SettingsSearchTarget.ANIMATION })
+        val entry = results.first { it.settingId == "animation.predictive_back_enabled" }
+        assertEquals(SettingsSearchTarget.ANIMATION, entry.target)
+        assertEquals("animation_card", entry.focusId)
     }
 
     @Test
@@ -374,25 +378,25 @@ class SettingsSearchPolicyTest {
     }
 
     @Test
-    fun queryByCommentFraudDetection_hitsPlaybackFullscreenEntry() {
+    fun queryByCommentFraudDetection_hitsPlaybackCommentsEntry() {
         val results = resolveSettingsSearchResults("发评反诈")
 
         assertTrue(
             results.any {
-                it.target == SettingsSearchTarget.PLAYBACK &&
-                    it.focusId == SettingsSearchFocusIds.PLAYBACK_FULLSCREEN
+                it.settingId == "playback.comment_fraud_detection_enabled" &&
+                    it.focusId == SettingsSearchFocusIds.PLAYBACK_COMMENTS
             }
         )
     }
 
     @Test
-    fun queryByCommentDecorations_hitsPlaybackFullscreenEntry() {
+    fun queryByCommentDecorations_hitsPlaybackCommentsEntry() {
         val results = resolveSettingsSearchResults("个性装扮")
 
         assertTrue(
             results.any {
-                it.target == SettingsSearchTarget.PLAYBACK &&
-                    it.focusId == SettingsSearchFocusIds.PLAYBACK_FULLSCREEN
+                it.settingId == "playback.comment_member_decorations_enabled" &&
+                    it.focusId == SettingsSearchFocusIds.PLAYBACK_COMMENTS
             }
         )
     }
@@ -487,7 +491,8 @@ class SettingsSearchPolicyTest {
     @Test
     fun allRestoredCommentSettingsHaveConcreteSearchDestinations() {
         val restored = settingsItemDirectory.filter { it.page == SettingsRootCategory.COMMENTS_CONTENT }
-        assertEquals(17, restored.size)
+        // 评论/内容类条目会随版本增加；保留下限而不是钉死 17 条。
+        assertTrue(restored.size >= 17, "评论/内容类设置条目不应减少：${restored.size}")
         restored.forEach { item ->
             val result = resolveSettingsSearchResults(item.title)
                 .first { it.settingId == item.settingId }

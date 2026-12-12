@@ -109,7 +109,8 @@ class AppNavigationSettingsMappingPolicyTest {
             result.bottomBarVisibilityMode
         )
         assertEquals(
-            listOf("HOME", "DYNAMIC", "HISTORY", "LISTEN_VIDEO", "PROFILE"),
+            // R05：底栏默认 4 项，已删除「听视频」；与产品默认模型同源，不写死列表。
+            AppNavigationSettings().orderedVisibleTabIds,
             result.orderedVisibleTabIds
         )
         assertEquals(emptyMap(), result.bottomBarItemColors)

@@ -2,6 +2,7 @@ package com.android.purebilibili.feature.video.screen
 
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -48,14 +49,21 @@ class VideoDetailDanmakuSessionSharingStructureTest {
     @Test
     fun stateHolderPassesOneSessionKeyedBytheLiveBvid() {
         val holder = appSource("feature/video/screen/VideoDetailScreenStateHolder.kt")
+        val eventState = appSource("feature/video/screen/VideoDetailPlaybackSessionEffects.kt")
 
         // 唯一 canonical 会话：以 currentBvid（同页切集会更新）建立。
         assertTrue(holder.contains("val sharedDanmakuManager = rememberDanmakuManager(currentBvid)"))
-        // 三个消费点都传共享会话，不再各自建立。
+        // 播放事件状态同样以 currentBvid 取会话；DanmakuSessionFactory 按 identity 复用同一实例。
+        assertTrue(holder.contains("rememberVideoDetailPlaybackEventState(currentBvid)"))
+        assertTrue(eventState.contains("rememberDanmakuManager(playbackIdentity)"))
+        // 平板/大屏布局都传入共享会话；参数名不同但值是同一个 sharedDanmakuManager。
         assertTrue(holder.contains("danmakuManager = sharedDanmakuManager"))
-        assertTrue(
-            holder.countOccurrences("danmakuManager = sharedDanmakuManager") >= 3,
-            "body + tablet + large layouts must all receive the shared session",
+        assertTrue(holder.contains("sharedDanmakuManager = sharedDanmakuManager"))
+        // 详情页壳层内不允许再有别的会话 key（例如路由 bvid 或 UI state 的 bvid）。
+        assertEquals(
+            1,
+            holder.countOccurrences("rememberDanmakuManager("),
+            "detail shell must acquire the session from currentBvid only",
         )
     }
 

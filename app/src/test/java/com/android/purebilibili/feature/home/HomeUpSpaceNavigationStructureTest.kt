@@ -11,7 +11,9 @@ class HomeUpSpaceNavigationStructureTest {
         val screenSource = loadSource("app/src/main/java/com/android/purebilibili/feature/home/HomeScreen.kt")
         val pageSource = loadSource("app/src/main/java/com/android/purebilibili/feature/home/HomeCategoryPage.kt")
 
-        assertTrue(screenSource.contains("val onHomeFeedUpClick = remember(onSpaceClick)"))
+        // UP 主回调由统一的 HomeFeedNavigationCallbacks 产出，再以 onHomeFeedUpClick 传入分类页。
+        assertTrue(screenSource.contains("val feedNavigation = rememberHomeFeedNavigationCallbacks(onVideoClick, onSpaceClick, onLiveClick)"))
+        assertTrue(screenSource.contains("onHomeFeedUpClick = feedNavigation.onUpClick"))
         assertTrue(screenSource.contains("onUpClick = onHomeFeedUpClick"))
         assertTrue(pageSource.contains("onUpClick: (Long) -> Unit = {}"))
         assertTrue(pageSource.contains("ElegantVideoCard("))

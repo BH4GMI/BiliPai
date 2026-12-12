@@ -30,13 +30,19 @@ class VideoDetailScrollStatePersistenceStructureTest {
 
     @Test
     fun `phone player collapse state is saveable per video`() {
-        val source = loadSource("VideoDetailScreenStateHolder.kt")
+        val screenSource = loadSource("VideoDetailScreenStateHolder.kt")
+        val phoneSource = loadSource("VideoDetailPhoneInlineLayout.kt")
         val collapseStateSource = loadSource("VideoDetailInlineCollapseState.kt")
 
         assertTrue(collapseStateSource.contains("InlinePortraitPlayerCollapseState.Saver"))
         assertTrue(collapseStateSource.contains("rememberSaveable(videoBvid, saver = InlinePortraitPlayerCollapseState.Saver)"))
-        assertTrue(source.contains("rememberInlinePortraitPlayerCollapseState(currentBvid)"))
-        assertFalse(source.contains("inlinePlayerCollapseState.updateOffset(-collapseRangePx)"))
+        assertTrue(collapseStateSource.contains("rememberInlinePortraitPlayerCollapseState(currentBvid)"))
+        // 折叠状态由 PhoneInlineLayout 的 rememberVideoDetailPhonePlayerCollapse 统一持有；
+        // StateHolder 不再自己 remember，避免同一视频出现两份可保存状态。
+        assertTrue(phoneSource.contains("rememberVideoDetailPhonePlayerCollapse("))
+        assertTrue(phoneSource.contains("currentBvid = params.currentBvid"))
+        assertFalse(screenSource.contains("rememberInlinePortraitPlayerCollapseState("))
+        assertFalse(screenSource.contains("inlinePlayerCollapseState.updateOffset(-collapseRangePx)"))
         assertFalse(collapseStateSource.contains("remember { InlinePortraitPlayerCollapseState() }"))
     }
 

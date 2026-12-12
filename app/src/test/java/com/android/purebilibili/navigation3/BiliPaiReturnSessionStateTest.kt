@@ -1,15 +1,27 @@
 package com.android.purebilibili.navigation3
 
+import android.app.Application
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import com.android.purebilibili.core.ui.transition.VideoCardSourceChromeSnapshot
 import com.android.purebilibili.core.ui.transition.VideoCardSourceLayout
 import com.android.purebilibili.core.ui.transition.VideoCardTransitionExposure
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+/**
+ * `BiliPaiNavKey.VideoDetail.toLegacyRoute()` 内部走 `VideoRoute.createRoute` → `android.net.Uri.encode`。
+ * 纯 JVM 单测里 android.jar 桩返回 null（`unitTests.isReturnDefaultValues = true`），会让
+ * `resolveVideoRoutePath(encodedCover: String)` 收到 null 而抛 NPE。这里用 Robolectric 提供真实的
+ * `Uri` 实现（测试环境修复），不改变生产编码语义。
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], manifest = Config.NONE, application = Application::class)
 class BiliPaiReturnSessionStateTest {
 
     @Test

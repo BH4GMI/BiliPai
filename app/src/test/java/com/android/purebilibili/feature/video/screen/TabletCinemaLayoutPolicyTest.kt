@@ -119,7 +119,9 @@ class TabletCinemaLayoutPolicyTest {
         ).readText()
 
         assertTrue(cinemaSource.contains("viewportWidthDpOverride = playerViewportWidthDp"))
-        assertTrue(playerSource.contains("viewportWidthDpOverride = uiLayoutWidthDp"))
+        // 播放器宽度由 state 的 viewportWidthDpOverride 转发，实际布局宽度再从这里派生。
+        assertTrue(playerSource.contains("val viewportWidthDpOverride = state.viewportWidthDpOverride"))
+        assertTrue(playerSource.contains("(viewportWidthDpOverride ?: configuration.screenWidthDp)"))
         assertTrue(overlaySource.contains("viewportWidthDpOverride = viewportWidthDpOverride"))
     }
 

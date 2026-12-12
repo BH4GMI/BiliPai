@@ -31,9 +31,20 @@ internal fun createPublicContentHttpClient(): OkHttpClient = OkHttpClient.Builde
     .build()
 
 internal fun sanitizePublicContentUrl(url: HttpUrl): HttpUrl {
-    val builder = url.newBuilder().username("").password("")
-    url.queryParameterNames.filter(::isPublicContentCredential).forEach(builder::removeAllQueryParameters)
-    return builder.build()
+    // Rebuild the query from decoded, non-credential names instead of removing names one by one:
+    // OkHttp keeps the encoded spelling (for example `%61ccess_token`), so removeAllQueryParameters
+    // cannot match it and would leak the credential.
+    val safeNames = url.queryParameterNames.filterNot(::isPublicContentCredential)
+    return url.newBuilder()
+        .username("")
+        .password("")
+        .query(null)
+        .apply {
+            safeNames.forEach { name ->
+                url.queryParameterValues(name).forEach { value -> addQueryParameter(name, value) }
+            }
+        }
+        .build()
 }
 
 internal fun sanitizePublicContentRequest(request: Request, includeBiliImageReferer: Boolean = true): Request {

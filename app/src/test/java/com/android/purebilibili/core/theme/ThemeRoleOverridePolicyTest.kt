@@ -143,12 +143,39 @@ class ThemeRoleOverridePolicyTest {
         val light = applyThemeRoleOverrides(lightColorScheme(), overrides, darkTheme = false)
         val dark = applyThemeRoleOverrides(darkColorScheme(), overrides, darkTheme = true)
 
-        assertEquals(Color.White, light.onPrimary)
+        // 自定义控制色只作为种子，onPrimary 由 Material 生成并可能被 enforceDynamicTextContrast
+        // 微调（蓝色种子实测为近白 #F9F8FF），因此断言「近白 + 明度关系」，不写死纯 #FFFFFF。
+        assertTrue(
+            light.onPrimary.luminance() > 0.9f,
+            "light onPrimary 应为近白，实际=${formatMd3CustomColorHex(light.onPrimary)}",
+        )
         assertTrue(light.primary.luminance() < light.onPrimary.luminance())
         assertTrue(dark.primary.luminance() > dark.onPrimary.luminance())
         assertTrue(dark.onPrimary != Color.Black)
         assertTrue(light.primary != dark.primary)
-        assertEquals(light.primaryFixed, dark.primaryFixed)
+        // fixed 组属于 materialkolor 的成套输出：SPEC_2025 下库按亮暗各自生成，
+        // 不能只对齐 primaryFixed，也不能强求两模式同值；这里守卫「整套角色齐全 + 可读」。
+        for (scheme in listOf(light, dark)) {
+            for (fixed in listOf(
+                scheme.primaryFixed,
+                scheme.primaryFixedDim,
+                scheme.onPrimaryFixed,
+                scheme.onPrimaryFixedVariant,
+                scheme.secondaryFixed,
+                scheme.tertiaryFixed,
+            )) {
+                assertTrue(fixed.alpha == 1f && fixed != Color.Unspecified, "fixed 角色未产出: $fixed")
+            }
+            assertTrue(
+                themeRoleContrastRatio(
+                    formatMd3CustomColorHex(scheme.onPrimaryFixed),
+                    formatMd3CustomColorHex(scheme.primaryFixed),
+                ) >= 4.5f,
+                "onPrimaryFixed 在 primaryFixed 上对比度不足",
+            )
+        }
+        assertTrue(light.primaryFixed.luminance() > light.primaryFixedDim.luminance())
+        assertTrue(dark.primaryFixed.luminance() > dark.primaryFixedDim.luminance())
         for (scheme in listOf(light, dark)) {
             assertTrue(themeRoleContrastRatio(
                 formatMd3CustomColorHex(scheme.onPrimary), formatMd3CustomColorHex(scheme.primary)

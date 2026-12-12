@@ -453,6 +453,7 @@
     <string name="w16a_dest_disclaimer">發佈管道聲明</string>
     <string name="w16a_dest_disclaimer_sub">GitHub · Telegram 頻道與群組</string>
     <string name="w16a_dest_nearby_sub">手機與平板區網加密配對、雙向接力續播</string>
+    <string name="w16a_dest_appearance">外觀設定</string>
     <string name="w16a_dest_appearance_sub">選擇介面風格、色彩、字型、顯示大小與啟動畫面</string>
     <string name="w16a_dest_playback">播放器與畫質</string>
     <string name="w16a_dest_playback_sub">調整解碼、畫質、倍速、小視窗與全螢幕操作</string>

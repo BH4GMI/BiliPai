@@ -9,8 +9,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
+// 与其它 Robolectric JVM 用例保持同一 SDK（33 的 android-all 工件在离线环境不可用）。
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], manifest = Config.NONE)
+@Config(sdk = [35], manifest = Config.NONE)
 class SubtitleDocumentCodecTest {
     @Test fun decodesUnicodeDocumentByteOrderMarks() {
         val text = "字幕"

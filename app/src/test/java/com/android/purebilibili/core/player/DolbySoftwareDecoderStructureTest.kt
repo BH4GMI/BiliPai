@@ -1,5 +1,6 @@
 package com.android.purebilibili.core.player
 
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -9,25 +10,34 @@ class DolbySoftwareDecoderStructureTest {
 
     @Test
     fun `all independent players enable platform first ffmpeg fallback`() {
-        val playerSources = listOf(
-            loadRepositoryFile(
-                "app/src/main/java/com/android/purebilibili/feature/video/state/VideoPlayerState.kt"
-            ),
-            loadRepositoryFile(
-                "app/src/main/java/com/android/purebilibili/feature/video/ui/pager/PortraitVideoPager.kt"
-            ),
-            loadRepositoryFile(
-                "app/src/main/java/com/android/purebilibili/feature/bangumi/BangumiPlayerScreen.kt"
-            ),
-            loadRepositoryFile(
-                "app/src/main/java/com/android/purebilibili/feature/video/player/MiniPlayerManager.kt"
-            )
+        // renderer 配置已上移到播放器工厂层（各页面只调用工厂），因此检查清单
+        // 换成真正构造 ExoPlayer 的地方：每个构造点都必须启用
+        // EXTENSION_RENDERER_MODE_ON（平台优先 + 软件解码兜底），且不能改成 PREFER。
+        val rendererOwners = listOf(
+            "app/src/main/java/com/android/purebilibili/feature/video/state/VideoDetailPlayerFactory.kt",
+            "app/src/main/java/com/android/purebilibili/feature/bangumi/BangumiPlayerFactory.kt",
+            "app/src/main/java/com/android/purebilibili/feature/video/ui/pager/PortraitVideoPager.kt",
+            "app/src/main/java/com/android/purebilibili/feature/video/player/MiniPlayerManager.kt",
+            "app/src/main/java/com/android/purebilibili/feature/audio/player/BackgroundAudioService.kt",
+            "app/src/main/java/com/android/purebilibili/feature/download/OfflineVideoPlayerScreen.kt",
+            "core-player/src/main/java/com/android/purebilibili/core/player/SharedPlaybackSession.kt",
         )
 
-        playerSources.forEach { source ->
-            assertTrue(source.contains("EXTENSION_RENDERER_MODE_ON"))
+        rendererOwners.forEach { path ->
+            val source = SourceTextAssertions.read(path)
+            assertTrue(source.contains("EXTENSION_RENDERER_MODE_ON"), "$path 必须启用软件解码兜底")
+            assertFalse(source.contains("EXTENSION_RENDERER_MODE_PREFER"), "$path 不能改成 PREFER")
         }
-        assertFalse(playerSources.first().contains("EXTENSION_RENDERER_MODE_PREFER"))
+
+        // 页面层仍然委托给这两个工厂，避免出现绕过 renderer 配置的第二条构造路径。
+        val videoPlayerState = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/state/VideoPlayerState.kt"
+        )
+        val bangumiScreen = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/bangumi/BangumiPlayerScreen.kt"
+        )
+        assertTrue(videoPlayerState.contains("createVideoDetailPlayer("))
+        assertTrue(bangumiScreen.contains("buildBangumiPlayer("))
     }
 
     @Test
@@ -64,14 +74,14 @@ class DolbySoftwareDecoderStructureTest {
     }
 
     private fun loadRepositoryFile(relativePath: String): String {
-        return locateRepositoryFile(relativePath).readText()
+        return SourceTextAssertions.read(relativePath)
     }
 
     private fun locateRepositoryFile(relativePath: String): File {
-        val direct = File(relativePath)
-        val fromModule = File("../$relativePath")
-        return listOf(direct, fromModule)
-            .firstOrNull { it.exists() }
-            ?: error("Cannot locate $relativePath from ${File(".").absolutePath}")
+        val target = SourceTextAssertions.file(relativePath)
+        require(target.exists()) {
+            "Cannot locate $relativePath from ${File(".").absolutePath}"
+        }
+        return target
     }
 }

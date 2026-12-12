@@ -18,10 +18,27 @@ import com.android.purebilibili.core.ui.components.MIUIX_NON_GLASS_TAB_ITEM_SPAC
 import com.android.purebilibili.core.ui.components.MiuixNonGlassTabItemWidthMode
 import com.android.purebilibili.core.ui.components.resolveAppTabSlotGeometry
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+
+private const val DP_TOLERANCE = 0.0001f
+
+/**
+ * Compares dp values by magnitude instead of [Dp.equals], which compares raw floats. Corner tokens
+ * are derived through Float multiplication (for example baseCornerDp * scale), so an exact compare
+ * reports tail noise such as 47.999996 against 48 as a failure.
+ */
+internal fun isDpClose(actual: Dp, expected: Dp): Boolean =
+    kotlin.math.abs(actual.value - expected.value) <= DP_TOLERANCE
+
+private fun assertDpEquals(expected: Dp, actual: Dp) =
+    assertTrue(
+        isDpClose(actual, expected),
+        "expected ${expected.value}dp but was ${actual.value}dp",
+    )
 
 class AppSegmentedControlPolicyTest {
     @Test
@@ -258,23 +275,60 @@ class AppSegmentedControlPolicyTest {
     }
 
     @Test
-    fun `segmented policy exposes semantic corners without a shared visual height`() {
+    fun `segmented policy exposes semantic container corners independent of item height`() {
         val material = resolveAppSegmentedControlPolicy(AppUiStyle.MATERIAL3)
         val miuix = resolveAppSegmentedControlPolicy(AppUiStyle.MIUIX)
-        assertEquals(10.8.dp, material.preferredCornerRadius)
-        assertEquals(16.dp, miuix.preferredCornerRadius)
+        assertDpEquals(10.8.dp, material.preferredCornerRadius)
+        assertDpEquals(16.dp, miuix.preferredCornerRadius)
     }
 
     @Test
-    fun `oversized semantic corner is clamped instead of enlarging the control`() {
+    fun `oversized semantic corner grows the visual height instead of clamping the corner`() {
         val geometry = resolveRoundedControlVisualGeometry(
             preferredCornerRadius = 14.4.dp,
             nativeMinimumHeight = 40.dp,
         )
 
-        assertEquals(48.dp, geometry.height)
-        assertEquals(14.4.dp, geometry.cornerRadius)
-        assertTrue(geometry.cornerRadius <= geometry.height * 0.3f + 0.1.dp)
+        assertDpEquals(48.dp, geometry.height)
+        assertDpEquals(14.4.dp, geometry.cornerRadius)
+        assertTrue(geometry.cornerRadius.value / geometry.height.value <= 0.3f + 0.0001f)
+    }
+
+    @Test
+    fun `negative inputs resolve to a zero corner and the native minimum height`() {
+        val geometry = resolveRoundedControlVisualGeometry(
+            preferredCornerRadius = (-4f).dp,
+            nativeMinimumHeight = 40.dp,
+        )
+
+        assertDpEquals(0.dp, geometry.cornerRadius)
+        assertDpEquals(40.dp, geometry.height)
+    }
+
+    @Test
+    fun `corner ratio bounds stay inside the documented range`() {
+        val low = resolveRoundedControlVisualGeometry(
+            preferredCornerRadius = 12.dp,
+            nativeMinimumHeight = 0.dp,
+            maxCornerRatio = 0.01f,
+        )
+        val high = resolveRoundedControlVisualGeometry(
+            preferredCornerRadius = 12.dp,
+            nativeMinimumHeight = 0.dp,
+            maxCornerRatio = 5f,
+        )
+
+        // Ratio is clamped to 0.15f at the low end, so 12dp needs 80dp of height.
+        assertDpEquals(80.dp, low.height)
+        // Ratio is clamped to 0.45f at the high end, so 12dp needs 26.67dp of height.
+        assertDpEquals(26.6667.dp, high.height)
+    }
+
+    @Test
+    fun `dp tolerance rejects a visible one hundredth deviation`() {
+        assertDpEquals(48.dp, 47.999996f.dp)
+        assertDpEquals(10.8.dp, 10.799999f.dp)
+        assertTrue(!isDpClose(48.01f.dp, 48.dp))
     }
 
     @Test

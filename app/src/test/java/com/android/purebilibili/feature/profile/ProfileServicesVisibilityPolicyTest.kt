@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.profile
 
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertEquals
@@ -109,11 +110,20 @@ class ProfileServicesVisibilityPolicyTest {
 
     @Test
     fun `profile dynamic menu exposes delete and image preview keeps source rect animation`() {
-        val source = File("src/main/java/com/android/purebilibili/feature/profile/ProfileScreen.kt").readText()
-        val cardSource = source.substringAfter("private fun ProfileDynamicCard(")
-            .substringBefore("@Composable\nprivate fun ProfileDynamicOriginalContent(")
-        val mediaSource = source.substringAfter("private fun ProfileDynamicMajorContent(")
-            .substringBefore("@Composable\nprivate fun ProfileDynamicActionRow(")
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/profile/ProfileScreen.kt"
+        )
+        // 用显式切片：标记缺失会立即失败，而不是退化成整文件匹配。
+        val cardSource = SourceTextAssertions.slice(
+            source,
+            "private fun ProfileDynamicCard(",
+            "@Composable\nprivate fun ProfileDynamicOriginalContent(",
+        )
+        val mediaSource = SourceTextAssertions.slice(
+            source,
+            "private fun ProfileDynamicMajorContent(",
+            "@Composable\nprivate fun ProfileDynamicActionRow(",
+        )
 
         assertTrue(cardSource.contains("val deleteAction = remember(item) { resolveProfileDynamicDeleteAction(item) }"))
         assertTrue(cardSource.contains("pendingDeleteAction = deleteAction"))
@@ -122,7 +132,12 @@ class ProfileServicesVisibilityPolicyTest {
         assertTrue(mediaSource.contains(".onGloballyPositioned { coordinates ->"))
         assertTrue(mediaSource.contains("sourceRect = coordinates.boundsInWindow()"))
         assertTrue(mediaSource.contains("sourceRect = sourceRect"))
-        assertTrue(mediaSource.contains("sourceCornerRadiusDp = 6f"))
+        // 图片预览的圆角几何来自设计 token（Chip 级容器圆角），不再写死字面量。
+        assertTrue(
+            mediaSource.contains(
+                "sourceCornerRadiusDp = AppShapes.containerCornerDp(ContainerLevel.Chip).value"
+            )
+        )
     }
 
     private fun extractFunctionSignature(source: String, functionName: String): String {

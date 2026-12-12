@@ -1,5 +1,7 @@
 package com.android.purebilibili.feature.settings
 
+import com.android.purebilibili.R
+import com.android.purebilibili.core.util.localizedString
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -49,7 +51,13 @@ class AppBuildVerificationPolicyTest {
         assertEquals("已验证", resolveAppBuildVerificationLabel(state.status))
         assertEquals(true, state.hasAttestation)
         assertTrue(state.summary.contains("SHA-256"))
-        assertTrue(state.summary.contains("Release 已锁定"))
+        assertEquals(
+            localizedString(
+                R.string.w16a_ver_full_prov_imm,
+                "版本、来源和安装包 SHA-256与GitHub Release一致；发布已锁定，并有provenance。",
+            ),
+            state.summary,
+        )
     }
 
     @Test
@@ -104,7 +112,13 @@ class AppBuildVerificationPolicyTest {
         )
 
         assertEquals(AppBuildVerificationStatus.UNVERIFIED, state.status)
-        assertTrue(state.summary.contains("还可被修改"))
+        assertEquals(
+            localizedString(
+                R.string.w16a_ver_rel_mut,
+                "已找到同版本GitHub Release，但发布内容仍可修改，暂不能确认。",
+            ),
+            state.summary,
+        )
     }
 
     @Test
@@ -189,7 +203,13 @@ class AppBuildVerificationPolicyTest {
         assertEquals(AppBuildVerificationStatus.LIKELY_VERIFIED, state.status)
         assertEquals("v7.4.0", state.releaseTag)
         assertTrue(state.summary.contains("SHA-256"))
-        assertTrue(state.summary.contains("还可被修改"))
+        assertEquals(
+            localizedString(
+                R.string.w16a_ver_sha_mut,
+                "安装包 SHA-256与GitHub Release一致；发布内容仍可修改，暂不能确认。",
+            ),
+            state.summary,
+        )
     }
 
     @Test
@@ -218,7 +238,13 @@ class AppBuildVerificationPolicyTest {
             hasAttestation = true
         )
 
-        assertEquals("SHA-256 与 GitHub Release 一致；发布已锁定，并有 provenance。", subtitle)
+        assertEquals(
+            localizedString(
+                R.string.w16a_ver_dlg_full_prov,
+                "SHA-256与GitHub Release一致；发布已锁定，并有provenance。",
+            ),
+            subtitle,
+        )
     }
 
     @Test

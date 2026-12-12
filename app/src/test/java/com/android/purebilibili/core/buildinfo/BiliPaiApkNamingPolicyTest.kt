@@ -22,7 +22,11 @@ class BiliPaiApkNamingPolicyTest {
         assertTrue(source.contains("export\${capitalizedVariantName}Apk"))
         assertTrue(source.contains("finalizedBy(exportTask)"))
         assertTrue(source.contains("never app-release"))
-        assertTrue(source.contains("versionName = \"0.2.3-beta.28\""))
+        // 命名策略与具体版本号无关，只校验 versionName 形状，避免每个版本都失效。
+        assertTrue(
+            Regex("versionName = \"\\d+\\.\\d+\\.\\d+").containsMatchIn(source),
+            "build.gradle.kts 应声明语义化 versionName",
+        )
         assertTrue(source.contains("Delivery APK must be BiliPai-"))
     }
 

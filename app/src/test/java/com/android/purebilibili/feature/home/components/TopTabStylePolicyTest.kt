@@ -8,6 +8,7 @@ import com.android.purebilibili.core.theme.UiPreset
 import com.android.purebilibili.core.theme.resolveUiStyle
 import com.android.purebilibili.core.ui.AppTopTabPresentation
 import com.android.purebilibili.core.ui.resolveAppTopChromePolicy
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -218,9 +219,12 @@ class TopTabStylePolicyTest {
         val material3 = topStyle(UiPreset.MD3, AndroidNativeVariant.MATERIAL3)
         val miuix = topStyle(UiPreset.MD3, AndroidNativeVariant.MIUIX)
 
-        assertEquals(ios.searchBarHeight, material3.searchBarHeight)
-        assertEquals(material3.searchBarHeight, miuix.searchBarHeight)
-        assertNotEquals(material3.unifiedPanelCornerRadius, miuix.unifiedPanelCornerRadius)
+        // 2B 迁移：iOS 输入并入 MIUIX，与 miuix 呈现完全一致。
+        assertEquals(miuix.searchBarHeight, ios.searchBarHeight)
+        assertEquals(miuix.unifiedPanelCornerRadius, ios.unifiedPanelCornerRadius)
+        // MD3 原生主题保留 48dp 紧凑搜索高度，MIUIX 使用 44dp。
+        assertEquals(48.dp, material3.searchBarHeight)
+        assertNotEquals(material3.searchBarHeight, miuix.searchBarHeight)
         // 2B 迁移：iOS 输入并入 MIUIX，与 miuix 呈现一致。
         assertEquals(AppTopTabPresentation.MATERIAL_UNDERLINE, ios.presentation)
         assertEquals(AppTopTabPresentation.MATERIAL_UNDERLINE, material3.presentation)
@@ -235,10 +239,17 @@ class TopTabStylePolicyTest {
         val iconAndText = topStyle(UiPreset.MD3, AndroidNativeVariant.MIUIX, labelMode = 0)
 
         assertEquals(AppTopTabPresentation.MATERIAL_UNDERLINE, iconAndText.presentation)
-        assertEquals(48.dp, iconAndText.tabRowHeightDocked)
-        assertEquals(48.dp, iconAndText.tabRowHeightFloating)
+        assertEquals(resolveHomeTopDockShellHeight(isFloatingStyle = false), iconAndText.tabRowHeightDocked)
+        assertEquals(resolveHomeTopDockShellHeight(isFloatingStyle = true), iconAndText.tabRowHeightFloating)
         assertEquals(30.dp, iconAndText.md3VisualSpec.selectedCapsuleHeight)
-        assertEquals(44.dp, iconAndText.actionButtonSizeDocked)
+        // 动作按钮尺寸与 MATERIAL_UNDERLINE 预设同源（32 + 8 + 2 = 42dp），不再写死旧档位 44dp。
+        assertEquals(
+            resolveMd3TopTabActionButtonSize(
+                isFloatingStyle = false,
+                presentation = AppTopTabPresentation.MATERIAL_UNDERLINE,
+            ),
+            iconAndText.actionButtonSizeDocked,
+        )
     }
 
     @Test
@@ -247,12 +258,12 @@ class TopTabStylePolicyTest {
         val material3 = topStyle(UiPreset.MD3, AndroidNativeVariant.MATERIAL3)
         val miuix = topStyle(UiPreset.MD3, AndroidNativeVariant.MIUIX)
 
-        // 2B 迁移：iOS 输入并入 MIUIX 预留 12dp 内容底部间隙。
-        assertEquals(12.dp, ios.reservedContentBottomGap)
+        // 2B 迁移：iOS 输入并入 MIUIX；MATERIAL_UNDERLINE 不再预留内容底部间隙。
+        assertEquals(0.dp, ios.reservedContentBottomGap)
         assertEquals(0.dp, material3.reservedContentBottomGap)
-        assertEquals(12.dp, miuix.reservedContentBottomGap)
+        assertEquals(0.dp, miuix.reservedContentBottomGap)
         assertEquals(
-            12.dp,
+            0.dp,
             resolveHomeTopReservedContentBottomGap(
                 uiPreset = UiPreset.MD3,
                 androidNativeVariant = AndroidNativeVariant.MIUIX
@@ -387,29 +398,30 @@ class TopTabStylePolicyTest {
 
     @Test
     fun `top tab chrome centers wrapped dock`() {
-        val source = sourceText(
+        val platform = SourceTextAssertions.read(
             "app/src/main/java/com/android/purebilibili/feature/home/components/HomeTopTabChrome.kt"
         )
 
-        assertTrue(source.contains("val dockAlignment = Alignment.Center"))
-        assertTrue(source.contains(".align(dockAlignment)"))
-        assertFalse(source.contains("val dockAlignment = Alignment.CenterStart"))
+        assertTrue(platform.contains("val dockAlignment = hingeSlot.alignment"))
+        assertTrue(platform.contains(".align(dockAlignment)"))
+        assertFalse(platform.contains("val dockAlignment = Alignment.CenterStart"))
     }
 
     @Test
     fun `liquid top tab glyphs switch below indicator while glass is moving`() {
         val source = sourceText("app/src/main/java/com/android/purebilibili/feature/home/components/TopBar.kt")
-        val visibleTabsBlock = source
-            .substringAfter("LazyRow(\n                    state = listState,")
-            .substringBefore("// Keep the indicator between its capture layer")
-        val indicatorLayerBlock = source
-            .substringAfter("// Keep the indicator between its capture layer")
-            .substringBefore("} // shared panel-offset group")
 
         assertTrue(source.contains("val topTabVisibleContentZIndex = if (useTopTabGlassColorPath) 0f else 2f"))
-        assertTrue(visibleTabsBlock.contains(".zIndex(topTabVisibleContentZIndex)"))
-        assertTrue(visibleTabsBlock.contains("resolveTopTabVisibleContentAlpha("))
-        assertTrue(indicatorLayerBlock.contains(".zIndex(1f)"))
+        // 可见内容按 zIndex 值分层：静止态在指示器之上，玻璃移动时降到其下。
+        assertTrue(source.contains(".zIndex(topTabVisibleContentZIndex)"))
+        assertTrue(source.contains("resolveTopTabVisibleContentAlpha("))
+        // 指示器导出层固定 zIndex = 1，位于可见内容与导出内容之间。
+        val indicatorZIndex = source.indexOf("Box(Modifier.fillMaxSize().zIndex(1f)")
+        assertTrue("Expected the exported indicator layer to sit at zIndex(1f)", indicatorZIndex >= 0)
+        assertTrue(
+            "Visible tab content must be declared before the indicator export layer",
+            source.indexOf(".zIndex(topTabVisibleContentZIndex)") < indicatorZIndex,
+        )
     }
 
     @Test
@@ -465,7 +477,8 @@ class TopTabStylePolicyTest {
             )
         )
         assertEquals(56.dp, FloatingBottomBarDefaultShellHeight)
-        assertEquals(52.dp, FloatingBottomBarIndicatorHeight)
+        // 静止指示器与壳同高（56dp），顶部 dock 壳高由 resolveHomeTopDockShellHeight 单独收缩。
+        assertEquals(FloatingBottomBarDefaultShellHeight, FloatingBottomBarIndicatorHeight)
         assertEquals(
             resolveBiliPaiFloatingBottomBarWidth(
                 containerWidth = 360.dp,
@@ -489,7 +502,9 @@ class TopTabStylePolicyTest {
         )
         assertTrue(topBar.contains("HomeTopTabFloatingDock("))
         assertTrue(topBar.contains("resolveHomeTopTabFloatingDockWidth("))
-        assertTrue(topBar.contains("itemWidth = null"))
+        // 内容放得下时为 null（等分），溢出滚动时固定槽宽。
+        assertTrue(topBar.contains("itemWidth = scrollingSlotWidth.takeIf { needsDockScroll }"))
+        assertTrue(topBar.contains("scrollState = dockScrollState.takeIf { needsDockScroll }"))
         assertTrue(topBar.contains("resolveFloatingDockLabelFontSize("))
         assertTrue(topBar.contains("showIcon = showIcon"))
         assertTrue(topBar.contains("showText = showText"))
@@ -498,10 +513,11 @@ class TopTabStylePolicyTest {
         val header = sourceText(
             "app/src/main/java/com/android/purebilibili/feature/home/components/HomeHeader.kt"
         )
-        assertTrue(header.contains("includeTabInBlur = true"))
+        // 默认把分类栏计入顶栏模糊高度；内层独占 dock 壳时取消外层垂直留白。
+        assertTrue(header.contains("includeTabInBlur: Boolean = true"))
         assertTrue(
             header.contains(
-                "tabHorizontalPadding = if (topTabInnerOwnsFloatingDockShell)"
+                "tabVerticalPadding = if (embedTopTabsInUnifiedPanel || topTabInnerOwnsFloatingDockShell)"
             )
         )
     }
@@ -641,7 +657,7 @@ class TopTabStylePolicyTest {
             presentation = AppTopTabPresentation.TONAL_CAPSULE
         )
 
-        assertEquals(36.dp, spec.rowHeight)
+        assertEquals(32.dp, spec.rowHeight)
         assertEquals(30.dp, spec.selectedCapsuleHeight)
         assertEquals(9.dp, spec.selectedCapsuleCornerRadius)
         assertEquals(10.dp, spec.itemHorizontalPadding)
@@ -882,7 +898,8 @@ class TopTabStylePolicyTest {
 
     @Test
     fun `skin top tab image backed dark mode uses light content for all presets`() {
-        val lightFallbackTint = Color(0xFFDFF5FF)
+        // 图片自身偏暗（luminance < 0.55）时，暗色主题下所有预设都用亮色前景。
+        val darkImageTint = Color(0xFF1E2A38)
         val presets = listOf(
             UiPreset.IOS to AndroidNativeVariant.MATERIAL3,
             UiPreset.MD3 to AndroidNativeVariant.MATERIAL3,
@@ -892,7 +909,7 @@ class TopTabStylePolicyTest {
         presets.forEach { (uiPreset, androidNativeVariant) ->
             topStyle(uiPreset, androidNativeVariant, labelMode = 0)
             val contentColor = resolveHomeSkinTopTabContentColor(
-                topAtmosphereTint = lightFallbackTint,
+                topAtmosphereTint = darkImageTint,
                 hasTopAtmosphereImage = true,
                 darkTheme = true
             )
@@ -923,8 +940,11 @@ class TopTabStylePolicyTest {
         assertTrue(itemSource.contains("resolveTopTabSkinStickerIconSize(showText = showText)"))
         assertTrue(rowCallSource.contains("resolveTopTabSkinPartitionIconSize()"))
         assertTrue(rowCallSource.contains("resolveTopTabSkinStickerRowHeight("))
-        // 纯色 wash 胶囊仅限 skin 主题兜底；常规主题始终由移动胶囊负责。
-        assertTrue(rowCallSource.contains("if (effectivePresentation == AppTopTabPresentation.MATERIAL_UNDERLINE && !hasSkinStickerIcons && skinPlainStyle)"))
+        // 纯色 wash 胶囊仅限非 skin 主题的 MD3 下划线路径；skin 普通样式与贴纸图标走原生下划线。
+        assertTrue(rowCallSource.contains("effectivePresentation == AppTopTabPresentation.MATERIAL_UNDERLINE &&"))
+        assertTrue(rowCallSource.contains("!skinPlainStyle &&"))
+        assertTrue(rowCallSource.contains("!hasSkinStickerIcons &&"))
+        assertTrue(rowCallSource.contains("shouldUseHomeCapsule"))
         assertTrue(itemSource.contains("resolveTopTabSkinStickerItemVerticalPadding(showText = showText)"))
         assertTrue(itemSource.contains("resolveTopTabSkinStickerIndicatorWidth()"))
         assertTrue(itemSource.contains("alpha(selectionFraction)"))
@@ -997,6 +1017,6 @@ class TopTabStylePolicyTest {
             File(normalizedPath)
         ).firstOrNull { it.exists() }
         require(sourceFile != null) { "Cannot locate $path from ${File(".").absolutePath}" }
-        return sourceFile.readText()
+        return sourceFile.readText().replace("\r\n", "\n")
     }
 }

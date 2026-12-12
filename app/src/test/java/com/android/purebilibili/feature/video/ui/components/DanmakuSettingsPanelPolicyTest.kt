@@ -26,7 +26,8 @@ class DanmakuSettingsPanelPolicyTest {
         )
         assertEquals(12, policy.horizontalPaddingDp)
         assertEquals(12, policy.bottomPaddingDp)
-        assertEquals(411, policy.maxWidthDp)
+        // 竖屏底部弹层按可用宽度收口：min(400, screenWidth)。
+        assertEquals(400, policy.maxWidthDp)
     }
 
     @Test
@@ -72,7 +73,8 @@ class DanmakuSettingsPanelPolicyTest {
 
         assertEquals(fullWidth.maxWidthDp, halfWidth.maxWidthDp)
         assertEquals(fullWidth.maxWidthDp, thirdWidth.maxWidthDp)
-        assertEquals(457, fullWidth.maxWidthDp)
+        // 横屏有意忽略 fullscreenWidthMode，统一收窄侧栏：min(380, screenWidth/2)。
+        assertEquals(380, fullWidth.maxWidthDp)
         assertEquals(0, fullWidth.minWidthDp)
         assertEquals(DanmakuSettingsPanelAnchor.End, fullWidth.anchor)
     }
@@ -89,7 +91,8 @@ class DanmakuSettingsPanelPolicyTest {
             DanmakuSettingsPanelPresentation.CenteredDialog,
             policy.presentation
         )
-        assertEquals(512, policy.maxWidthDp)
+        // 横屏（含 inline 与全屏）共用同一窄侧栏宽度：min(380, 1280/2) = 380。
+        assertEquals(380, policy.maxWidthDp)
         assertEquals(12, policy.bottomPaddingDp)
         assertEquals(DanmakuSettingsPanelAnchor.End, policy.anchor)
     }
@@ -112,8 +115,8 @@ class DanmakuSettingsPanelPolicyTest {
             val landscape = resolveDanmakuSettingsPanelLayoutPolicy(fullscreen, 915, 411)
             assertEquals(DanmakuSettingsPanelAnchor.Bottom, portrait.anchor)
             assertEquals(DanmakuSettingsPanelAnchor.End, landscape.anchor)
-            assertTrue(portrait.maxWidthDp <= 411)
-            assertTrue(landscape.maxWidthDp <= 915)
+            assertEquals(400, portrait.maxWidthDp)
+            assertEquals(380, landscape.maxWidthDp)
             assertTrue(portrait.maxHeightDp < 915)
             assertTrue(landscape.maxHeightDp < 411)
         }

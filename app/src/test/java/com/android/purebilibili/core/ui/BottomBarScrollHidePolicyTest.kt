@@ -37,7 +37,7 @@ class BottomBarScrollHidePolicyTest {
     @Test
     fun `sustained downward deltas hide bottom bar`() {
         var state = BottomBarScrollHideState()
-        var intent: BottomBarScrollHideIntent? = null
+        val intents = mutableListOf<BottomBarScrollHideIntent?>()
         repeat(4) {
             val update = reduceBottomBarScrollHideDelta(
                 previousState = state,
@@ -46,17 +46,18 @@ class BottomBarScrollHidePolicyTest {
                 thresholdPx = 48f,
             )
             state = update.state
-            intent = update.intent
+            intents += update.intent
         }
 
-        assertEquals(BottomBarScrollHideIntent.HIDE, intent)
-        assertEquals(BottomBarScrollHideState(accumulatedY = 0f), state)
+        // 累计 -60 越过 48 阈值那一次发 HIDE 并把累计归零；第 4 次只累计到 -20 未达阈值。
+        assertEquals(listOf(BottomBarScrollHideIntent.HIDE), intents.filterNotNull())
+        assertEquals(BottomBarScrollHideState(accumulatedY = -20f), state)
     }
 
     @Test
     fun `sustained upward deltas show bottom bar`() {
         var state = BottomBarScrollHideState()
-        var intent: BottomBarScrollHideIntent? = null
+        val intents = mutableListOf<BottomBarScrollHideIntent?>()
         repeat(4) {
             val update = reduceBottomBarScrollHideDelta(
                 previousState = state,
@@ -65,10 +66,11 @@ class BottomBarScrollHidePolicyTest {
                 thresholdPx = 48f,
             )
             state = update.state
-            intent = update.intent
+            intents += update.intent
         }
 
-        assertEquals(BottomBarScrollHideIntent.SHOW, intent)
+        assertEquals(listOf(BottomBarScrollHideIntent.SHOW), intents.filterNotNull())
+        assertEquals(BottomBarScrollHideState(accumulatedY = 20f), state)
     }
 
     @Test

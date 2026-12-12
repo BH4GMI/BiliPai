@@ -33,17 +33,36 @@ class CommonListHistoryUpNavigationStructureTest {
         val navigationSource = loadSource("app/src/main/java/com/android/purebilibili/navigation/AppNavigation.kt")
         val listSource = loadSource("app/src/main/java/com/android/purebilibili/feature/list/CommonListScreen.kt")
 
-        val favoriteBranch = navigationSource
-            .substringAfter("BiliPaiNavEntryContentRole.FAVORITE")
-            .substringBefore("BiliPaiNavEntryContentRole.LIKED_VIDEOS")
-        val seasonBranch = navigationSource
-            .substringAfter("BiliPaiNavEntryContentRole.SEASON_SERIES_DETAIL")
-            .substringBefore("BiliPaiNavEntryContentRole.BANGUMI")
+        val favoriteBranch = com.android.purebilibili.testutil.SourceTextAssertions.slice(
+            navigationSource,
+            "BiliPaiNavEntryContentRole.FAVORITE",
+            "BiliPaiNavEntryContentRole.LIKED_VIDEOS",
+        )
+        val seasonBranch = com.android.purebilibili.testutil.SourceTextAssertions.slice(
+            navigationSource,
+            "BiliPaiNavEntryContentRole.SEASON_SERIES_DETAIL",
+            "BiliPaiNavEntryContentRole.BANGUMI",
+        )
 
-        assertTrue(favoriteBranch.contains("onUpClick = { mid ->"))
-        assertTrue(favoriteBranch.contains("BiliPaiNavKey.Space(mid)"))
-        assertTrue(seasonBranch.contains("onUpClick = { mid ->"))
-        assertTrue(seasonBranch.contains("BiliPaiNavKey.Space(mid)"))
+        // 角色分支只负责委派给各自的渲染函数，UP 主回调在渲染函数内接线。
+        assertTrue(favoriteBranch.contains("RenderFavoriteEntryContent("))
+        assertTrue(seasonBranch.contains("RenderSeasonSeriesDetailEntryContent("))
+
+        val favoriteRender = com.android.purebilibili.testutil.SourceTextAssertions.slice(
+            navigationSource,
+            "fun RenderFavoriteEntryContent(",
+            "fun RenderLikedVideosEntryContent(",
+        )
+        val seasonRender = com.android.purebilibili.testutil.SourceTextAssertions.slice(
+            navigationSource,
+            "fun RenderSeasonSeriesDetailEntryContent(",
+            "fun RenderNativeMusicEntryContent(",
+        )
+
+        assertTrue(favoriteRender.contains("onUpClick = { mid ->"))
+        assertTrue(favoriteRender.contains("BiliPaiNavKey.Space(mid)"))
+        assertTrue(seasonRender.contains("onUpClick = { mid ->"))
+        assertTrue(seasonRender.contains("BiliPaiNavKey.Space(mid)"))
         assertTrue(listSource.contains("onUpClick = if (!isHistoryBatchMode)"))
     }
 

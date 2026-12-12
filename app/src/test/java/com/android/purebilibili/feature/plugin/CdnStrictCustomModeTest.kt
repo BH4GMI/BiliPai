@@ -7,9 +7,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CdnStrictCustomModeTest {
+    // Real playurl media paths are required: the CDN rewriter only touches /upgcxcode/ and
+    // /v1/resource URLs, so root-path fixtures would never produce region candidates.
     private val originalCandidates = buildPlaybackCdnCandidates(
-        videoUrls = listOf("https://original.bilivideo.com/video.m4s?token=1"),
-        audioUrls = listOf("https://original.bilivideo.com/audio.m4s?token=1")
+        videoUrls = listOf("https://original.bilivideo.com/upgcxcode/1/2/video.m4s?token=1"),
+        audioUrls = listOf("https://original.bilivideo.com/upgcxcode/1/2/audio.m4s?token=1")
     )
 
     private val customCandidates = rewritePlaybackCdnCandidatesForCustomRules(

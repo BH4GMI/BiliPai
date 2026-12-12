@@ -1048,17 +1048,18 @@ class BackgroundPlaybackPolicyTest {
         assertEquals(R.mipmap.ic_launcher_blue_snow_maid_announcement_monochrome, resolveNotificationSmallIconRes("icon_blue_snow_maid_announcement"))
         assertEquals(R.mipmap.ic_launcher_blue_snow_maid_announcement_monochrome, resolveNotificationSmallIconRes("蓝雪女仆·喇叭"))
         assertEquals(R.mipmap.ic_launcher_blue_snow_maid_front_monochrome, resolveNotificationSmallIconRes("icon_blue_snow_maid_front"))
-        assertEquals(R.mipmap.ic_launcher_blue_snow_maid_monochrome, resolveNotificationSmallIconRes("icon_telegram_blue"))
-        assertEquals(R.mipmap.ic_launcher_blue_snow_maid_monochrome, resolveNotificationSmallIconRes("Dark"))
+        // R34：未知/别名图标键统一回落到 DEFAULT_APP_ICON_KEY = "icon_bilipai_white"，不再回落到蓝雪女仆默认图标。
+        assertEquals(R.mipmap.ic_launcher_bilipai_monet_foreground, resolveNotificationSmallIconRes("icon_telegram_blue"))
+        assertEquals(R.mipmap.ic_launcher_bilipai_monet_foreground, resolveNotificationSmallIconRes("Dark"))
         assertEquals(R.mipmap.ic_launcher_bilipai_monet_foreground, resolveNotificationSmallIconRes("icon_bilipai"))
         assertEquals(R.mipmap.ic_launcher_bilipai_monet_foreground, resolveNotificationSmallIconRes("icon_bilipai_pink"))
         assertEquals(R.mipmap.ic_launcher_bilipai_monet_foreground, resolveNotificationSmallIconRes("BiliPai White"))
         assertEquals(R.mipmap.ic_launcher_bilipai_monet_foreground, resolveNotificationSmallIconRes("BiliPai Monet"))
         assertEquals(R.drawable.ic_launcher_play_window_monochrome, resolveNotificationSmallIconRes("icon_3d"))
-        assertEquals(R.mipmap.ic_launcher_blue_snow_maid_monochrome, resolveNotificationSmallIconRes("Flat Material"))
-        assertEquals(R.mipmap.ic_launcher_blue_snow_maid_monochrome, resolveNotificationSmallIconRes("Neon"))
-        assertEquals(R.mipmap.ic_launcher_blue_snow_maid_monochrome, resolveNotificationSmallIconRes("Pink"))
-        assertEquals(R.mipmap.ic_launcher_blue_snow_maid_monochrome, resolveNotificationSmallIconRes("unknown_key"))
+        assertEquals(R.mipmap.ic_launcher_bilipai_monet_foreground, resolveNotificationSmallIconRes("Flat Material"))
+        assertEquals(R.mipmap.ic_launcher_bilipai_monet_foreground, resolveNotificationSmallIconRes("Neon"))
+        assertEquals(R.mipmap.ic_launcher_bilipai_monet_foreground, resolveNotificationSmallIconRes("Pink"))
+        assertEquals(R.mipmap.ic_launcher_bilipai_monet_foreground, resolveNotificationSmallIconRes("unknown_key"))
     }
 
     @Test

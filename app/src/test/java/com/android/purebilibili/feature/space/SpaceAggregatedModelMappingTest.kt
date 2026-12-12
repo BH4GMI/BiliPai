@@ -24,6 +24,7 @@ import com.android.purebilibili.data.model.response.SpaceVip
 import com.android.purebilibili.data.model.response.SpaceVipLabel
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -57,7 +58,12 @@ class SpaceAggregatedModelMappingTest {
         val preview = SpaceAggregateArchiveItem(aid = 123L, bvid = "BV1preview", title = "普通视频", goto = "av")
         val reservation = com.android.purebilibili.data.model.response.SpaceReservationItem(sid = 7L, name = "预约")
         val seed = assertNotNull(resolveSpaceInitialSeedFromAggregate(SpaceAggregateData(
-            defaultTab = "charging_video", card = SpaceAggregateCard(mid = "42", name = "UP"),
+            defaultTab = "charging_video",
+            card = SpaceAggregateCard(
+                mid = "42",
+                name = "UP",
+                face = "https://i0.hdslb.com/bfs/face/demo.jpg",
+            ),
             archive = SpaceAggregateArchive(count = 100, item = listOf(preview)), reservations = listOf(reservation), medal = 1,
             tab2 = listOf(SpaceAggregateTab(param = "contribute", items = listOf(
                 SpaceAggregateTabItem(param = "video", title = "视频"),
@@ -255,7 +261,9 @@ class SpaceAggregatedModelMappingTest {
         assertEquals("7788", seed.homeComicItems.single().param)
         assertEquals(SpaceMainTab.CONTRIBUTION, seed.defaultMainTab)
         assertEquals(SpaceSubTab.VIDEO, seed.defaultSubTab)
-        assertEquals(listOf("主页", "动态", "投稿", "收藏", "追番"), seed.mainTabs.map { it.title })
+        assertEquals(listOf("主页", "动态", "投稿"), seed.mainTabs.map { it.title })
+        assertTrue(shouldShowSpaceSecondarySwitch(SpaceMainTab.CONTRIBUTION))
+        assertFalse(shouldShowSpaceSecondarySwitch(SpaceMainTab.HOME))
         assertEquals(listOf("视频", "图文", "赛季合集"), seed.contributionTabs.map { it.title })
         assertEquals(88L, seed.contributionTabs.last().seasonId)
     }

@@ -13,7 +13,10 @@ class BangumiPlayerCommentPolicyTest {
             "app/src/main/java/com/android/purebilibili/feature/bangumi/ui/player/BangumiPlayerContent.kt"
         )
 
-        assertTrue(source.contains("else listOf(\"简介\", commentTabTitle)"))
+        // 简介标签走三语资源 w12_intro，注释分支只保留评论页；两者仍是一级标签。
+        assertTrue(source.contains("val introLabel = stringResource(R.string.w12_intro)"))
+        assertTrue(source.contains("else listOf(introLabel, commentTabTitle)"))
+        assertTrue(source.contains("if (commentsOnly) listOf(commentTabTitle)"))
         assertTrue(source.contains("HorizontalPager("))
         assertTrue(source.contains("VideoContentTabBar("))
         assertTrue(source.contains("BangumiCommentPanel("))
@@ -27,10 +30,13 @@ class BangumiPlayerCommentPolicyTest {
         )
         assertTrue(panel.contains("VideoCommentTab("))
         assertTrue(panel.contains("VideoCommentFloatingHeader("))
-        assertTrue(panel.contains("floatingHeaderContentPaddingPx = if (floatingHeader) commentHeaderHeightProvider else null"))
+        // 悬浮头高度改为实测的 visibleHeaderHeight（0.13 起按滚动收起量裁剪，不再用固定 provider）。
+        assertTrue(panel.contains("floatingHeaderContentPaddingPx = visibleHeaderHeight"))
         assertTrue(panel.contains("commentHeaderHeightPx.floatValue = size.height.toFloat()"))
         assertTrue(panel.contains("BottomInputBar("))
-        assertTrue(panel.contains("showActionButtons = false"))
+        // 底部操作按钮由调用方决定，课程（PUGV）隐藏；面板只负责把开关透传给输入栏。
+        assertTrue(panel.contains("showActionButtons = showActionButtons"))
+        assertTrue(source.contains("showActionButtons = !isCourse"))
         assertTrue(panel.contains("onCheckCommentFraud = viewModel::checkCommentFraud"))
         assertFalse(panel.contains("直接评论 UP 主和大家"))
     }

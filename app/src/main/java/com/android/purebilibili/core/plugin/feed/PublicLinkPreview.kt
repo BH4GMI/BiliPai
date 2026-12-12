@@ -114,11 +114,21 @@ private sealed interface PublicPagePreviewResponse {
     data class Preview(val preview: PublicLinkPreview) : PublicPagePreviewResponse
 }
 
-internal fun resolvePublicPreviewRedirect(source: HttpUrl, location: String): HttpUrl? {
+/**
+ * A redirect may only stay inside the source site.
+ *
+ * [topPrivateDomain] is injectable because OkHttp reads its public-suffix list from Android
+ * assets, which a plain JVM unit test cannot provide; the default keeps the real PSL on device.
+ */
+internal fun resolvePublicPreviewRedirect(
+    source: HttpUrl,
+    location: String,
+    topPrivateDomain: (HttpUrl) -> String? = { it.topPrivateDomain() },
+): HttpUrl? {
     val destination = source.resolve(location)?.toString()?.let(::publicLinkPreviewUrl) ?: return null
     if (source.host == destination.host) return destination
-    val site = source.topPrivateDomain() ?: return null
-    return destination.takeIf { it.topPrivateDomain() == site }
+    val site = topPrivateDomain(source) ?: return null
+    return destination.takeIf { topPrivateDomain(it) == site }
 }
 
 internal suspend fun <T> readPublicPreviewResponse(

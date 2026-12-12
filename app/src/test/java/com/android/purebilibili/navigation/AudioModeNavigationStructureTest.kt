@@ -1,6 +1,6 @@
 package com.android.purebilibili.navigation
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -8,33 +8,30 @@ class AudioModeNavigationStructureTest {
 
     @Test
     fun `navigation3 audio mode reuses the previous video detail player owner`() {
-        val source = loadSource(
+        val source = SourceTextAssertions.read(
             "app/src/main/java/com/android/purebilibili/navigation/AppNavigation.kt"
         )
-        val videoDetailBranch = source
-            .substringAfter("BiliPaiNavEntryContentRole.VIDEO_DETAIL")
-            .substringBefore("BiliPaiNavEntryContentRole.ONBOARDING")
-        val audioModeBranch = source
-            .substringAfter("BiliPaiNavEntryContentRole.AUDIO_MODE")
-            .substringBefore("BiliPaiNavEntryContentRole.PARTITION")
-
-        assertTrue(videoDetailBranch.contains("videoDetailViewModelOwners[videoKey] = videoDetailOwner"))
-        assertTrue(videoDetailBranch.contains("viewModel = videoPlaybackViewModel"))
-        assertTrue(audioModeBranch.contains("previousVideoKey?.let(videoDetailViewModelOwners::get)"))
-        assertTrue(audioModeBranch.contains("viewModel(viewModelStoreOwner = sharedVideoOwner)"))
-        assertTrue(audioModeBranch.contains("viewModel.uiState.value is"))
-        assertTrue(videoDetailBranch.contains("isPlaybackSessionActive = videoDetailPlaybackSessionActive"))
-        assertTrue(
-            videoDetailBranch.contains(
-                "navigation3BackStack.lastOrNull() !is BiliPaiNavKey.AudioMode"
-            )
+        val videoDetailEntry = SourceTextAssertions.slice(
+            source,
+            "fun RenderVideoDetailEntryContent(",
+            "fun RenderVideoDetailCompanionEntryContent(",
         )
-    }
+        val audioModeEntry = SourceTextAssertions.slice(
+            source,
+            "fun RenderAudioModeEntryContent(",
+            "fun RenderSeasonSeriesDetailEntryContent(",
+        )
 
-    private fun loadSource(path: String): String {
-        val normalizedPath = path.removePrefix("app/")
-        val sourceFile = listOf(File(path), File(normalizedPath)).firstOrNull(File::exists)
-        require(sourceFile != null) { "Cannot locate $path from ${File(".").absolutePath}" }
-        return sourceFile.readText()
+        assertTrue(videoDetailEntry.contains("videoDetailViewModelOwners[videoKey] = videoDetailOwner"))
+        // 详情页播放器由点击时准备的实例按 openId 接管；音频模式复用同一 ViewModelStoreOwner。
+        assertTrue(videoDetailEntry.contains("preparedPlayer = preparedVideoPlayers[videoKey.openId]"))
+        assertTrue(audioModeEntry.contains("previousVideoKey?.let(videoDetailViewModelOwners::get)"))
+        assertTrue(audioModeEntry.contains("viewModel(viewModelStoreOwner = sharedVideoOwner)"))
+        assertTrue(audioModeEntry.contains("viewModel.uiState.value is"))
+        assertTrue(videoDetailEntry.contains("isPlaybackSessionActive = videoDetailPlaybackSessionActive"))
+        SourceTextAssertions.assertContains(
+            videoDetailEntry,
+            "navigation3BackStack.lastOrNull() !is BiliPaiNavKey.AudioMode",
+        )
     }
 }

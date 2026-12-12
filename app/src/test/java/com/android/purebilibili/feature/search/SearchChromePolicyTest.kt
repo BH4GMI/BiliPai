@@ -17,7 +17,7 @@ import org.junit.Test
 class SearchChromePolicyTest {
 
     @Test
-    fun `search fields keep rounded corners instead of semicircular ends at any width`() {
+    fun `search fields use the shared capsule shape at any width`() {
         for (style in AppUiStyle.entries) {
             val chrome = resolveAppTopChromePolicy(style)
             val fields = listOf(
@@ -37,7 +37,9 @@ class SearchChromePolicyTest {
                             narrow.roundRect.bottomRightCornerRadius,
                         )
                         for (corner in corners) {
-                            assertTrue("Search ends must not become a pill: $style", corner.x > 0f && corner.x < heightPx / 2f)
+                            // 0.13 起首页 / 搜索搜索框统一为胶囊（SelectionIndicator, percent=50），
+                            // 四角半径恰为高度一半，与宽度无关。
+                            assertEquals("Search field must be a capsule: $style", heightPx / 2f, corner.x, 0.001f)
                             assertEquals(corner.x, corner.y, 0.001f)
                         }
                         assertEquals(narrow.roundRect.topLeftCornerRadius, wide.roundRect.topLeftCornerRadius)

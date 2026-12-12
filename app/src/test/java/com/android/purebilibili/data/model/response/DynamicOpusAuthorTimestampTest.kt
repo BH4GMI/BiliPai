@@ -4,6 +4,7 @@ import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import kotlin.test.assertNotNull
 
 class DynamicOpusAuthorTimestampTest {
     private val json = Json {
@@ -79,20 +80,25 @@ class DynamicOpusAuthorTimestampTest {
         val item = json.decodeFromString<DynamicDetailResponse>(payload).data?.item
 
         assertEquals(1786739799L, item?.modules?.module_author?.pub_ts)
+        // 正文按「文本 / 图片 / 文本」顺序保留；文本块同时携带富文本节点（word 也会转成 TEXT 节点，
+        // 以便渲染 AT / 公式 / emoji 元数据），因此不再整块比较 OpusContentBlock。
+        val blocks = assertNotNull(item?.modules?.module_dynamic?.major?.opus?.contentBlocks)
+        assertEquals(3, blocks.size)
+        val firstText = blocks[0] as OpusContentBlock.Text
+        assertEquals("开门见山", firstText.text)
+        assertEquals(listOf("RICH_TEXT_NODE_TYPE_TEXT"), firstText.richTextNodes.map { it.type })
+        assertEquals(listOf("开门见山"), firstText.richTextNodes.map { it.text })
         assertEquals(
-            listOf(
-                OpusContentBlock.Text("开门见山"),
-                OpusContentBlock.Image(
-                    OpusPic(
-                        url = "https://i0.hdslb.com/first.jpg",
-                        width = 1080,
-                        height = 2400
-                    )
-                ),
-                OpusContentBlock.Text("图片后的正文也必须保留")
+            OpusContentBlock.Image(
+                OpusPic(
+                    url = "https://i0.hdslb.com/first.jpg",
+                    width = 1080,
+                    height = 2400
+                )
             ),
-            item?.modules?.module_dynamic?.major?.opus?.contentBlocks
+            blocks[1]
         )
+        assertEquals("图片后的正文也必须保留", (blocks[2] as OpusContentBlock.Text).text)
     }
 
     @Test
@@ -200,20 +206,25 @@ class DynamicOpusAuthorTimestampTest {
 
         assertEquals("感觉新翼神龙卡组", opus?.title)
         assertEquals(1786778582L, item?.modules?.module_author?.pub_ts)
+        val blocks = assertNotNull(opus?.contentBlocks)
+        assertEquals(3, blocks.size)
+        val firstText = blocks[0] as OpusContentBlock.Text
+        assertEquals("第一段正文", firstText.text)
+        assertEquals(listOf("第一段正文"), firstText.richTextNodes.map { it.text })
         assertEquals(
-            listOf(
-                OpusContentBlock.Text("第一段正文"),
-                OpusContentBlock.Image(
-                    OpusPic(
-                        url = "https://i0.hdslb.com/deck.jpg",
-                        width = 1080,
-                        height = 2400
-                    )
-                ),
-                OpusContentBlock.Text("图片后的富文本")
+            OpusContentBlock.Image(
+                OpusPic(
+                    url = "https://i0.hdslb.com/deck.jpg",
+                    width = 1080,
+                    height = 2400
+                )
             ),
-            opus?.contentBlocks
+            blocks[1]
         )
+        // 富文本段落（rich 节点）仍按正文展示，节点文本与纯文本一致。
+        val richText = blocks[2] as OpusContentBlock.Text
+        assertEquals("图片后的富文本", richText.text)
+        assertEquals(listOf("图片后的富文本"), richText.richTextNodes.map { it.text })
         assertEquals(52, item?.modules?.module_stat?.comment?.count)
     }
 }

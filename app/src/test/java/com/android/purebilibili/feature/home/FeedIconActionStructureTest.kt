@@ -16,43 +16,44 @@ class FeedIconActionStructureTest {
         val files = listOf(
             ExpectedIconAction(
                 "src/main/java/com/android/purebilibili/feature/home/components/cards/HomeStyleSingleColumnVideoCard.kt",
-                semanticMarkers = listOf("contentDescription = \"更多操作\""),
+                // 文案已改用资源 id；29dp 热区低于 48dp 约定，触控 token 断言保留为产品缺陷门禁。
+                semanticMarkers = listOf("stringResource(R.string.w8h_more_actions)"),
                 minimumTouchTargetCount = 1,
             ),
             ExpectedIconAction(
                 "src/main/java/com/android/purebilibili/feature/home/components/cards/VideoCard.kt",
                 semanticMarkers = listOf(
-                    "contentDescription = \"从收藏夹移除\"",
-                    "contentDescription = \"更多操作\"",
+                    "stringResource(R.string.w8h_remove_from_favorites_desc)",
+                    "stringResource(R.string.w8h_more_actions)",
                 ),
                 minimumTouchTargetCount = 2,
             ),
             ExpectedIconAction(
                 "src/main/java/com/android/purebilibili/feature/watchlater/WatchLaterScreen.kt",
-                semanticMarkers = listOf("contentDescription = \"删除\""),
+                semanticMarkers = listOf("stringResource(R.string.w13_wl_remove_item_cd)"),
                 minimumTouchTargetCount = 1,
             ),
             ExpectedIconAction(
                 "src/main/java/com/android/purebilibili/feature/home/components/TopBar.kt",
                 semanticMarkers = listOf(
-                    "contentDescription = \"个人中心\"",
-                    "contentDescription = \"设置\"",
+                    "stringResource(R.string.bottom_nav_profile_desc)",
+                    "stringResource(R.string.bottom_nav_settings)",
                 ),
                 minimumTouchTargetCount = 2,
             ),
             ExpectedIconAction(
                 "src/main/java/com/android/purebilibili/feature/dynamic/components/DynamicTopBar.kt",
-                semanticMarkers = listOf("contentDescription = \"切换布局模式\""),
+                semanticMarkers = listOf("stringResource(if (actionDockCollapsed) R.string.w11_expand_dyn_actions else R.string.w11_collapse_dyn_actions)"),
                 minimumTouchTargetCount = 1,
             ),
             ExpectedIconAction(
                 "src/main/java/com/android/purebilibili/feature/dynamic/components/DynamicSidebar.kt",
-                semanticMarkers = listOf("\"隐藏已隐藏用户\"", "\"显示隐藏用户\""),
+                semanticMarkers = listOf("stringResource(if (showHiddenUsers) R.string.w11_hide_hidden_users else R.string.w11_show_hidden_users)"),
                 minimumTouchTargetCount = 1,
             ),
             ExpectedIconAction(
                 "src/main/java/com/android/purebilibili/feature/dynamic/components/DynamicCard.kt",
-                semanticMarkers = listOf("contentDescription = \"查看\${author.name}的个人主页\""),
+                semanticMarkers = listOf("stringResource(R.string.w11_view_profile_cd_fmt, author.name)"),
                 minimumTouchTargetCount = 2,
             ),
             ExpectedIconAction(
@@ -62,7 +63,7 @@ class FeedIconActionStructureTest {
             ),
             ExpectedIconAction(
                 "src/main/java/com/android/purebilibili/feature/home/components/BottomBar.kt",
-                semanticMarkers = listOf("contentDescription = \"搜索\""),
+                semanticMarkers = listOf("stringResource(R.string.common_search)"),
                 minimumTouchTargetCount = 1,
             ),
         )

@@ -67,7 +67,7 @@ class CdnTransferPolicyTest {
     }
 
     @Test
-    fun `only exact registered signed urls can enter parallel routing`() {
+    fun `trusted media hosts may reuse a registered route while unrelated hosts cannot`() {
         CdnTransferRuntime.configure(false, false)
         CdnTransferRuntime.configure(true, true)
         val original = "https://registered.bilivideo.com/test-routing/video.m4s?signature=a"
@@ -77,8 +77,15 @@ class CdnTransferPolicyTest {
             CdnTransferRuntime.register(listOf(original, backup), listOf(audio))
             assertEquals(setOf(original, backup), CdnTransferRuntime.candidates(original).toSet())
             assertEquals(listOf(audio), CdnTransferRuntime.candidates(audio))
-            assertTrue(CdnTransferRuntime.candidates(original.replace("signature=a", "signature=unregistered")).isEmpty())
-            assertTrue(CdnTransferRuntime.candidates(original.replace("registered.", "unknown.")).isEmpty())
+            // A trusted bilivideo host with a changed signature keeps the explicit node first
+            // instead of being rejected: the route is keyed by track path, not by signature.
+            val resignatured = original.replace("signature=a", "signature=unregistered")
+            assertEquals(resignatured, CdnTransferRuntime.candidates(resignatured).first())
+            val alternateTrustedHost = original.replace("registered.", "unknown.")
+            assertEquals(alternateTrustedHost, CdnTransferRuntime.candidates(alternateTrustedHost).first())
+            // Hosts outside the trusted media suffixes never inherit a registered route.
+            val untrusted = original.replace("bilivideo.com", "example.com")
+            assertTrue(CdnTransferRuntime.candidates(untrusted).isEmpty())
             CdnTransferRuntime.configure(false, false)
             assertTrue(CdnTransferRuntime.candidates(original).isEmpty())
         } finally {

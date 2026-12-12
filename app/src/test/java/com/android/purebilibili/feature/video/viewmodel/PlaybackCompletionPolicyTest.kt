@@ -84,23 +84,42 @@ class PlaybackCompletionPolicyTest {
     }
 
     @Test
-    fun `external auto video boundary uses list switch regardless of next switch or season`() {
+    fun `external auto video boundary with next season follows the next switch first`() {
+        // 优先级：分P → 合集 → 外部队列。合集仍有下一集时读「分P和合集续播」，不读外部列表开关。
         listOf(false, true).forEach { nextEnabled ->
             listOf(false, true).forEach { listEnabled ->
-                listOf(false, true).forEach { hasSeason ->
-                    assertEquals(
-                        if (listEnabled) PlaybackEndAction.AUTO_CONTINUE else PlaybackEndAction.STOP,
-                        resolvePlaybackEndAction(
-                            behavior = PlaybackCompletionBehavior.CONTINUE_CURRENT_LOGIC,
-                            autoPlayEnabled = nextEnabled,
-                            isExternalPlaylist = true,
-                            externalPlaylistAutoContinueEnabled = listEnabled,
-                            hasNextPage = false,
-                            hasNextSeasonEpisode = hasSeason
-                        ),
-                        "video boundary: N=$nextEnabled L=$listEnabled season=$hasSeason"
-                    )
-                }
+                assertEquals(
+                    if (nextEnabled) PlaybackEndAction.AUTO_CONTINUE else PlaybackEndAction.STOP,
+                    resolvePlaybackEndAction(
+                        behavior = PlaybackCompletionBehavior.CONTINUE_CURRENT_LOGIC,
+                        autoPlayEnabled = nextEnabled,
+                        isExternalPlaylist = true,
+                        externalPlaylistAutoContinueEnabled = listEnabled,
+                        hasNextPage = false,
+                        hasNextSeasonEpisode = true
+                    ),
+                    "video boundary with season: N=$nextEnabled L=$listEnabled"
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `external auto video boundary without next season uses the list switch`() {
+        listOf(false, true).forEach { nextEnabled ->
+            listOf(false, true).forEach { listEnabled ->
+                assertEquals(
+                    if (listEnabled) PlaybackEndAction.AUTO_CONTINUE else PlaybackEndAction.STOP,
+                    resolvePlaybackEndAction(
+                        behavior = PlaybackCompletionBehavior.CONTINUE_CURRENT_LOGIC,
+                        autoPlayEnabled = nextEnabled,
+                        isExternalPlaylist = true,
+                        externalPlaylistAutoContinueEnabled = listEnabled,
+                        hasNextPage = false,
+                        hasNextSeasonEpisode = false
+                    ),
+                    "video boundary without season: N=$nextEnabled L=$listEnabled"
+                )
             }
         }
     }

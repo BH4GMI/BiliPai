@@ -119,10 +119,24 @@ class PbpProgressPolicyTest {
     fun buildDanmakuDensityValues_stepClampsToTenSecondsForLongVideos() {
         val values = buildDanmakuDensityValues(
             positionsMs = listOf(0L, 60_000L),
-            durationSeconds = 10_800L // 3h -> step = 10s
+            durationSeconds = 10_800L // 3h -> step = 10s，桶数 1080
         )
         assertEquals(1080, values.size)
-        assertEquals(2f, values[6]) // 60s / 10s = bucket 6
+        // 0ms 落在 bucket 0、60s 落在 bucket 6，各一条弹幕 -> 各自计数 1。
+        assertEquals(1f, values[0])
+        assertEquals(1f, values[6])
+        assertTrue(values.withIndex().filter { it.index != 0 && it.index != 6 }.all { it.value == 0f })
+    }
+
+    @Test
+    fun buildDanmakuDensityValues_accumulatesMultipleDanmakuInSameBucket() {
+        val values = buildDanmakuDensityValues(
+            positionsMs = listOf(60_000L, 65_000L, 108_000L),
+            durationSeconds = 10_800L
+        )
+        assertEquals(1080, values.size)
+        assertEquals(2f, values[6]) // 60s、65s 同属 10s 桶
+        assertEquals(1f, values[10]) // 108s -> bucket 10
     }
 
     @Test

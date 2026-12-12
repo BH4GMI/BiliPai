@@ -104,6 +104,12 @@ val openSourceLibraries: List<OpenSourceLibrary>
         description = localizedString(R.string.w16b_oss_miuix, "Miuix Compose 组件、偏好设置组件、模糊能力及弹窗预测性返回交互参考")
     ),
     OpenSourceLibrary(
+        name = "Backdrop",
+        license = "Apache 2.0",
+        url = "https://github.com/compose-miuix-ui/miuix",
+        description = localizedString(R.string.w16b_oss_backdrop, "Miuix Blur 的 Backdrop 合成层，提供跨组件背景采样、模糊与折射能力")
+    ),
+    OpenSourceLibrary(
         name = "AndroidX Media3 / ExoPlayer",
         license = "Apache 2.0",
         url = "https://github.com/androidx/media",

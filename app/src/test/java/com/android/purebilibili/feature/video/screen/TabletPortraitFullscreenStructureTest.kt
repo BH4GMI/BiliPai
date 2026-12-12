@@ -23,8 +23,16 @@ class TabletPortraitFullscreenStructureTest {
             assertTrue(source.contains("onPortraitFullscreen = onPortraitFullscreen"))
             assertFalse(source.contains("onPortraitFullscreen = { playerState.setPortraitFullscreen(true) }"))
         }
-        assertTrue(
-            screen.split("onPortraitFullscreen = { enterPortraitFullscreen() }").size - 1 >= 2
-        )
+        // 每个竖屏全屏出口都必须经 enterPortraitFullscreen() 走 presentation state，
+        // 而不是直接把 playerState 置为竖屏全屏。
+        val dispatchSites = screen.split("onPortraitFullscreen =").drop(1)
+        assertTrue(dispatchSites.size >= 2, "expected the phone/large-screen and tablet entries")
+        dispatchSites.forEach { site ->
+            assertTrue(
+                site.take(400).contains("enterPortraitFullscreen()"),
+                "every onPortraitFullscreen entry must dispatch through enterPortraitFullscreen()",
+            )
+        }
+        assertFalse(screen.contains("playerState.setPortraitFullscreen(true)"))
     }
 }

@@ -5,7 +5,16 @@ import androidx.compose.ui.input.key.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+/**
+ * 真实构造 android.view.KeyEvent：`unitTests.isReturnDefaultValues = true` 下 android.jar
+ * 的构造器/取值器全是 0，会把所有键映射断言压成「不一致」，因此这里用 Robolectric 提供真实实现。
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], manifest = Config.NONE, application = android.app.Application::class)
 class PlayerKeyboardPolicyTest {
 
     private fun createKeyEvent(

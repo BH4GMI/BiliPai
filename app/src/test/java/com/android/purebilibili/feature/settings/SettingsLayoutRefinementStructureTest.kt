@@ -26,7 +26,9 @@ class SettingsLayoutRefinementStructureTest {
         val tablet = source("src/main/java/com/android/purebilibili/feature/settings/screen/SettingsTabletShell.kt")
         assertFalse(category.contains("PlaybackSettingsPage"))
         assertTrue(tablet.contains("ThreePaneScaffoldValue("))
-        assertTrue(tablet.contains("extraPane = if (useThreePaneLayout && !isSearchActive) detailPane else null"))
+        // 详情栏由导航态与 rightPane() 组合，不再拼接 extraPane 参数。
+        assertTrue(tablet.contains("if (!isDetailActive) emptyDetailPane() else detailPane()"))
+        assertTrue(tablet.contains("rightPane()"))
     }
 
     @Test

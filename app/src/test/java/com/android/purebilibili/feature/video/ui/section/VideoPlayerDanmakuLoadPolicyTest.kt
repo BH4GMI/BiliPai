@@ -114,6 +114,12 @@ class VideoPlayerDanmakuLoadPolicyTest {
         val playerSource = java.io.File(
             "src/main/java/com/android/purebilibili/feature/video/ui/section/VideoPlayerSection.kt"
         ).readText()
+        val renderSurfaceSource = java.io.File(
+            "src/main/java/com/android/purebilibili/feature/video/ui/section/VideoDanmakuRenderSurface.kt"
+        ).readText()
+        val settingsCallbacksSource = java.io.File(
+            "src/main/java/com/android/purebilibili/feature/video/ui/section/VideoPlayerDanmakuSettingsCallbacks.kt"
+        ).readText()
         val detailSource = java.io.File(
             "src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailPhoneContent.kt"
         ).readText()
@@ -126,12 +132,15 @@ class VideoPlayerDanmakuLoadPolicyTest {
             "VideoPlayerSection must sync engine enable/clear via policy."
         )
         assertTrue(
-            playerSource.contains("onRelease") &&
-                playerSource.contains("danmakuManager.clear()") &&
-                // 相关推荐 push 后旧页 dispose 不得清掉新页已接管的 view；按目标 detach。
-                // hide() 经 isEnabled=false 间接触发，不要求源码直写 danmakuManager.hide()。
-                playerSource.contains("danmakuManager.detachView(view)"),
-            "VideoPlayerSection must safely release DanmakuView on dispose."
+            playerSource.contains("danmakuManager.clear()"),
+            "DisableAndClear must drop the cached timeline."
+        )
+        // DanmakuView 的创建/释放已抽到 VideoDanmakuRenderSurface：按目标 detach，避免旧页清掉新页 view。
+        assertTrue(
+            renderSurfaceSource.contains("onRelease = { view ->") &&
+                renderSurfaceSource.contains("manager.detachView(view)") &&
+                renderSurfaceSource.contains("manager.attachView(view)"),
+            "Render surface must safely release DanmakuView on dispose."
         )
         assertTrue(
             detailSource.contains("danmakuManager.isEnabled = newValue") ||
@@ -139,11 +148,12 @@ class VideoPlayerDanmakuLoadPolicyTest {
             "Detail tab danmaku toggle must update the shared DanmakuManager immediately, not only DataStore."
         )
         assertTrue(
-            playerSource.contains("danmakuManager.isEnabled = newState"),
+            settingsCallbacksSource.contains("onDanmakuToggle = {") &&
+                settingsCallbacksSource.contains("danmakuManager.isEnabled = newState"),
             "Fullscreen bottom-bar danmaku toggle must update DanmakuManager immediately."
         )
         assertTrue(
-            playerSource.contains("if (!runDanmakuHostEffects) return@LaunchedEffect") &&
+            playerSource.contains("if (!runDanmakuHostEffects || !danmakuSettingsLoaded) return@LaunchedEffect") &&
                 detailStateHolderSource.contains(
                     "danmakuHostActive = !hasCommittedRelatedVideoNavigation"
                 ),

@@ -23,7 +23,8 @@ class EntryPlaybackHeadPrefetchTest {
         assertEquals(2, targets.size)
         assertEquals("cdn:video-key", targets[0].cacheKey)
         assertEquals(ENTRY_VIDEO_HEAD_PREFETCH_BYTES, targets[0].lengthBytes)
-        assertEquals("https://upos-sz-mirrorcos.bilivideo.com/upgcxcode/01/02/audio.m4s", targets[1].cacheKey)
+        // 镜像 host 被剥离，缓存 key 与播放器 SimpleCache 分片保持一致（切源可复用）。
+        assertEquals("bili-upgcxcode:///upgcxcode/01/02/audio.m4s", targets[1].cacheKey)
         assertEquals(ENTRY_AUDIO_HEAD_PREFETCH_BYTES, targets[1].lengthBytes)
     }
 

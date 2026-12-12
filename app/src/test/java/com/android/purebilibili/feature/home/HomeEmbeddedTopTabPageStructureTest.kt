@@ -2,6 +2,7 @@ package com.android.purebilibili.feature.home
 
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class HomeEmbeddedTopTabPageStructureTest {
@@ -30,8 +31,12 @@ class HomeEmbeddedTopTabPageStructureTest {
         assertTrue(source.contains("topPadding = topInset"))
         assertTrue(source.contains("indicatorTopInset = topInset"))
         assertTrue(!source.contains("Modifier.padding(top = contentTopPadding)"))
-        assertTrue(source.contains("contentDescription = \"关注直播\""))
+        // 「关注直播」入口收敛到页内关注头与关注主播行，头部不再重复该入口。
+        assertTrue(source.contains("LiveFollowHeader("))
+        assertTrue(source.contains("onActionClick = onFollowingClick"))
+        assertTrue(source.contains("LiveFollowAvatarRow("))
         assertTrue(source.contains("onFollowingClick = onFollowingClick"))
+        assertFalse(source.contains("contentDescription = \"关注直播\""))
     }
 
 }

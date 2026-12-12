@@ -259,6 +259,7 @@ internal fun PlaybackNetworkSettingsPage(
                                 }
                             },
                             selectedValue = mirrorMode,
+                            icon = rememberSettingsSemanticIcon(SettingsIconRole.SEGMENT_LOADING_COMPATIBILITY),
                             onSelectionChange = { mode ->
                                 scope.launch {
                                     try {
@@ -279,6 +280,7 @@ internal fun PlaybackNetworkSettingsPage(
                             title = stringResource(R.string.w15_cdn_allow_cellular),
                             subtitle = stringResource(R.string.w15_cdn_allow_cellular_desc),
                             checked = allowCellular,
+                            icon = rememberSettingsSemanticIcon(SettingsIconRole.DATA_SAVER_MODE),
                             onCheckedChange = { allow ->
                                 scope.launch {
                                     try {
@@ -389,6 +391,7 @@ internal fun PlaybackNetworkSettingsPage(
                 AppPreferenceGroup {
                     AppSwitchPreference(
                         title = stringResource(R.string.playback_network_advanced_toggle),
+                        icon = rememberSettingsSemanticIcon(SettingsIconRole.DIAGNOSTICS),
                         checked = showAdvancedSection,
                         onCheckedChange = { showAdvancedSection = it },
                     )
@@ -407,6 +410,7 @@ internal fun PlaybackNetworkSettingsPage(
                         }
                         SettingsSingleChoicePreference(
                             title = stringResource(R.string.playback_network_doh_title),
+                            icon = rememberSettingsSemanticIcon(SettingsIconRole.PERMISSION),
                             subtitle = dohSubtitle,
                             options = remember {
                                 AppDohProvider.entries.map {
@@ -428,6 +432,7 @@ internal fun PlaybackNetworkSettingsPage(
                             AppPreferenceDivider()
                             AppPreference(
                                 title = stringResource(R.string.playback_network_doh_custom_url_title),
+                                icon = rememberSettingsSemanticIcon(SettingsIconRole.PERMISSION),
                                 subtitle = dohSettings.customEndpoint.ifBlank {
                                     stringResource(R.string.playback_network_doh_custom_url_hint)
                                 },

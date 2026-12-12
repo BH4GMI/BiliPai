@@ -158,7 +158,7 @@ class LiveFeedParsePolicyTest {
         )
     }
     @Test
-    fun followAvatarsDoNotNeedBroadcastTitleOrCover() {
+    fun followAvatarsParseWithoutBroadcastFieldsAndTruncatedListIsSupplemented() {
         val data = Json { ignoreUnknownKeys = true }.decodeFromString<LiveFeedIndexData>("""
           {"card_list":[{"card_type":"my_idol_v1","card_data":{"my_idol_v1":{
             "extra_info":{"total_count":18},"list":[
@@ -173,7 +173,8 @@ class LiveFeedParsePolicyTest {
         assertEquals(1, snapshot.followRooms.size)
         assertEquals("avatar", snapshot.followRooms.single().face)
         assertEquals(123L, snapshot.followRooms.single().roomid)
-        assertFalse(needsLiveFollowSupplement(snapshot))
+        // total_count=18 但去重后只解析出 1 个关注房间 → 视为被截断，需要补拉完整关注列表。
+        assertTrue(needsLiveFollowSupplement(snapshot))
     }
 
     @Test

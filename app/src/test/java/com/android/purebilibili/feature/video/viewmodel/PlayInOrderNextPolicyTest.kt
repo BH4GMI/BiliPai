@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.video.viewmodel
 
+import com.android.purebilibili.installSettingsStorageForTest
 import android.app.Application
 import androidx.lifecycle.viewModelScope
 import com.android.purebilibili.core.store.PlaybackCompletionBehavior
@@ -17,7 +18,6 @@ import com.android.purebilibili.feature.video.playback.resolver.PlayInOrderNextS
 import com.android.purebilibili.feature.video.playback.resolver.resolvePlayInOrderNextSource
 import com.android.purebilibili.feature.video.playback.next.PiliPlaybackOrder
 import io.mockk.every
-import io.mockk.mockk
 import io.mockk.spyk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
@@ -30,23 +30,34 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
-import kotlin.test.AfterTest
-import kotlin.test.BeforeTest
-import kotlin.test.Test
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], manifest = Config.NONE, application = Application::class)
 class PlayInOrderNextPolicyTest {
     private val dispatcher = StandardTestDispatcher()
 
-    @BeforeTest
+    @Before
+    fun installSettingsStorage() {
+        installSettingsStorageForTest()
+    }
+
+    @Before
     fun setup() {
         Dispatchers.setMain(dispatcher)
     }
 
-    @AfterTest
+    @After
     fun teardown() {
         PlaylistManager.clearPlaylist()
         Dispatchers.resetMain()
@@ -328,8 +339,9 @@ class PlayInOrderNextPolicyTest {
         block: (VideoPlaybackViewModel, (PlaybackCompletionBehavior) -> Unit, (ViewInfo) -> Unit) -> Unit
     ) {
         mockkObject(SettingsManager)
-        val application = mockk<Application>(relaxed = true)
-        every { application.applicationContext } returns application
+        // 真实 Application（Robolectric）提供可用的 filesDir：VideoPlaybackViewModel 构造期
+        // 会惰性初始化 DataStore，纯 Mock 的 Application 只有 parent=null 的 File，会 NPE。
+        val application: Application = RuntimeEnvironment.getApplication()
         every { SettingsManager.getPlaybackCdnPreference(application) } returns flowOf("base_url")
         // Entry autoplay is disabled; explicit continuation must still request playback.
         every { SettingsManager.getClickToPlaySync(application) } returns false

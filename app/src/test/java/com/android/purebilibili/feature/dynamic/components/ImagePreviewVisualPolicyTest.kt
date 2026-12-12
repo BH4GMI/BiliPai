@@ -37,13 +37,17 @@ class ImagePreviewVisualPolicyTest {
             maxBlurRadiusPx = 24f
         )
 
+        // 模糊随回位进度线性爬升（产品注释：改为线性 + 量化，避免尾段"跳级"）。
         assertEquals(24f, start.blurRadiusPx)
-        assertEquals(6f, middle.blurRadiusPx)
+        assertEquals(12f, middle.blurRadiusPx)
         assertEquals(0f, end.blurRadiusPx)
 
-        assertTrue(start.contentAlpha < middle.contentAlpha)
+        // 共享图片在转场期间全程不透明，只有路由背景渐隐（对齐 PiliPlus Hero，避免起手黑闪）。
+        assertEquals(1f, start.contentAlpha)
+        assertEquals(1f, middle.contentAlpha)
         assertEquals(1f, end.contentAlpha)
         assertEquals(0f, start.backdropAlpha)
+        assertEquals(0.5f, middle.backdropAlpha)
         assertEquals(1f, end.backdropAlpha)
     }
 
@@ -57,7 +61,7 @@ class ImagePreviewVisualPolicyTest {
         )
 
         assertEquals(0f, frame.blurRadiusPx)
-        assertTrue(frame.contentAlpha < 1f)
+        assertEquals(1f, frame.contentAlpha)
         assertEquals(0.45f, frame.backdropAlpha)
     }
 

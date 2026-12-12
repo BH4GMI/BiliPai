@@ -14,7 +14,8 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.preferencesDataStore
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.android.purebilibili.core.ui.AppIconStyle
 import com.android.purebilibili.core.ui.AppListItemStyle
 import com.android.purebilibili.core.ui.components.AppSingleChoicePresentation
@@ -108,8 +109,42 @@ import kotlin.math.abs
 import com.android.purebilibili.R
 import com.android.purebilibili.core.util.localizedString
 
-// 声明 DataStore 扩展属性
-internal val Context.settingsDataStore by preferencesDataStore(name = "settings_prefs")
+/**
+ * 设置库的进程级存储位置。DataStore 单例一旦创建就固定目录，所以目录必须先声明：
+ * 应用启动时用 Application.filesDir，单测用临时目录（SettingsStorageTestInstaller）。
+ *
+ * 之前按"首个访问的 Context"绑定，单测里 mock 的 Application 没有真实 filesDir，
+ * 一旦被它抢先绑定，整个进程后续所有读取都会崩在 File(parent, …) 的空路径上。
+ */
+internal class SettingsStorage {
+    companion object {
+        val process = SettingsStorage()
+    }
+
+    @Volatile
+    private var datastoreDirectory: File? = null
+
+    @Synchronized
+    fun install(filesDir: File) {
+        // DataStore retains its first file for the lifetime of this process.
+        if (datastoreDirectory == null) {
+            datastoreDirectory = File(filesDir, "datastore").normalize()
+        }
+    }
+
+    fun preferencesFile(): File = File(requireDirectory(), "settings_prefs.preferences_pb")
+
+    fun requireDirectory(): File = datastoreDirectory
+        ?: error("设置库目录未安装：应用应在 Application.onCreate 调用 SettingsStorage.process.install(filesDir)")
+}
+
+private val processSettingsDataStore: DataStore<Preferences> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+    PreferenceDataStoreFactory.create(
+        produceFile = SettingsStorage.process::preferencesFile,
+    )
+}
+
+internal val Context.settingsDataStore: DataStore<Preferences> get() = processSettingsDataStore
 
 object SettingsManager {
     const val DEFAULT_AUTO_CACHE_CLEAR_THRESHOLD_GB = 5
@@ -675,9 +710,10 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
                 preferences[KEY_BOTTOM_BAR_SEARCH_LAYOUT_MODE]
                     ?: BottomBarSearchLayoutMode.FULL_DOCK.value
             ),
-            androidNativeLiquidGlassEnabled =
-                preferences[KEY_ANDROID_NATIVE_LIQUID_GLASS_ENABLED]
-                    ?: false,
+            androidNativeLiquidGlassEnabled = resolveAndroidNativeLiquidGlassEnabled(
+                preferences = preferences,
+                default = false,
+            ),
             liquidGlassScenes = com.android.purebilibili.core.ui.AppLiquidGlassSettings(preferences[KEY_LIQUID_GLASS_SCENES_DISABLED] ?: 0),
             liquidGlassStyle = legacyLiquidGlassStyle,
             liquidGlassMode = liquidGlassMode,
@@ -4227,10 +4263,23 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
     fun getAndroidNativeLiquidGlassEnabled(context: Context): Flow<Boolean> =
         context.settingsDataStore.data
             .map { preferences ->
-                preferences[KEY_ANDROID_NATIVE_LIQUID_GLASS_ENABLED]
-                    ?: true
+                resolveAndroidNativeLiquidGlassEnabled(
+                    preferences = preferences,
+                    default = true,
+                )
             }
             .distinctUntilChanged()
+
+    /**
+     * 旧版只有顶部分类栏的原生液态玻璃键；升级后它必须继续控制全局总开关，
+     * 否则已关闭玻璃的用户会被新键的默认值重新打开。
+     */
+    private fun resolveAndroidNativeLiquidGlassEnabled(
+        preferences: Preferences,
+        default: Boolean,
+    ): Boolean = preferences[KEY_ANDROID_NATIVE_LIQUID_GLASS_ENABLED]
+        ?: preferences[KEY_LEGACY_ANDROID_NATIVE_TOP_TAB_LIQUID_GLASS_ENABLED]
+        ?: default
 
     fun getLiquidControlsUseThemeColor(context: Context): Flow<Boolean> =
         context.settingsDataStore.data
@@ -5475,7 +5524,10 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
     fun getAppThemeConfig(context: Context): Flow<com.android.purebilibili.core.ui.AppThemeConfig> =
         context.settingsDataStore.data
             .map { preferences ->
-                val liquidGlassMasterEnabled = preferences[KEY_ANDROID_NATIVE_LIQUID_GLASS_ENABLED] ?: true
+                val liquidGlassMasterEnabled = resolveAndroidNativeLiquidGlassEnabled(
+                    preferences = preferences,
+                    default = true,
+                )
                 val liquidGlassScenes = com.android.purebilibili.core.ui.AppLiquidGlassSettings(
                     preferences[KEY_LIQUID_GLASS_SCENES_DISABLED] ?: 0
                 )
@@ -6195,8 +6247,14 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
         }
     }
 
-    fun getAudioFocusEnabled(context: Context): Flow<Boolean> = context.settingsDataStore.data
-        .map { preferences -> preferences[KEY_AUDIO_FOCUS_ENABLED] ?: true }.distinctUntilChanged()
+    fun getAudioFocusEnabled(context: Context): Flow<Boolean> {
+        // 键是常量：在建立流时取一次，避免每次发射都去读对象属性
+        // （长期收集器在宿主环境里跨用例存活时，这一步会变成对已卸载对象的访问）。
+        val key = KEY_AUDIO_FOCUS_ENABLED
+        return context.settingsDataStore.data
+            .map { preferences -> preferences[key] ?: true }
+            .distinctUntilChanged()
+    }
 
     suspend fun setAudioFocusEnabled(context: Context, value: Boolean) {
         context.settingsDataStore.edit { preferences ->

@@ -294,6 +294,7 @@ private fun PlaybackCdnSpeedSheet(
                         },
                         options = options,
                         selectedValue = preference,
+                        icon = rememberSettingsSemanticIcon(SettingsIconRole.PLAYBACK_QUALITY),
                         onSelectionChange = onPreferenceChange,
                     )
                 }

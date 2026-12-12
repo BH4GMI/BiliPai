@@ -460,11 +460,12 @@ class ImagePreviewTransitionPolicyTest {
 
     @Test
     fun resolveImagePreviewGallery3DBlend_entersSmoothlyAfterThreshold() {
-        assertEquals(0f, resolveImagePreviewGallery3DBlend(0f))
-        assertEquals(0f, resolveImagePreviewGallery3DBlend(0.85f))
+        assertEquals(0f, resolveImagePreviewGallery3DBlend(0f), 0.0001f)
+        assertEquals(0f, resolveImagePreviewGallery3DBlend(0.85f), 0.0001f)
         assertEquals(0.5f, resolveImagePreviewGallery3DBlend(0.925f), 0.0001f)
-        assertEquals(1f, resolveImagePreviewGallery3DBlend(1f))
-        assertEquals(1f, resolveImagePreviewGallery3DBlend(1.5f))
+        // 端点由 (1f - 0.85f) / 0.15f 计算，float 除法有 ~1e-7 误差，按容差比较。
+        assertEquals(1f, resolveImagePreviewGallery3DBlend(1f), 0.0001f)
+        assertEquals(1f, resolveImagePreviewGallery3DBlend(1.5f), 0.0001f)
     }
 
     @Test
@@ -498,7 +499,8 @@ class ImagePreviewTransitionPolicyTest {
     @Test
     fun dismissVelocity_handlesMissingAndCoincidentAnchorsWithoutOvershoot() {
         val rect = Rect(0f, 0f, 200f, 200f)
-        assertEquals(0f, resolveImagePreviewDismissProgressVelocity(3000f, rect, rect, 2000f))
+        // 锚点重合时投影速度为 -0.0f（符号零），用容差比较避免 Float.equals 区分 ±0。
+        assertEquals(0f, resolveImagePreviewDismissProgressVelocity(3000f, rect, rect, 2000f), 0.0001f)
         assertEquals(-0.75f, resolveImagePreviewDismissProgressVelocity(-3000f, rect, null, 2000f, 0.5f))
         assertEquals(-6f, resolveImagePreviewDismissProgressVelocity(3000f, null, null, 0f, 0.5f))
     }

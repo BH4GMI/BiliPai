@@ -76,8 +76,10 @@ class SettingsEntryVisualPolicyTest {
     fun helpCategory_usesInformationIconInsteadOfDiagnosticTerminal() {
         val category = SettingsRootCategory.SYSTEM_ABOUT
         assertEquals(SettingsSearchTarget.ABOUT_SUPPORT, category.searchTarget)
+        val role = resolveSettingsSearchTargetIconRole(category.searchTarget)
+        assertEquals(SettingsIconRole.ABOUT_SUPPORT, role)
         assertEquals(
-            R.drawable.ph_info_24,
+            resolveSettingsIconResource(SettingsIconRole.ABOUT_SUPPORT, SettingsIconGlyphs.ORIGINAL),
             resolveSettingsEntryVisual(category.searchTarget, materialPolicy).iconResId,
         )
         assertEquals(category, resolveSettingsRootCategoryForSearchTarget(category.searchTarget))

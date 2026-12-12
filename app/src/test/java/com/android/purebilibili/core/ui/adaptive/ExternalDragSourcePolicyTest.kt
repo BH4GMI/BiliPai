@@ -20,8 +20,9 @@ class ExternalDragSourcePolicyTest {
 
     @Test
     fun buildsVideoAndDynamicShareLinks() {
+        // 标题里的换行/连续空白折叠成一个空格，保留可读的词间分隔。
         assertEquals(
-            "测试视频 https://www.bilibili.com/video/BV1xx411c7mD",
+            "测试 视频 https://www.bilibili.com/video/BV1xx411c7mD",
             buildVideoDragShareText(" BV1xx411c7mD ", "  测试\n视频 "),
         )
         assertEquals(
@@ -31,13 +32,13 @@ class ExternalDragSourcePolicyTest {
         assertNull(buildVideoDragShareText("   ", "标题"))
 
         assertEquals(
-            "动态摘要 https://t.bilibili.com/987654321",
+            "动态 摘要 https://t.bilibili.com/987654321",
             buildDynamicDragShareText(" 987654321 ", "动态\t摘要"),
         )
         assertNull(buildDynamicDragShareText(""))
 
         assertEquals(
-            "直播标题 https://live.bilibili.com/21452505",
+            "直播 标题 https://live.bilibili.com/21452505",
             buildLiveDragShareText(21452505L, " 直播\n标题 "),
         )
         assertNull(buildLiveDragShareText(0L, "直播"))
@@ -47,6 +48,20 @@ class ExternalDragSourcePolicyTest {
             buildUrlDragShareText("https://www.bilibili.com/video/BV1xx411c7mD?p=2&t=95", "精准空降"),
         )
         assertNull(buildUrlDragShareText("   ", "标题"))
+    }
+
+    @Test
+    fun shareTitleCollapsesEveryWhitespaceRunToASingleSpace() {
+        // 多空格 / Tab / CRLF / 全角两侧空白都折叠，且不产生首尾空格。
+        assertEquals(
+            "A B C https://example.com/x",
+            buildUrlDragShareText("https://example.com/x", "  A \t\t B \n\n C  "),
+        )
+        // 只有空白等同无标题。
+        assertEquals(
+            "https://example.com/x",
+            buildUrlDragShareText("https://example.com/x", " \n\t "),
+        )
     }
 
     @Test

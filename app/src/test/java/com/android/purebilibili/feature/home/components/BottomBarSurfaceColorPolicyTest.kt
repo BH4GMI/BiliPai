@@ -7,6 +7,7 @@ import com.android.purebilibili.core.store.BottomBarLiquidGlassPreset
 import com.android.purebilibili.core.theme.UiPreset
 import com.android.purebilibili.core.ui.OpticalContrastPalette
 import com.android.purebilibili.core.ui.blur.BlurIntensity
+import com.android.purebilibili.core.ui.blur.BlurStyles
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -45,7 +46,8 @@ class BottomBarSurfaceColorPolicyTest {
             blurIntensity = BlurIntensity.THIN
         )
 
-        assertEquals(0.4f, color.alpha, 0.001f)
+        // 档位 alpha 由统一的 BlurStyles 解析（THIN=0.15），不在此重复硬编码。
+        assertEquals(BlurStyles.getBackgroundAlpha(BlurIntensity.THIN), color.alpha, 0.001f)
     }
 
     @Test
@@ -95,7 +97,7 @@ class BottomBarSurfaceColorPolicyTest {
         )
 
         assertEquals(0.4f, tuning.shellSurfaceAlpha, 0.001f)
-        assertEquals(0.4f, color.alpha, 0.001f)
+        assertEquals(BlurStyles.getBackgroundAlpha(BlurIntensity.THIN), color.alpha, 0.001f)
     }
 
     @Test

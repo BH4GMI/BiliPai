@@ -78,6 +78,19 @@ class LocalizedFormatUtilsTest {
     }
 
     @Test
+    fun formatStat_dropsTheRedundantZeroFraction() {
+        // 整数计数不应出现「2.0万」这类多余小数位；有小数时仍保留一位。
+        assertEquals("2万", LocalizedFormatUtils.formatStat(20_000L, Locale.SIMPLIFIED_CHINESE, zhCnStrings))
+        assertEquals("1亿", LocalizedFormatUtils.formatStat(100_000_000L, Locale.SIMPLIFIED_CHINESE, zhCnStrings))
+        assertEquals("2萬", LocalizedFormatUtils.formatStat(20_000L, Locale.TRADITIONAL_CHINESE, zhTwStrings))
+        assertEquals("10万", LocalizedFormatUtils.formatStat(100_000L, Locale.SIMPLIFIED_CHINESE, zhCnStrings))
+        assertEquals("2K", LocalizedFormatUtils.formatStat(2_000L, Locale.ENGLISH, enStrings))
+        assertEquals("2M", LocalizedFormatUtils.formatStat(2_000_000L, Locale.ENGLISH, enStrings))
+        assertEquals("1.2M", LocalizedFormatUtils.formatStat(1_234_567L, Locale.ENGLISH, enStrings))
+        assertEquals("2.5万", LocalizedFormatUtils.formatStat(25_000L, Locale.SIMPLIFIED_CHINESE, zhCnStrings))
+    }
+
+    @Test
     fun formatProgress_formatsEachStateAcrossLocales() {
         assertEquals("未观看", LocalizedFormatUtils.formatProgress(0, 120, Locale.SIMPLIFIED_CHINESE, zhCnStrings))
         assertEquals("已看50%", LocalizedFormatUtils.formatProgress(60, 120, Locale.SIMPLIFIED_CHINESE, zhCnStrings))

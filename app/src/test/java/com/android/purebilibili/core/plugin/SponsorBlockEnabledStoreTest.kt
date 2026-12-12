@@ -1,5 +1,6 @@
 package com.android.purebilibili.core.plugin
 
+import com.android.purebilibili.installSettingsStorageForTest
 import android.app.Application
 import android.content.Context
 import android.content.ContextWrapper
@@ -30,6 +31,11 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], manifest = Config.NONE, application = Application::class)
 class SponsorBlockEnabledStoreTest {
+    @org.junit.Before
+    fun installSettingsStorage() {
+        installSettingsStorageForTest()
+    }
+
     @Test
     fun settingsKeyWinsConflictingMirrorAndUnifiedToggleSurvivesRegistryRecreation() = runTest {
         val directory = Files.createTempDirectory("sponsor-enabled-store").toFile()

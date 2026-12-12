@@ -36,7 +36,6 @@ class SettingsRootCategoryPolicyTest {
                 "隐私与权限",
                 "下载与备份",
                 "插件中心",
-                "手柄控制",
                 "帮助与关于",
             ),
             resolveSettingsRootCategoryOrder().map { it.title },

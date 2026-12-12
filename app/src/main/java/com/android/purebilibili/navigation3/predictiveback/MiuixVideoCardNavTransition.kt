@@ -444,11 +444,18 @@ internal class MiuixVideoCardTransitionProgress(
     private val springSetProvider: () -> VideoCardMorphSpringSet = { VideoCardMorphSprings.default },
 ) {
     private var topScope: NavTransitionScope? by mutableStateOf(null)
+    /**
+     * [clear] 时快照下来的手势与落位元数据。宿主（NavDisplay）在落位后会保留同一批对象，
+     * 之后同一 scope 又驱动别的导航目标；那已经不是这次视频转场，不能再当作跟手 seek 或结算。
+     * 新的手势/结算都是新实例，因此只忽略被快照的这一份。
+     */
+    private var releasedGesture: top.yukonga.miuix.kmp.nav.transition.NavGesture? = null
+    private var releasedSettle: NavSettle? = null
     // These predicates are also called from composition and card draw modifiers. Only
     // boundary changes may invalidate those callers; geometry still reads the live depth.
     private val gestureInProgress by derivedStateOf(structuralEqualityPolicy()) {
         topScope?.let {
-            !isCoveredOrRevealedParent(it) && it.gesture != null && it.settle == null
+            !isCoveredOrRevealedParent(it) && activeGesture(it) != null && activeSettle(it) == null
         } == true
     }
     private val settleState by derivedStateOf(structuralEqualityPolicy()) { resolveSettleState() }
@@ -467,7 +474,7 @@ internal class MiuixVideoCardTransitionProgress(
         if (isCoveredOrRevealedParent(scope)) {
             return com.android.purebilibili.core.ui.transition.VideoCardMorphFrame.at(1f)
         }
-        val settle = scope.settle
+        val settle = activeSettle(scope)
         val elapsedNanos = settle?.elapsedNanos ?: 0L
         if (spatialFrameSequence == localFrameSequence && spatialScope === scope &&
             spatialSettle === settle && spatialElapsedNanos == elapsedNanos && spatialDriver == driver) return spatialResult
@@ -487,7 +494,7 @@ internal class MiuixVideoCardTransitionProgress(
             targetDepth = if (settle?.phase == NavSettlePhase.Cancel) 1f
                 else if (scope.role == NavRole.Outgoing || settle?.phase == NavSettlePhase.Commit) 0f else 1f,
             elapsedNanos = (elapsedNanos.toDouble() / durationScale.toDouble()).toLong(),
-            gestureActive = scope.gesture != null && settle == null,
+            gestureActive = activeGesture(scope) != null && settle == null,
             frameNanos = System.nanoTime(),
             durationScale = durationScale,
             springs = springSetProvider(),
@@ -566,8 +573,8 @@ internal class MiuixVideoCardTransitionProgress(
             return 1f
         }
         val rawReturn = 1f - resolveMiuixVideoCardDepthProgress(scope.relativeDepth)
-        val settle = scope.settle
-        val gesture = scope.gesture
+        val settle = activeSettle(scope)
+        val gesture = activeGesture(scope)
         val visualReturn = when {
             gesture != null && settle == null && scope.role != NavRole.Outgoing ->
                 returnProgress.seek(rawReturn, gesture.progress)
@@ -611,6 +618,8 @@ internal class MiuixVideoCardTransitionProgress(
     }
 
     fun clear() {
+        releasedGesture = topScope?.gesture
+        releasedSettle = topScope?.settle
         lastDepthScope = null
         lastDepthSettle = null
         lastDepthGestureProgress = null
@@ -631,6 +640,13 @@ internal class MiuixVideoCardTransitionProgress(
 
     // Miuix retains gesture metadata while settling. It is NOT still direct manipulation.
     fun isGestureInProgress(): Boolean = gestureInProgress
+
+    /** 遗留的手势/结算不算这次转场；被快照的实例恒定被忽略，新实例自然生效。 */
+    private fun activeGesture(scope: NavTransitionScope): top.yukonga.miuix.kmp.nav.transition.NavGesture? =
+        scope.gesture?.takeIf { it !== releasedGesture }
+
+    private fun activeSettle(scope: NavTransitionScope): NavSettle? =
+        scope.settle?.takeIf { it !== releasedSettle }
 
     fun depthOrNull(): Float? = topScope?.let { spatialFrame(it).size }
 
@@ -674,7 +690,7 @@ internal class MiuixVideoCardTransitionProgress(
      * 供预测返回背景模糊（predictiveBackBackgroundEffect）随手势与落地动画平滑消退，避免松手瞬间断档闪烁。
      */
     fun gestureBackProgress(): Float? = topScope?.let { scope ->
-        if (!isCoveredOrRevealedParent(scope) && (scope.gesture != null || scope.settle != null)) {
+        if (!isCoveredOrRevealedParent(scope) && (activeGesture(scope) != null || activeSettle(scope) != null)) {
             // 采样同帧已算过的 depth；这是显示路径，不得再推进状态机。
             val morph = visualDepthMemoized(scope)
             (1f - morph).coerceIn(0f, 1f)

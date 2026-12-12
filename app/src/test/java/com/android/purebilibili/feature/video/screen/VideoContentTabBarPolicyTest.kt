@@ -240,8 +240,9 @@ class VideoContentTabBarPolicyTest {
         assertTrue(spec.tabsRowScrollable)
         assertEquals(12, spec.containerHorizontalPaddingDp)
         assertEquals(12, spec.tabHorizontalPaddingDp)
-        assertEquals(40, spec.segmentedControlHeightDp)
-        assertEquals(30, spec.segmentedControlIndicatorHeightDp)
+        // R40：竖屏详情页「简介 / 评论」气泡框在 y 轴缩小 —— 分段标签 36dp→32dp、指示条 30dp→27dp。
+        assertEquals(32, spec.segmentedControlHeightDp)
+        assertEquals(27, spec.segmentedControlIndicatorHeightDp)
         assertTrue(
             hasVideoContentTabBarIndicatorScaleClearance(
                 containerHeightDp = spec.segmentedControlHeightDp,
@@ -294,7 +295,8 @@ class VideoContentTabBarPolicyTest {
         assertEquals(8, spec.tabHorizontalPaddingDp)
         assertEquals(10, spec.tabSpacingDp)
         assertEquals(16, spec.selectedTabFontSizeSp)
-        assertEquals(40, spec.segmentedControlHeightDp)
+        // R40：紧凑布局同样使用定制后的 32dp 分段标签高度。
+        assertEquals(32, spec.segmentedControlHeightDp)
         assertTrue(
             hasVideoContentTabBarIndicatorScaleClearance(
                 containerHeightDp = spec.segmentedControlHeightDp,

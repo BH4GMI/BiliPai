@@ -385,7 +385,7 @@ internal fun togglePlayerPlaybackFromUserAction(player: Player) {
             "VideoPlaybackUseCase",
             "USER_DBG togglePlayerPlaybackFromUserAction restart from beginning"
         )
-        player.seekTo(0L)
+        // playPlayerFromUserAction already rewinds ENDED playback; seeking here would seek twice.
         playPlayerFromUserAction(player)
         return
     }

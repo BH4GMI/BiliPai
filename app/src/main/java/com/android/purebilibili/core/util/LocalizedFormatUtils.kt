@@ -53,17 +53,33 @@ object LocalizedFormatUtils {
     ): String {
         if (locale.language == "zh") {
             return when {
-                count >= 100_000_000L -> String.format(locale, strings.hundredMillionPattern, count / 100_000_000.0)
-                count >= 10_000L -> String.format(locale, strings.tenThousandPattern, count / 10_000.0)
+                count >= 100_000_000L -> statText(locale, strings.hundredMillionPattern, count / 100_000_000.0)
+                count >= 10_000L -> statText(locale, strings.tenThousandPattern, count / 10_000.0)
                 else -> count.toString()
             }
         }
         return when {
-            count >= 1_000_000_000L -> String.format(locale, strings.billionPattern, count / 1_000_000_000.0)
-            count >= 1_000_000L -> String.format(locale, strings.millionPattern, count / 1_000_000.0)
-            count >= 1_000L -> String.format(locale, strings.thousandPattern, count / 1_000.0)
+            count >= 1_000_000_000L -> statText(locale, strings.billionPattern, count / 1_000_000_000.0)
+            count >= 1_000_000L -> statText(locale, strings.millionPattern, count / 1_000_000.0)
+            count >= 1_000L -> statText(locale, strings.thousandPattern, count / 1_000.0)
             else -> count.toString()
         }
+    }
+
+    /**
+     * 单位缩写固定一位小数，但整数计数（20000 -> 2万、100000000 -> 1亿）不应显示多余的 `.0`。
+     */
+    private fun statText(locale: Locale, pattern: String, scaled: Double): String =
+        String.format(locale, pattern, scaled).trimRedundantStatFraction(locale)
+
+    private fun String.trimRedundantStatFraction(locale: Locale): String {
+        val separator = java.text.DecimalFormatSymbols.getInstance(locale).decimalSeparator
+        val marker = "${separator}0"
+        val index = indexOf(marker)
+        if (index < 0) return this
+        val next = getOrNull(index + marker.length)
+        if (next != null && next.isDigit()) return this
+        return removeRange(index, index + marker.length)
     }
 
     fun formatProgress(context: Context, progress: Int, duration: Int): String {

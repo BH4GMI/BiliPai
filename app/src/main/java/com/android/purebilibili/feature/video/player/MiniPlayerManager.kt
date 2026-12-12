@@ -831,7 +831,7 @@ internal fun dispatchBangumiNavigation(
  * 2. 小窗模式下的播放控制
  */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-class MiniPlayerManager private constructor(private val context: Context) : 
+class MiniPlayerManager private constructor(private val context: Context) :
     com.android.purebilibili.core.lifecycle.BackgroundManager.BackgroundStateListener {
 
     companion object {
@@ -840,8 +840,8 @@ class MiniPlayerManager private constructor(private val context: Context) :
 
         fun getInstance(context: Context): MiniPlayerManager {
             return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: MiniPlayerManager(context.applicationContext).also { 
-                    INSTANCE = it 
+                INSTANCE ?: MiniPlayerManager(context.applicationContext).also {
+                    INSTANCE = it
                 }
             }
         }
@@ -1388,6 +1388,15 @@ class MiniPlayerManager private constructor(private val context: Context) :
 
     init {
         backgroundPlaybackUseCase.initWithContext(context)
+    }
+
+    /**
+     * 设置收集协程必须等状态字段（`_player`/`_externalPlayer` 等 Compose 委托）初始化后再启动：
+     * 在 Dispatchers.Main 立即执行（unconfined / 测试调度器）的环境里，提前 launch 会让收集体
+     * 在构造尚未完成时读到 null 委托并抛 NPE，而且协程会活过这次失败的构造，
+     * 变成后续用例的未捕获异常。
+     */
+    private fun startPreferenceCollectors() {
         scope.launch {
             com.android.purebilibili.core.store.player.PiliPlayerMenuStore.monoAudioEnabled(context).collect { mono ->
                 HiResCompatibleRenderersFactory.updateMonoAudioEnabled(mono)
@@ -4452,5 +4461,10 @@ class MiniPlayerManager private constructor(private val context: Context) :
             playbackServiceRequested = false
             Logger.e(TAG, "Failed to request foreground playback service", e)
         }
+    }
+
+    // 放在类体最后：Kotlin 按声明顺序执行初始化，这里才保证所有委托字段都已经存在。
+    init {
+        startPreferenceCollectors()
     }
 }

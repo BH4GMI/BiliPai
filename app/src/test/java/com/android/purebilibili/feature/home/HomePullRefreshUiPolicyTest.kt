@@ -45,11 +45,11 @@ class HomePullRefreshUiPolicyTest {
     fun `home screen routes miuix native refresh through adaptive container`() {
         val source = loadSource("app/src/main/java/com/android/purebilibili/feature/home/HomeScreen.kt")
 
-        assertTrue(source.contains("AdaptivePullToRefreshBox("))
+        assertTrue(source.contains("HomeFeedPullToRefreshBox("))
         assertTrue(source.contains("AppPullRefreshIndicatorStyle.MIUIX_NATIVE -> Unit"))
         // Overlay chrome height via indicatorTopInset (not scaffold default 0).
-        assertTrue(source.contains("indicatorTopInset = homeRefreshIndicatorTopInset"))
-        assertTrue(source.contains("homeRefreshIndicatorTopInset = listTopPadding"))
+        assertTrue(source.contains("indicatorTopInset = embeddedPageTopPadding"))
+        assertTrue(source.contains("indicator = { homeRefreshIndicatorTopInset ->"))
     }
 
     @Test

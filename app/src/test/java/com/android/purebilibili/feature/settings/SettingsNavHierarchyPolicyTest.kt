@@ -249,12 +249,15 @@ class SettingsNavHierarchyPolicyTest {
 
     @Test
     fun multiEntryOrInlineCategories_keepCategoryScreen() {
-        // 首页分类已直跳「首页与推荐」页;隐私等分类含内联设置或多个入口,保留中间层
+        // 首页与导航已直跳各自子页;隐私等分类含内联设置或多个入口,保留中间层
         assertEquals(
             BiliPaiNavKey.HomeSettings,
             resolveSettingsCategoryDirectTargetKey(SettingsRootCategory.HOME_RECOMMENDATION),
         )
-        assertNull(resolveSettingsCategoryDirectTargetKey(SettingsRootCategory.NAVIGATION_INTERACTION))
+        assertEquals(
+            BiliPaiNavKey.BottomBarSettings,
+            resolveSettingsCategoryDirectTargetKey(SettingsRootCategory.NAVIGATION_INTERACTION),
+        )
         assertNull(resolveSettingsCategoryDirectTargetKey(SettingsRootCategory.PRIVACY_PERMISSION))
         assertNull(resolveSettingsCategoryDirectTargetKey(SettingsRootCategory.STORAGE_BACKUP))
         assertNull(resolveSettingsCategoryDirectTargetKey(SettingsRootCategory.SYSTEM_ABOUT))

@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.android.purebilibili.core.network.NetworkModule
@@ -299,6 +300,31 @@ internal fun VideoDetailTabletLayoutHost(
     transitionChromeAlphaProvider: () -> Float,
     wallpaperCardBackingAlpha: (() -> Float)?,
 ) {
+    // 大屏两个布局共用同一份展示设置：在这里按页面生命周期收集一次，
+    // 布局本身只读不可变值（渲染入口不得订阅业务/设置流）。
+    val largeScreenDisplayContext = LocalContext.current
+    val largeScreenDisplayState = VideoDetailLargeScreenDisplayState(
+        secondaryDefaultTab = com.android.purebilibili.core.store.SettingsManager
+            .getTabletSecondaryDefaultTab(largeScreenDisplayContext)
+            .collectAsStateWithLifecycle(initialValue = com.android.purebilibili.core.store.TabletSecondaryDefaultTab.RELATED)
+            .value,
+        secondaryDanmakuActionsEnabled = com.android.purebilibili.core.store.SettingsManager
+            .getTabletSecondaryDanmakuActionsEnabled(largeScreenDisplayContext)
+            .collectAsStateWithLifecycle(initialValue = true)
+            .value,
+        theaterModePreferred = com.android.purebilibili.core.store.SettingsManager
+            .getTabletTheaterModeEnabled(largeScreenDisplayContext)
+            .collectAsStateWithLifecycle(initialValue = false)
+            .value,
+        infoDefaultExpanded = com.android.purebilibili.core.store.SettingsManager
+            .getVideoInfoDefaultExpanded(largeScreenDisplayContext)
+            .collectAsStateWithLifecycle(initialValue = false)
+            .value,
+        commentChromeScrollHideEnabled = com.android.purebilibili.core.store.SettingsManager
+            .getVideoDetailChromeScrollHideEnabled(largeScreenDisplayContext)
+            .collectAsStateWithLifecycle(initialValue = false)
+            .value,
+    )
     val animatePosturePlayerBounds = !LocalSystemReduceMotion.current &&
         LocalAppThemeConfig.current.uiEntranceAnimationEnabled &&
         !isInPipMode &&
@@ -350,6 +376,7 @@ internal fun VideoDetailTabletLayoutHost(
             if (shouldAvoidHinge) {
                 // 半开折痕和展开后的实体铰链都按实际安全区域切分。
                 TabletVideoLayout(
+                    displayState = largeScreenDisplayState,
                     playerState = playerState,
                     uiState = uiState,
                     detailContentState = detailContentState,
@@ -410,6 +437,7 @@ internal fun VideoDetailTabletLayoutHost(
                 )
             } else {
                 LargeScreenVideoLayout(
+                    displayState = largeScreenDisplayState,
                     windowWidthDp = this@BoxWithConstraints.maxWidth.value,
                     windowHeightDp = this@BoxWithConstraints.maxHeight.value,
                     modifier = Modifier.fillMaxSize(),

@@ -6,7 +6,7 @@ import com.android.purebilibili.feature.comment.CommentPageRequest
 import com.android.purebilibili.feature.dynamic.components.DynamicDisplayMode
 
 import com.android.purebilibili.feature.video.viewmodel.filteredSubReplies
-import com.android.purebilibili.core.filter.contentFiltered
+import com.android.purebilibili.core.filter.contentFilteredState
 import com.android.purebilibili.feature.video.viewmodel.ReplyListProjection
 
 import android.app.Application
@@ -26,6 +26,8 @@ import com.android.purebilibili.core.network.NetworkModule
 import com.android.purebilibili.core.network.buildDynamicRepostRequest
 import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.store.AccountSessionStore
+import com.android.purebilibili.core.store.ContentFilterRules
+import com.android.purebilibili.core.store.ContentFilterSnapshot
 import com.android.purebilibili.core.store.TokenManager
 import com.android.purebilibili.core.store.home.DynamicSettingsStore
 import com.android.purebilibili.core.util.appendDistinctByKey
@@ -86,18 +88,21 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -161,7 +166,18 @@ internal fun hasLoadedAllDynamicFollowings(
  *  动态页面 ViewModel
  * 支持：动态列表、侧边栏关注用户、在线状态
  */
-class DynamicViewModel(application: Application) : AndroidViewModel(application) {
+class DynamicViewModel internal constructor(
+    application: Application,
+    private val filterRules: Flow<ContentFilterSnapshot?>,
+    private val filterDispatcher: CoroutineDispatcher,
+) : AndroidViewModel(application) {
+    /** Application 单参构造供 ViewModelProvider 反射使用（注入路径只给单测）。 */
+    constructor(application: Application) : this(
+        application = application,
+        filterRules = ContentFilterRules.current.filterNotNull(),
+        filterDispatcher = Dispatchers.Default,
+    )
+
 
     private val appContext = getApplication<Application>()
     internal val sidebarLiveUsersVisible: StateFlow<Boolean?> =
@@ -1425,16 +1441,17 @@ class DynamicViewModel(application: Application) : AndroidViewModel(application)
     // 评论区单一状态源：所有字段一次发射，避免「评论已到但 loading 还没关」这类中间帧。
     private val _commentUiState = MutableStateFlow(DynamicCommentUiState())
     private val commentRepliesProjection = ReplyListProjection(foldDetectedReplies = true)
-    internal val commentUiState: StateFlow<DynamicCommentUiState> = _commentUiState.contentFiltered(viewModelScope) { state, rules ->
-        val upMid = _selectedDynamic.value?.takeIf { it.id_str == state.dynamicId }
-            ?.modules?.module_author?.mid ?: 0L
-        val content = commentRepliesProjection.project(
-            ReplyListProjection.Content(state.comments, root = state.pinnedReply),
-            rules,
-            upMid,
-        )
-        state.copy(comments = content.items.toImmutableList(), pinnedReply = content.root)
-    }
+    internal val commentUiState: StateFlow<DynamicCommentUiState> =
+        _commentUiState.contentFilteredState(viewModelScope, filterRules, filterDispatcher) { state, rules ->
+            val upMid = _selectedDynamic.value?.takeIf { it.id_str == state.dynamicId }
+                ?.modules?.module_author?.mid ?: 0L
+            val content = commentRepliesProjection.project(
+                ReplyListProjection.Content(state.comments, root = state.pinnedReply),
+                rules,
+                upMid,
+            )
+            state.copy(comments = content.items.toImmutableList(), pinnedReply = content.root)
+        }
 
     private val _dynamicCommentSortMode = MutableStateFlow(CommentSortMode.HOT)
     val dynamicCommentSortMode: StateFlow<CommentSortMode> = _dynamicCommentSortMode.asStateFlow()
@@ -1512,7 +1529,7 @@ class DynamicViewModel(application: Application) : AndroidViewModel(application)
     private var subReplyLoadRequestId = 0L
     private var activeSubReplyRootId = 0L
     private val _subReplyState = MutableStateFlow(SubReplyUiState())
-    val subReplyState: StateFlow<SubReplyUiState> = _subReplyState.filteredSubReplies(viewModelScope)
+    val subReplyState: StateFlow<SubReplyUiState> = _subReplyState.filteredSubReplies(viewModelScope, filterRules, filterDispatcher)
 
     private val _commentReplyTarget = MutableStateFlow<DynamicCommentComposerTarget?>(null)
     internal val commentReplyTarget: StateFlow<DynamicCommentComposerTarget?> = _commentReplyTarget.asStateFlow()
@@ -2350,7 +2367,15 @@ class DynamicViewModel(application: Application) : AndroidViewModel(application)
             rootId <= 0L
         ) return
         _subReplyState.update { current ->
-            current.copy(targetReplyId = if (current.rootReply == null) current.targetReplyId else 0L)
+            // 刷新意味着重新从楼层顶部读；只有楼层始终读不到（读取已结束、没有在途请求）时，
+            // 目标定位才是唯一可达的入口。
+            current.copy(
+                targetReplyId = if (current.rootReply == null && !current.isLoading) {
+                    current.targetReplyId
+                } else {
+                    0L
+                },
+            )
         }
         loadSubReplies(
             oid = target.oid,

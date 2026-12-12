@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.dynamic
 
 import com.android.purebilibili.core.store.SettingsManager
+import com.android.purebilibili.core.ui.BottomBarScrollHideDirectionThresholdPx
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -36,14 +37,15 @@ class DynamicBottomBarScrollPolicyTest {
 
     @Test
     fun `sustained downward deltas hide bottom bar`() {
+        // 每步 15px：第 4 次累计 -60px 越过 48px 阈值并重置累积，故最后状态归 0。
         var state = DynamicBottomBarScrollState()
         var intent: DynamicBottomBarScrollIntent? = null
         repeat(4) {
             val update = reduceDynamicBottomBarScrollDelta(
                 previousState = state,
-                deltaY = -20f,
+                deltaY = -15f,
                 isAtTop = false,
-                thresholdPx = 48f,
+                thresholdPx = BottomBarScrollHideDirectionThresholdPx,
             )
             state = update.state
             intent = update.intent
@@ -60,9 +62,9 @@ class DynamicBottomBarScrollPolicyTest {
         repeat(4) {
             val update = reduceDynamicBottomBarScrollDelta(
                 previousState = state,
-                deltaY = 20f,
+                deltaY = 15f,
                 isAtTop = false,
-                thresholdPx = 48f,
+                thresholdPx = BottomBarScrollHideDirectionThresholdPx,
             )
             state = update.state
             intent = update.intent

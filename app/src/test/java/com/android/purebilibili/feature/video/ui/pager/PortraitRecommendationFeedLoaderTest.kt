@@ -121,7 +121,9 @@ class PortraitRecommendationFeedLoaderTest {
     private fun video(bvid: String, ownerMid: Long, isVertical: Boolean) = RelatedVideo(
         bvid = bvid,
         aid = ownerMid * 10L,
-        title = "Title $bvid",
+        // Avoid accidental title similarity: the merge stage intentionally deduplicates
+        // near-identical titles, so distinct fixtures must not share long keywords.
+        title = bvid,
         owner = Owner(mid = ownerMid, name = "UP $ownerMid"),
         isVertical = isVertical,
     )

@@ -5849,7 +5849,7 @@ fun AppNavigation(
                     backStack = navigation3BackStack,
                     systemWindowEntry = systemWindowEntry,
                     onOpenCardContainer = { navigateToSystemCardWindowOrPush(it) },
-                    activeMainHostRoute = activeBottomTabRoute,
+                    activeMainHostRoute = activeMainHostRoute,
                     cardTransitionEnabled = cardTransitionEnabled && !systemReduceMotion,
                     sharedContainerFallbackEnabled = sharedContainerFallbackEnabled && !playbackOwnsNavigationMotion,
                     providedNavigationSharedSources = navigationSharedSources,

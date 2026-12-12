@@ -36,11 +36,12 @@ class LyricsHighlightPolicyTest {
 
     @Test
     fun `char highlight advances one character at a time`() {
-        // Four chars, half-way progress should light the first two fully and the third partially.
+        // Four chars, half-way progress means exactly two chars are lit; the boundary char
+        // (index 2) has not started yet, matching charIndex 3's inactive alpha.
         assertEquals(0.38f, resolveCharHighlightAlpha(0, 4, 0f), absoluteTolerance = 0.001f)
         assertEquals(1f, resolveCharHighlightAlpha(0, 4, 0.25f), absoluteTolerance = 0.001f)
         assertEquals(1f, resolveCharHighlightAlpha(1, 4, 0.5f), absoluteTolerance = 0.001f)
-        assertEquals(0.69f, resolveCharHighlightAlpha(2, 4, 0.5f), absoluteTolerance = 0.001f)
+        assertEquals(0.38f, resolveCharHighlightAlpha(2, 4, 0.5f), absoluteTolerance = 0.001f)
         assertEquals(0.38f, resolveCharHighlightAlpha(3, 4, 0.5f), absoluteTolerance = 0.001f)
         assertEquals(1f, resolveCharHighlightAlpha(3, 4, 1f), absoluteTolerance = 0.001f)
     }

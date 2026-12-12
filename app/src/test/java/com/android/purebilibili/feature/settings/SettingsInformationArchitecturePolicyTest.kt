@@ -22,7 +22,8 @@ class SettingsInformationArchitecturePolicyTest {
         assertTrue(animation.contains("R.string.animation_title_haptic"))
         assertFalse(animation.contains("setBottomBarFloating"))
         assertTrue(navigation.contains("setBottomBarFloating"))
-        assertTrue(navigation.contains("title = \"底栏搜索按钮\""))
+        assertTrue(navigation.contains("SettingsItemAnchor(\"navigation.bottom_bar_search_enabled\")"))
+        assertTrue(navigation.contains("settingItemTitle(\"navigation.bottom_bar_search_enabled\")"))
         assertFalse(navigation.contains("setBottomBarSearchLayoutMode"))
     }
 

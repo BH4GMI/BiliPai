@@ -10,14 +10,17 @@ import kotlin.test.assertTrue
 class LoginEntryPolicyTest {
 
     @Test
-    fun `login methods expose authorization while transfer stays hidden`() {
+    fun `login methods expose authorization plus the R35 migration entry`() {
         assertEquals(
             listOf(
                 LoginMethod.TV_QR,
                 LoginMethod.OFFICIAL_TV_SCAN,
                 LoginMethod.PASSWORD,
                 LoginMethod.SMS,
-                LoginMethod.COOKIE_IMPORT
+                LoginMethod.COOKIE_IMPORT,
+                // R35：换包名后旧版会话必须能迁移，接收端从登录页出入口令
+                // （LoginScreen.kt 的 ENABLE_BILIPAI_TRANSFER = true 放行该项）。
+                LoginMethod.BILIPAI_TRANSFER
             ),
             resolveAvailableLoginMethods()
         )

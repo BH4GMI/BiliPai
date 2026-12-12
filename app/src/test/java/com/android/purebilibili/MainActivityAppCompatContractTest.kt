@@ -1,10 +1,13 @@
 package com.android.purebilibili
 
 import androidx.appcompat.app.AppCompatActivity
+import com.android.purebilibili.core.store.DEFAULT_APP_ICON_KEY
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.zip.InflaterInputStream
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MainActivityAppCompatContractTest {
@@ -40,29 +43,60 @@ class MainActivityAppCompatContractTest {
     }
 
     @Test
-    fun maidSplashTheme_shouldUseRoundedLayeredDrawables() {
+    fun maidSplashTheme_shouldUseFramelessLayeredDrawables() {
         val lightThemes = loadResourceText("values/themes.xml")
         val nightThemes = loadResourceText("values-night/themes.xml")
 
         assertTrue(
             lightThemes.contains("""<item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_blue_snow_maid</item>"""),
-            "Light splash theme should use the rounded layered maid drawable"
+            "Light splash theme should use the layered maid drawable"
         )
         assertTrue(
             nightThemes.contains("""<item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon_blue_snow_maid</item>"""),
-            "Night splash theme should use the rounded layered maid drawable"
+            "Night splash theme should use the layered maid drawable"
         )
         assertTrue(
             lightThemes.contains("""<item name="windowSplashScreenIconBackgroundColor">@android:color/transparent</item>"""),
             "Light splash theme should not add a second icon background around the adaptive icon"
         )
-        listOf("drawable", "drawable-night").forEach { directory ->
-            listOf("splash_icon_blue_snow_maid.xml", "splash_icon_blue_snow_maid_front.xml")
-                .forEach { fileName ->
-                    val drawable = loadResourceText("$directory/$fileName")
-                    assertTrue(drawable.contains("""<corners android:radius="26dp" />"""))
-                    assertTrue(drawable.contains("""@mipmap/ic_launcher_blue_snow_maid"""))
-                }
+        // R34 / artwork/app-icon：启动页复用 108dp 自适应前景 + 实色底，圆角与圆形由系统窗口决定，
+        // 素材自身不再预先绘制圆框（旧版 26dp 圆角层已移除）。
+        listOf(
+            SplashDrawableContract(
+                path = "drawable/splash_icon_blue_snow_maid.xml",
+                background = "#FFFFFFFF",
+                foreground = "@mipmap/ic_launcher_blue_snow_maid_foreground",
+            ),
+            SplashDrawableContract(
+                path = "drawable/splash_icon_blue_snow_maid_front.xml",
+                background = "#FFFFFFFF",
+                foreground = "@mipmap/ic_launcher_blue_snow_maid_front_foreground",
+            ),
+            SplashDrawableContract(
+                path = "drawable-night/splash_icon_blue_snow_maid.xml",
+                background = "#FF121212",
+                foreground = "@mipmap/ic_launcher_blue_snow_maid_foreground",
+            ),
+            SplashDrawableContract(
+                path = "drawable-night/splash_icon_blue_snow_maid_front.xml",
+                background = "#FF121212",
+                foreground = "@mipmap/ic_launcher_blue_snow_maid_front_foreground",
+            ),
+        ).forEach { contract ->
+            val drawable = loadResourceText(contract.path)
+            assertTrue(drawable.contains("<layer-list"), "${contract.path} should stay a layer-list")
+            assertTrue(
+                drawable.contains(contract.background),
+                "${contract.path} should paint ${contract.background} behind the foreground"
+            )
+            assertTrue(
+                drawable.contains(contract.foreground),
+                "${contract.path} should reuse the adaptive foreground"
+            )
+            assertFalse(
+                drawable.contains("<corners"),
+                "${contract.path} must not bake a rounded mask into the splash layer"
+            )
         }
         assertTrue(
             !splashDrawableVectorExists(),
@@ -259,37 +293,41 @@ class MainActivityAppCompatContractTest {
     }
 
     @Test
-    fun legacyLauncherBitmaps_shouldBeRgbaPngWithTransparentCorners() {
-        val iconNames = listOf(
-            "ic_launcher_blue_snow_maid.png",
-            "ic_launcher_blue_snow_maid_round.png",
-            "ic_launcher_blue_snow_maid_announcement.png",
-            "ic_launcher_blue_snow_maid_announcement_round.png",
-            "ic_launcher_blue_snow_maid_announcement_light.png",
-            "ic_launcher_blue_snow_maid_announcement_light_round.png",
-            "ic_launcher_blue_snow_maid_announcement_dark.png",
-            "ic_launcher_blue_snow_maid_announcement_dark_round.png",
-            "ic_launcher_blue_snow_maid_front.png",
-            "ic_launcher_blue_snow_maid_front_round.png",
-            "ic_launcher_3d.png",
-            "ic_launcher_3d_round.png",
-            "ic_launcher_bilipai.png",
-            "ic_launcher_bilipai_round.png",
-            "ic_launcher_bilipai_monet.png",
-            "ic_launcher_bilipai_monet_round.png",
-            "ic_launcher_bilipai_pink.png",
-            "ic_launcher_bilipai_pink_round.png",
-            "ic_launcher_bilipai_white.png",
-            "ic_launcher_bilipai_white_round.png"
+    fun legacyLauncherBitmaps_shouldMatchTheirMaskContract() {
+        // 去圆框方案（artwork/app-icon/README.md）：圆形后备图由素材自身裁成圆形（透明角），
+        // 而 legacy 位图是满幅方形、由桌面遮罩决定外形，角上是外层实色且必须不透明；
+        // BiliPai 标志族是透明底字形，两种形态都不允许出现半透明脏角。
+        val expectedCornerAlpha = mapOf(
+            "ic_launcher_blue_snow_maid.png" to 255,
+            "ic_launcher_blue_snow_maid_round.png" to 0,
+            "ic_launcher_blue_snow_maid_announcement.png" to 0,
+            "ic_launcher_blue_snow_maid_announcement_round.png" to 0,
+            "ic_launcher_blue_snow_maid_announcement_light.png" to 0,
+            "ic_launcher_blue_snow_maid_announcement_light_round.png" to 0,
+            "ic_launcher_blue_snow_maid_announcement_dark.png" to 0,
+            "ic_launcher_blue_snow_maid_announcement_dark_round.png" to 0,
+            "ic_launcher_blue_snow_maid_front.png" to 255,
+            "ic_launcher_blue_snow_maid_front_round.png" to 0,
+            "ic_launcher_3d.png" to 255,
+            "ic_launcher_3d_round.png" to 0,
+            "ic_launcher_bilipai.png" to 0,
+            "ic_launcher_bilipai_round.png" to 0,
+            "ic_launcher_bilipai_monet.png" to 0,
+            "ic_launcher_bilipai_monet_round.png" to 0,
+            "ic_launcher_bilipai_pink.png" to 0,
+            "ic_launcher_bilipai_pink_round.png" to 0,
+            "ic_launcher_bilipai_white.png" to 0,
+            "ic_launcher_bilipai_white_round.png" to 0
         )
 
         listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi").forEach { density ->
-            iconNames.forEach { fileName ->
+            expectedCornerAlpha.forEach { (fileName, cornerAlpha) ->
                 val imageFile = loadResourceFile("mipmap-$density/$fileName")
                 assertTrue(readPngHeader(imageFile).colorType == 6, "$density/$fileName should be an RGBA PNG")
                 assertTrue(
-                    readPngCornerAlphaValues(imageFile).all { it == 0 },
-                    "$density/$fileName should not expose square bitmap corners when used as a fallback launcher icon"
+                    readPngCornerAlphaValues(imageFile).all { it == cornerAlpha },
+                    "$density/$fileName should expose corner alpha $cornerAlpha " +
+                        "(${if (cornerAlpha == 0) "circular/transparent" else "full-bleed square"} fallback)"
                 )
             }
         }
@@ -366,8 +404,8 @@ class MainActivityAppCompatContractTest {
             }
             val foregroundWidthRatio = (opaqueXs.max() - opaqueXs.min() + 1).toFloat() / imageWidth
             assertTrue(
-                foregroundWidthRatio in 0.57f..0.59f,
-                "$fileName should preserve the circular portrait and theme-aware outer field on rounded-square launchers"
+                foregroundWidthRatio in 0.65f..0.70f,
+                "$fileName should keep the frameless portrait inside the adaptive safe zone without cropping it"
             )
         }
 
@@ -385,8 +423,8 @@ class MainActivityAppCompatContractTest {
         val frontWidthRatio =
             (frontOpaqueXs.max() - frontOpaqueXs.min() + 1).toFloat() / frontWidth
         assertTrue(
-            frontWidthRatio in 0.57f..0.59f,
-            "Front maid foreground should preserve the same theme-aware outer field without being cropped"
+            frontWidthRatio in 0.61f..0.66f,
+            "Front maid foreground should keep the same frameless portrait inside the adaptive safe zone"
         )
 
         val announcementRows = readPngRgbaRows(
@@ -407,36 +445,44 @@ class MainActivityAppCompatContractTest {
             "Announcement foreground should leave comfortable breathing room inside Android's adaptive-icon safe zone"
         )
 
+        // 单色前景已改为去框线稿：脸部是负空间（透明），轮廓与发饰是正空间。
+        // 原先「中心像素必须不透明 + 固定像素坐标的瞳孔区域」绑定的是旧美术坐标，
+        // 改为对正负空间更稳的不变量：正空间占比、水平居中、左右墨量平衡。
         listOf(
             "ic_launcher_blue_snow_maid_monochrome.png",
             "ic_launcher_blue_snow_maid_announcement_monochrome.png",
             "ic_launcher_blue_snow_maid_front_monochrome.png"
         ).forEach { fileName ->
             val rows = readPngRgbaRows(loadResourceFile("mipmap-xxxhdpi/$fileName"))
-            val centerAlpha = rows[rows.size / 2][rows.first().size / 2 + 3]
-            assertTrue(
-                centerAlpha >= 240,
-                "$fileName should keep the face in positive space so themed icons do not render a dark facial mask"
-            )
-        }
-
-        val sideMaidRows = readPngRgbaRows(
-            loadResourceFile("mipmap-xxxhdpi/ic_launcher_blue_snow_maid_monochrome.png")
-        )
-        fun negativeEyeArea(centerX: Int, centerY: Int): Int =
-            (centerY - 19..centerY + 19).sumOf { y ->
-                (centerX - 19..centerX + 19).count { x ->
-                    sideMaidRows[y][x * 4 + 3] < 128
+            val width = rows.first().size / 4
+            var inkPixels = 0L
+            var inkXSum = 0.0
+            var leftInk = 0L
+            var rightInk = 0L
+            rows.forEach { row ->
+                for (x in 0 until width) {
+                    if (row[x * 4 + 3] < 240) continue
+                    inkPixels++
+                    inkXSum += x
+                    if (x < width / 2) leftInk++ else rightInk++
                 }
             }
-        val leftEyeArea = negativeEyeArea(centerX = 216, centerY = 204)
-        val rightEyeArea = negativeEyeArea(centerX = 264, centerY = 216)
-        assertTrue(
-            leftEyeArea >= 600 &&
-                rightEyeArea >= 600 &&
-                leftEyeArea - rightEyeArea in -100..100,
-            "The tilted maid themed icon should retain two balanced solid pupil shapes along the facial axis"
-        )
+            val inkRatio = inkPixels.toDouble() / (width.toLong() * rows.size)
+            assertTrue(
+                inkRatio in 0.05..0.30,
+                "$fileName should keep positive-space ink so themed icons are neither a solid nor a hollow mask " +
+                    "(ink ratio $inkRatio)"
+            )
+            val centroidX = inkXSum / inkPixels
+            assertTrue(
+                kotlin.math.abs(centroidX - (width - 1) / 2.0) <= 3.0,
+                "$fileName should stay horizontally centered so the themed icon does not drift"
+            )
+            assertTrue(
+                leftInk.toDouble() / rightInk.toDouble() in 0.85..1.15,
+                "$fileName should keep balanced left/right ink so both pupils read in themed rendering"
+            )
+        }
 
         listOf(
             "mipmap-anydpi-v26/ic_launcher_blue_snow_maid_announcement.xml",
@@ -499,6 +545,15 @@ class MainActivityAppCompatContractTest {
             "The dark announcement fallback should reach its circular edge with black, not blue"
         )
 
+        // 深色后备图与浅色同构：圆形（_round）由素材裁圆，legacy 为满幅方形、角上是深色外层实底。
+        val nightFallbackCornerAlpha = mapOf(
+            "ic_launcher_blue_snow_maid.png" to 255,
+            "ic_launcher_blue_snow_maid_round.png" to 0,
+            "ic_launcher_blue_snow_maid_announcement.png" to 0,
+            "ic_launcher_blue_snow_maid_announcement_round.png" to 0,
+            "ic_launcher_blue_snow_maid_front.png" to 255,
+            "ic_launcher_blue_snow_maid_front_round.png" to 0
+        )
         mapOf(
             "mdpi" to (48 to 108),
             "hdpi" to (72 to 162),
@@ -506,18 +561,15 @@ class MainActivityAppCompatContractTest {
             "xxhdpi" to (144 to 324),
             "xxxhdpi" to (192 to 432)
         ).forEach { (density, sizes) ->
-            listOf(
-                "ic_launcher_blue_snow_maid.png",
-                "ic_launcher_blue_snow_maid_round.png",
-                "ic_launcher_blue_snow_maid_announcement.png",
-                "ic_launcher_blue_snow_maid_announcement_round.png",
-                "ic_launcher_blue_snow_maid_front.png",
-                "ic_launcher_blue_snow_maid_front_round.png"
-            ).forEach { fileName ->
+            nightFallbackCornerAlpha.forEach { (fileName, cornerAlpha) ->
                 val file = loadResourceFile("mipmap-night-$density/$fileName")
                 val header = readPngHeader(file)
                 assertTrue(header.width == sizes.first && header.height == sizes.first)
-                assertTrue(header.colorType == 6 && readPngCornerAlphaValues(file).all { it == 0 })
+                assertTrue(header.colorType == 6, "$density/$fileName should be an RGBA PNG")
+                assertTrue(
+                    readPngCornerAlphaValues(file).all { it == cornerAlpha },
+                    "$density/$fileName should expose corner alpha $cornerAlpha in dark mode"
+                )
             }
             listOf(
                 "ic_launcher_blue_snow_maid_foreground.png",
@@ -529,13 +581,14 @@ class MainActivityAppCompatContractTest {
             }
         }
 
+        // 深色 legacy 后备图是满幅方形，边缘由深色外层实底覆盖，而不是蓝色圆角矩形。
         val darkRows = readPngRgbaRows(
             loadResourceFile("mipmap-night-xxxhdpi/ic_launcher_blue_snow_maid_front.png")
         )
-        val edgeBluePixel = darkRows[4].slice(96 * 4 until 96 * 4 + 4)
+        val edgePixel = darkRows[4].slice(96 * 4 until 96 * 4 + 4)
         assertTrue(
-            edgeBluePixel[3] > 0 && edgeBluePixel[2] > edgeBluePixel[0] + 80,
-            "Dark fallback icons should reach their circular edge with blue artwork, not a black rounded rectangle"
+            edgePixel[3] == 255 && edgePixel[0] <= 16 && edgePixel[1] <= 16 && edgePixel[2] <= 16,
+            "Dark legacy fallback should stay full-bleed with the dark outer field at its edge"
         )
     }
 
@@ -585,9 +638,10 @@ class MainActivityAppCompatContractTest {
             loadResourceText("drawable/splash_icon_blue_snow_maid_light.xml")
                 .contains("#FFFFFFFF")
         )
+        // 深色启动页底色与 R34 的深色开屏统一为 #FF121212；自适应背景层仍是 #FF090A0C。
         assertTrue(
             loadResourceText("drawable/splash_icon_blue_snow_maid_dark.xml")
-                .contains("#FF090A0C")
+                .contains("#FF121212")
         )
         assertTrue(
             loadResourceText("drawable/splash_icon_blue_snow_maid_announcement_light.xml")
@@ -595,7 +649,7 @@ class MainActivityAppCompatContractTest {
         )
         assertTrue(
             loadResourceText("drawable/splash_icon_blue_snow_maid_announcement_dark.xml")
-                .contains("#FF090A0C")
+                .contains("#FF121212")
         )
     }
 
@@ -757,13 +811,12 @@ class MainActivityAppCompatContractTest {
     }
 
     @Test
-    fun blueSnowMaid_shouldBeManifestDefaultAndPlayStoreAssetShouldBeValid() {
+    fun bilipaiWhite_shouldBeManifestDefaultAndPlayStoreAssetShouldBeValid() {
+        // R34：开屏与桌面统一为白色同图标。默认启用 MainActivityAliasBiliPaiWhite，
+        // 蓝雪女仆与旧的 3D 入口降级为可选 alias（enabled=false，运行时由 AppLauncherIconSync 同步）。
         val manifest = loadResourceText("../AndroidManifest.xml")
-        val defaultAliasBlock = Regex(
-            """<activity-alias\b(?=[^>]*android:name="\.MainActivityAliasBlueSnowMaidV2")[\s\S]*?</activity-alias>"""
-        ).find(manifest)?.value.orEmpty()
-        val legacyDefaultAliasBlock = Regex(
-            """<activity-alias\b(?=[^>]*android:name="\.MainActivityAlias3DLauncher")[\s\S]*?</activity-alias>"""
+        fun aliasBlock(alias: String): String = Regex(
+            """<activity-alias\b(?=[^>]*android:name="\.$alias")[\s\S]*?</activity-alias>"""
         ).find(manifest)?.value.orEmpty()
         val playStoreIcon = listOf(
             File("app/src/main/ic_launcher-playstore.png"),
@@ -771,10 +824,12 @@ class MainActivityAppCompatContractTest {
         ).firstOrNull { it.exists() } ?: error("Cannot locate ic_launcher-playstore.png")
         val playStoreHeader = readPngHeader(playStoreIcon)
 
-        assertTrue(manifest.contains("""android:icon="@mipmap/ic_launcher_blue_snow_maid"""))
-        assertTrue(manifest.contains("""android:roundIcon="@mipmap/ic_launcher_blue_snow_maid_round"""))
-        assertTrue(defaultAliasBlock.contains("""android:enabled="true"""))
-        assertTrue(legacyDefaultAliasBlock.contains("""android:enabled="false"""))
+        assertEquals("icon_bilipai_white", DEFAULT_APP_ICON_KEY)
+        assertTrue(manifest.contains("""android:icon="@mipmap/ic_launcher_bilipai_white"""))
+        assertTrue(manifest.contains("""android:roundIcon="@mipmap/ic_launcher_bilipai_white_round"""))
+        assertTrue(aliasBlock("MainActivityAliasBiliPaiWhite").contains("""android:enabled="true"""))
+        assertTrue(aliasBlock("MainActivityAliasBlueSnowMaidV2").contains("""android:enabled="false"""))
+        assertTrue(aliasBlock("MainActivityAlias3DLauncher").contains("""android:enabled="false"""))
         assertTrue(playStoreHeader.width == 512 && playStoreHeader.height == 512)
         assertTrue(playStoreHeader.colorType == 6, "Play Store icon should be an RGBA PNG")
         assertTrue(playStoreIcon.length() <= 1_024L * 1_024L, "Play Store icon should stay within 1 MB")
@@ -782,21 +837,36 @@ class MainActivityAppCompatContractTest {
 
     @Test
     fun appIconSwitch_shouldNotRequestAppRestartOrRecreate() {
+        // alias 切换已迁到 core/store/AppLauncherIconSync.kt：每次启停都必须带 DONT_KILL_APP，
+        // 且不允许主动重启进程或重建 Activity。
+        val syncSource = loadAppLauncherIconSyncSource()
         val settingsViewModelSource = loadSettingsViewModelSource()
-        val launcherAliasSwitchBody = Regex(
-            """private suspend fun applyLauncherAliasForCurrentSplashIconSetting\([\s\S]*?\n    \}"""
-        ).find(settingsViewModelSource)?.value ?: Regex(
-            """fun setAppIcon\(iconKey: String\) \{[\s\S]*?\n    \}"""
-        ).find(settingsViewModelSource)?.value.orEmpty()
+        val componentStateCalls = buildList {
+            var searchStart = 0
+            while (true) {
+                val callStart = syncSource.indexOf("setComponentEnabledSetting", searchStart)
+                if (callStart < 0) break
+                val argsStart = syncSource.indexOf('(', callStart)
+                assertTrue(argsStart > callStart, "Malformed setComponentEnabledSetting call")
+                val argsEnd = findMatchingParenthesis(syncSource, argsStart)
+                assertTrue(argsEnd > argsStart, "Unbalanced setComponentEnabledSetting arguments")
+                add(syncSource.substring(callStart, argsEnd + 1))
+                searchStart = argsEnd + 1
+            }
+        }
 
-        assertTrue(
-            launcherAliasSwitchBody.contains("PackageManager.DONT_KILL_APP"),
-            "Icon switching should request DONT_KILL_APP to avoid reloading the running app"
-        )
-        assertTrue(
-            !launcherAliasSwitchBody.contains("restartApp") && !launcherAliasSwitchBody.contains(".recreate("),
-            "Icon switching should not explicitly restart or recreate the current app UI"
-        )
+        assertTrue(componentStateCalls.isNotEmpty(), "Icon switching must toggle launcher aliases")
+        componentStateCalls.forEach { call ->
+            assertTrue(
+                call.contains("PackageManager.DONT_KILL_APP"),
+                "Icon switching should request DONT_KILL_APP to avoid reloading the running app: $call",
+            )
+        }
+        assertTrue(syncSource.contains("PackageManager.ComponentEnabledSetting("))
+        assertFalse(syncSource.contains("restartApp"))
+        assertFalse(syncSource.contains(".recreate("))
+        // 设置页只写偏好并交给同步器，不再自己重建 Activity。
+        assertTrue(settingsViewModelSource.contains("syncAppLauncherIcon(context)"))
     }
 
     @Test
@@ -873,6 +943,12 @@ class MainActivityAppCompatContractTest {
         val launcherIcon: String,
         val splashActivityIcon: String = "@mipmap/$launcherIcon",
         val splashActivityRoundIcon: String = "@mipmap/${launcherIcon}_round"
+    )
+
+    private data class SplashDrawableContract(
+        val path: String,
+        val background: String,
+        val foreground: String,
     )
 
     private fun readPngHeader(file: File): PngHeader {
@@ -1140,5 +1216,32 @@ class MainActivityAppCompatContractTest {
         val sourceFile = candidates.firstOrNull { it.exists() }
             ?: error("Cannot locate SettingsViewModel.kt from ${File(".").absolutePath}")
         return sourceFile.readText()
+    }
+
+    private fun loadAppLauncherIconSyncSource(): String {
+        val candidates = listOf(
+            File("app/src/main/java/com/android/purebilibili/core/store/AppLauncherIconSync.kt"),
+            File("src/main/java/com/android/purebilibili/core/store/AppLauncherIconSync.kt")
+        )
+        val sourceFile = candidates.firstOrNull { it.exists() }
+            ?: error("Cannot locate AppLauncherIconSync.kt from ${File(".").absolutePath}")
+        return sourceFile.readText()
+    }
+
+    /** Index of the parenthesis matching the one at [openIndex], or -1 when unbalanced. */
+    private fun findMatchingParenthesis(source: String, openIndex: Int): Int {
+        var depth = 0
+        var index = openIndex
+        while (index < source.length) {
+            when (source[index]) {
+                '(' -> depth++
+                ')' -> {
+                    depth--
+                    if (depth == 0) return index
+                }
+            }
+            index++
+        }
+        return -1
     }
 }

@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.list
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -8,25 +8,30 @@ import kotlin.test.assertTrue
 class CommonListHistoryFilterTabStructureTest {
     @Test
     fun historySearch_reusesMatchingLiquidDockAsSeparateRow() {
-        val source = loadSource("src/main/java/com/android/purebilibili/feature/list/CommonListScreen.kt")
-        val searchSection = source
-            .substringAfter("val searchPlaceholder = when")
-            .substringBefore("if (favoriteViewModel != null)")
+        val source = SourceTextAssertions.read(COMMON_LIST_SCREEN)
+        val searchSection = SourceTextAssertions.slice(
+            source,
+            "val searchPlaceholder = when",
+            "if (favoriteViewModel != null) {",
+        )
 
         assertTrue(searchSection.contains("AppLiquidAwareSearchField("))
-        assertTrue(searchSection.contains("backdrop = commonListChromeBackdrop"))
+        // 搜索框与可见顶栏共用同一份磨砂采样源（commonListChromeBackdrop 仍是顶栏的父级来源）。
+        assertTrue(searchSection.contains("backdrop = visibleHeaderBackdrop"))
         assertTrue(
             searchSection.contains("primaryGridState.isScrollInProgress"),
-            "搜索 Dock 的材质动态应跟随历史列表滚动"
+            "搜索 Dock 的材质动态应跟随历史列表滚动",
         )
     }
 
     @Test
     fun historyFilterRow_usesThemeAdaptiveTabsInsteadOfFilterChips() {
-        val source = loadSource("src/main/java/com/android/purebilibili/feature/list/CommonListScreen.kt")
-        val historyFilterSection = source
-            .substringAfter("val historyFilterOptions = remember")
-            .substringBefore("if (favoriteViewModel != null) {")
+        val source = SourceTextAssertions.read(COMMON_LIST_SCREEN)
+        val historyFilterSection = SourceTextAssertions.slice(
+            source,
+            "private fun CommonListHistoryFilters(",
+            "private class CommonListFavoriteUiState",
+        )
 
         assertTrue(
             source.contains("resolveHistoryFilterTabChromeSpec"),
@@ -52,7 +57,7 @@ class CommonListHistoryFilterTabStructureTest {
         assertTrue(historyFilterSection.contains("height = historyFilterChrome.heightDp.dp"))
         assertTrue(historyFilterSection.contains("indicatorHeight = historyFilterChrome.indicatorHeightDp.dp"))
         assertTrue(
-            historyFilterSection.contains("miuixBackdrop = commonListChromeBackdrop"),
+            historyFilterSection.contains("miuixBackdrop = visibleHeaderBackdrop"),
             "液态路径必须绑定与顶栏一致的 backdrop 源"
         )
         assertFalse(
@@ -79,7 +84,7 @@ class CommonListHistoryFilterTabStructureTest {
 
     @Test
     fun historyFilterRow_supportsHorizontalPagerSwipeToSwitchCategories() {
-        val source = loadSource("src/main/java/com/android/purebilibili/feature/list/CommonListScreen.kt")
+        val source = SourceTextAssertions.read(COMMON_LIST_SCREEN)
 
         assertTrue(
             source.contains("val historyPagerState = rememberPagerState("),
@@ -97,20 +102,22 @@ class CommonListHistoryFilterTabStructureTest {
             source.contains("isScrollInProgressProvider = { historyPagerState.isScrollInProgress }"),
             "Tab 栏应监听 historyPagerState 的滑动状态"
         )
+        // Pager 本身关闭内建横滑，改由共享手势连接器按批量选择模式开关，
+        // 普通模式下仍可左右滑动切换历史分类。
         assertTrue(
-            source.contains("userScrollEnabled = !isHistoryBatchMode"),
+            source.contains("userScrollEnabled = false"),
+            "历史页面 Pager 的内建横滑必须关闭，避免与共享手势仲裁重复处理"
+        )
+        assertTrue(
+            source.contains(
+                "verticalPriorityHorizontalPagerSwipe(historyPagerState, enabled = !isHistoryBatchMode)",
+            ),
             "历史页面 Pager 在普通模式下允许左右滑动手势，批量选择模式下禁用以防手势冲突"
         )
     }
 
-    private fun loadSource(path: String): String {
-        val normalizedPath = path.removePrefix("app/")
-        val sourceFile = listOf(
-            File(path),
-            File(normalizedPath),
-            File("app/$normalizedPath")
-        ).firstOrNull { it.exists() }
-        require(sourceFile != null) { "Cannot locate $path from ${File(".").absolutePath}" }
-        return sourceFile.readText()
+    private companion object {
+        const val COMMON_LIST_SCREEN =
+            "app/src/main/java/com/android/purebilibili/feature/list/CommonListScreen.kt"
     }
 }

@@ -1,10 +1,13 @@
 package com.android.purebilibili.feature.video.playback.policy
-
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.transformLatest
+
 
 internal enum class VideoUiWorkKind { DETAIL, AI_SUMMARY, SEEK_PREVIEW }
 internal data class VideoUiWorkMedia(val bvid: String, val cid: Long)
@@ -33,10 +36,20 @@ internal fun resolveVideoUiWorkPermission(
 internal suspend fun <T> runVisibleVideoUiWork(
     permissions: Flow<VideoUiWorkPermission>,
     work: suspend () -> T,
-): T = permissions.transformLatest { permission ->
+): T = permissions.transformLatest<VideoUiWorkPermission, Result<T>> { permission ->
     when (permission) {
-        VideoUiWorkPermission.Visible -> emit(work())
+        VideoUiWorkPermission.Visible -> {
+            val outcome = try {
+                Result.success(coroutineScope { work() })
+            } catch (cancelled: CancellationException) {
+                // 隐藏时取消本轮。工作自行取消时，让等待结果的调用方也结束。
+                currentCoroutineContext().ensureActive()
+                Result.failure(cancelled)
+            }
+            currentCoroutineContext().ensureActive()
+            emit(outcome)
+        }
         VideoUiWorkPermission.Hidden -> Unit
-        VideoUiWorkPermission.Stale -> throw CancellationException("Video UI work belongs to previous media")
+        VideoUiWorkPermission.Stale -> emit(Result.failure(CancellationException("Video work is stale")))
     }
-}.first()
+}.first().getOrThrow()

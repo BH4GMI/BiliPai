@@ -1,8 +1,7 @@
 package com.android.purebilibili.core.ui
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -10,10 +9,10 @@ class AdaptiveLoadingIndicatorIntegrationTest {
 
     @Test
     fun sharedEntryPointsRouteThroughAdaptiveLoading() {
-        val adaptive = loadSource(
+        val adaptive = SourceTextAssertions.read(
             "design-system/src/main/java/com/android/purebilibili/core/ui/AdaptiveLoadingIndicator.kt"
         )
-        val lottie = loadSource(
+        val lottie = SourceTextAssertions.read(
             "app/src/main/java/com/android/purebilibili/core/ui/LottieComponents.kt"
         )
 
@@ -26,23 +25,23 @@ class AdaptiveLoadingIndicatorIntegrationTest {
 
     @Test
     fun iosRendererShell_isRemovedAfterMigration() {
-        val iosRenderer = listOf(
-            File("design-system/src/main/java/com/android/purebilibili/core/ui/IosLoadingIndicator.kt"),
-            File("../design-system/src/main/java/com/android/purebilibili/core/ui/IosLoadingIndicator.kt"),
-        )
-        val adaptive = loadSource(
+        val adaptive = SourceTextAssertions.read(
             "design-system/src/main/java/com/android/purebilibili/core/ui/AdaptiveLoadingIndicator.kt"
         )
 
         // 6A 迁移：iOS 渲染器壳已删除，adaptive 通道只保留双值视觉。
-        assertEquals(false, iosRenderer.any { it.exists() })
+        assertFalse(
+            SourceTextAssertions.exists(
+                "design-system/src/main/java/com/android/purebilibili/core/ui/IosLoadingIndicator.kt"
+            )
+        )
         assertFalse(adaptive.contains("IosCutePersonLoadingIndicator"))
         assertFalse(adaptive.contains("IOS_CUTE_PERSON"))
     }
 
     @Test
     fun cutePersonEntryPointDispatchesThroughAdaptiveLoading() {
-        val lottie = loadSource(
+        val lottie = SourceTextAssertions.read(
             "app/src/main/java/com/android/purebilibili/core/ui/LottieComponents.kt"
         )
 
@@ -52,25 +51,22 @@ class AdaptiveLoadingIndicatorIntegrationTest {
     }
 
     @Test
-    fun emptyStateUsesCuteRemoteTelegramRawAnimation() {
-        val source = loadSource(
+    fun emptyStateUsesTextOnlyContentStateViewport() {
+        // 空态已不再复用 Telegram 远程 Lottie 原始动画（LottieUrls.EMPTY 常量已删除），
+        // 改为文本 + 可选操作按钮的 ContentStateViewport 组合。
+        val lottie = SourceTextAssertions.read(
             "app/src/main/java/com/android/purebilibili/core/ui/LottieComponents.kt"
         )
-
-        assertTrue(
-            source.contains(
-                "const val EMPTY = \"https://raw.githubusercontent.com/DrKLO/Telegram/master/TMessagesProj/src/main/res/raw/utyan_empty2.json\""
-            )
+        val emptyState = SourceTextAssertions.slice(
+            source = lottie,
+            startMarker = "fun EmptyState(",
+            endMarker = "fun ErrorState(",
         )
-        assertFalse(source.contains("lf20_wnqlfojb.json"))
-    }
 
-    private fun loadSource(path: String): String {
-        val normalizedPath = path.removePrefix("app/")
-        return listOf(
-            File(path),
-            File("../$path"),
-            File(normalizedPath),
-        ).first { it.exists() }.readText()
+        assertTrue(emptyState.contains("ContentStateViewport("))
+        assertTrue(emptyState.contains("AppText("))
+        assertFalse(emptyState.contains("LottieCompositionSpec.Url("), "空态不应再下载远程动画")
+        assertFalse(lottie.contains("utyan_empty2.json"), "Telegram 空态动画常量应已删除")
+        assertFalse(lottie.contains("lf20_wnqlfojb.json"))
     }
 }

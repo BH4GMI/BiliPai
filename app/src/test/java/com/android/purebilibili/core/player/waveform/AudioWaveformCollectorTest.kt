@@ -3,15 +3,15 @@ package com.android.purebilibili.core.player.waveform
 import androidx.media3.common.C
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], manifest = Config.NONE)
+@Config(sdk = [35], manifest = Config.NONE)
 class AudioWaveformCollectorTest {
     @Test
     fun `official rms keeps out of phase stereo audible without consuming pcm`() {

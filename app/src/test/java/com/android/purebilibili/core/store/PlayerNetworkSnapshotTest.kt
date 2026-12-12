@@ -1,7 +1,7 @@
 package com.android.purebilibili.core.store
 
-import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -15,19 +15,14 @@ import io.mockk.verify
 import org.junit.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
-import org.robolectric.annotation.Config
 
-@RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], manifest = Config.NONE, application = Application::class)
+/**
+ * 纯 JVM 快照测试：DataSaverState 只依赖 SharedPreferences、ConnectivityManager 与 Handler，
+ * 全部用 mockk 注入，避免为单测下载 Robolectric android-all 构件。
+ */
 class PlayerNetworkSnapshotTest {
     @Test
     fun `network handoff and disconnect update player snapshot without repeating system queries`() {
-        val preferences = RuntimeEnvironment.getApplication()
-            .getSharedPreferences("data_saver", Context.MODE_PRIVATE)
-        preferences.edit().putInt("mode", SettingsManager.DataSaverMode.MOBILE_ONLY.value).commit()
         val wifi = mockk<Network>()
         val mobile = mockk<Network>()
         // NetworkCapabilities.Builder 是 @TestApi，公开 android.jar 不导出；stub 传输类型即可。
@@ -37,6 +32,9 @@ class PlayerNetworkSnapshotTest {
         every { wifiCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) } returns false
         every { mobileCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) } returns false
         every { mobileCapabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) } returns true
+        val preferences = mockk<SharedPreferences>()
+        every { preferences.getInt("mode", any()) } returns SettingsManager.DataSaverMode.MOBILE_ONLY.value
+        every { preferences.registerOnSharedPreferenceChangeListener(any()) } just Runs
         val callback = slot<ConnectivityManager.NetworkCallback>()
         val connectivity = mockk<ConnectivityManager>()
         every { connectivity.activeNetwork } returns wifi

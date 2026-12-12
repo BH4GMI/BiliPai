@@ -55,7 +55,7 @@ class SettingsPageBlurPreferenceStructureTest {
         ).readText()
 
         assertTrue(scaffold.contains("AppUiStyle.MIUIX -> AppSurfaceTokens.chromeBackground()"))
-        assertTrue(scaffold.contains("containerColor = if (!topBarBlurActive)"))
+        assertTrue(scaffold.contains("containerColor = if (!topBarBlurActive"))
         assertTrue(scaffold.contains("Color.Transparent"))
     }
 

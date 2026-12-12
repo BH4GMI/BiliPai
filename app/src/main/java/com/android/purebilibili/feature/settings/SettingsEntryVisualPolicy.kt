@@ -8,8 +8,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.android.purebilibili.R
 import com.android.purebilibili.core.store.SettingsIconGlyphs
-import com.android.purebilibili.core.theme.AppUiStyle
-import com.android.purebilibili.core.theme.LocalAppUiStyle
 import com.android.purebilibili.core.theme.iOSBlue
 import com.android.purebilibili.core.theme.iOSGreen
 import com.android.purebilibili.core.theme.iOSOrange
@@ -32,16 +30,18 @@ internal data class SettingsEntryVisual(
 
 /**
  * 设置入口图标色：Miuix 沿用按入口分配的七彩色，Material 3 统一使用中性内容色。
+ * 配色来源由共享语义策略给出，本文件不读取具体 UI 样式。
  */
 @Composable
 internal fun rememberSettingsEntryTint(
     role: AppSemanticAccentRole,
     iosTint: Color,
 ): Color {
-    val uiStyle = LocalAppUiStyle.current
+    val policy = rememberAppSemanticVisualPolicy()
+    val colorful = policy.prefersColorfulEntryIcons
     val neutralColor = AppContentColors.secondaryText()
-    return remember(role, iosTint, uiStyle, neutralColor) {
-        if (uiStyle == AppUiStyle.MIUIX) iosTint else neutralColor
+    return remember(role, iosTint, colorful, neutralColor) {
+        if (colorful) iosTint else neutralColor
     }
 }
 
@@ -96,7 +96,7 @@ internal fun rememberSettingsEntryVisual(
 ): SettingsEntryVisual {
     val policy = rememberAppSemanticVisualPolicy()
     val neutralColor = AppContentColors.secondaryText()
-    val colorful = LocalAppUiStyle.current == AppUiStyle.MIUIX
+    val colorful = policy.prefersColorfulEntryIcons
     val glyphs = currentSettingsIconGlyphs()
     val resolved = remember(target, policy, neutralColor, colorful, glyphs) {
         resolveSettingsEntryVisual(target, policy, neutralColor, colorful, glyphs)

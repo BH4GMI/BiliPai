@@ -109,7 +109,9 @@ class AppGlassPopupGesturesTest {
         val swell = 1f + 16f / 360f
         assertEquals((240f + 15f) * swell, actual.rect.width, 0.001f)
         assertEquals((360f + 20f) * swell, actual.rect.height, 0.001f)
-        assertEquals(base.rect.center + Offset(30f, -20f), actual.rect.center)
+        // Rect.center 按 left + width/2 计算，float32 下会产生 ~1e-5 级误差，按分量容差断言。
+        assertEquals(150f, actual.rect.center.x, 0.001f)
+        assertEquals(160f, actual.rect.center.y, 0.001f)
     }
 
     @Test

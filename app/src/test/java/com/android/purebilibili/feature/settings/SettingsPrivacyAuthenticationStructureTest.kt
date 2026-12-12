@@ -20,8 +20,11 @@ class SettingsPrivacyAuthenticationStructureTest {
 
         assertTrue(settingsSource.contains("SettingsManager.setPrivacyModeEnabled(context, enabled)"))
         assertTrue(settingsSource.contains("SettingsManager.setPrivacyContentAuthenticationEnabled(context, enabled)"))
-        assertTrue(sectionSource.contains("title = \"不记录历史\""))
-        assertTrue(sectionSource.contains("title = \"进入隐私内容时验证\""))
+        // 文案已本地化：按 settingId 锚点断言两个开关的归属与标题来源。
+        assertTrue(sectionSource.contains("SettingsItemAnchor(\"privacy.privacy_mode_enabled\")"))
+        assertTrue(sectionSource.contains("settingItemTitle(\"privacy.privacy_mode_enabled\")"))
+        assertTrue(sectionSource.contains("SettingsItemAnchor(\"privacy.privacy_content_authentication_enabled\")"))
+        assertTrue(sectionSource.contains("settingItemTitle(\"privacy.privacy_content_authentication_enabled\")"))
         assertFalse(settingsSource.contains("onPrivacyAuthenticationRequired"))
         assertFalse(settingsSource.contains("PrivacyAuthenticationReason.ENABLE_PRIVACY_MODE"))
         assertFalse(settingsSource.contains("PrivacyAuthenticationReason.DISABLE_PRIVACY_MODE"))

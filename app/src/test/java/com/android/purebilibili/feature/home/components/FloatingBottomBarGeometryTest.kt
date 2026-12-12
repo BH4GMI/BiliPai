@@ -300,7 +300,8 @@ class FloatingBottomBarGeometryTest {
             assertEquals(minOf(30f, shell - 6f), height, 0.001f)
             assertTrue(slot / height >= 1.6f)
         }
-        assertEquals(36f, resolveFloatingDockIndicatorHeightDp(
+        // Segmented 最小宽高比为 1.6：48dp 槽在 30dp 上限下仍保持 30dp（48/1.6=30）。
+        assertEquals(30f, resolveFloatingDockIndicatorHeightDp(
             30f, 48f, FloatingBottomBarGeometryMode.Segmented, 40f,
         ), 0.001f)
         // Dock 模式也留静止边距（56dp 壳 → 56 × 4/64 = 3.5dp/侧 → 49dp 指示器）。
@@ -677,16 +678,26 @@ class FloatingBottomBarGeometryTest {
 
     @Test
     fun `narrow fitted indicator still grows beyond the dock while dragging`() {
+        // 槽宽不小于目标高度时保留作者高度（不再强制 1.35 比例）。
         val fittedHeight = resolveFloatingDockIndicatorHeightDp(
             requestedHeightDp = 39f,
             tabWidthDp = 42f,
+        )
+        assertEquals(39f, fittedHeight, 0.001f)
+        // 只有槽比指示器更窄时才按 1.35 最小宽高比压扁。
+        assertEquals(
+            30f / FLOATING_DOCK_MIN_INDICATOR_ASPECT,
+            resolveFloatingDockIndicatorHeightDp(
+                requestedHeightDp = 39f,
+                tabWidthDp = 30f,
+            ),
+            0.001f,
         )
         val geometry = com.android.purebilibili.core.ui.resolveMatchedLiquidIndicatorGeometry(
             dockHeightDp = 44f,
             indicatorHeightDp = fittedHeight,
         )
 
-        assertTrue(fittedHeight < 39f)
         assertTrue(geometry.pressedHeightDp > geometry.dockHeightDp)
     }
 

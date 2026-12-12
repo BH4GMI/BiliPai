@@ -1,14 +1,28 @@
 package com.android.purebilibili.core.ui.adaptive
 
+import android.app.Application
 import android.view.KeyEvent
 import com.android.purebilibili.feature.video.ui.overlay.FullscreenShortcutKey
 import com.android.purebilibili.feature.video.ui.overlay.resolveFullscreenShortcutKey
-import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+/**
+ * 含依赖真实 android.view.KeyEvent 取值的用例（resolveAppShortcutAction）：纯 JVM 下
+ * android.jar 桩会把 metaState/keyCode 全部返回 0，正例被误判为 null。
+ *
+ * 注意：类上必须用 org.junit.Test（JUnit4）而不是 kotlin.test.Test —— 本仓库走
+ * useJUnitPlatform()，kotlin.test.Test 落到 JUnit5，@RunWith 会被忽略、Robolectric 不生效。
+ * 与 PlayerKeyboardPolicyTest / AppShortcutPolicyTest 的写法保持一致。
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], manifest = Config.NONE, application = Application::class)
 class CustomShortcutPolicyTest {
 
     @Test

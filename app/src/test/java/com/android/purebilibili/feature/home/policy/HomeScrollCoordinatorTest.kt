@@ -317,7 +317,22 @@ class HomeScrollCoordinatorTest {
 
         assertEquals(-120f, result.headerOffsetPx)
         assertNull(result.bottomBarVisibilityIntent)
-        assertNull(result.globalScrollOffset)
+        // 全局偏移无条件累计（底栏 dock 动效在不开液态玻璃时也消费它）：10 - (-80) = 90。
+        assertEquals(90f, result.globalScrollOffset!!, 0.001f)
+
+        // 小于最小更新阈值的位移仍然丢弃，避免每帧写 State。
+        val tiny = reduceHomePreScroll(
+            currentHeaderOffsetPx = -40f,
+            deltaY = -0.3f,
+            minHeaderOffsetPx = -120f,
+            canRevealHeader = false,
+            isHeaderCollapseEnabled = true,
+            isBottomBarAutoHideEnabled = false,
+            useSideNavigation = false,
+            liquidGlassEnabled = false,
+            currentGlobalScrollOffset = 10f
+        )
+        assertNull(tiny.globalScrollOffset)
     }
 
     @Test

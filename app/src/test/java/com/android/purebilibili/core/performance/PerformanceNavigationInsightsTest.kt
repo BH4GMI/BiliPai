@@ -1,5 +1,6 @@
 package com.android.purebilibili.core.performance
 
+import com.android.purebilibili.feature.settings.SettingsRootCategory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -25,7 +26,9 @@ class PerformanceNavigationInsightsTest {
         assertEquals(4, first.record.ui.percentileUpperBoundMs(.95))
         assertEquals(1L, first.summaryRow().longFrames100Ms)
         val text = formatPerformanceNavigationSummary(ranked.map { it.summaryRow() })
-        assertTrue(text.contains("设置 → 外观设置"))
+        // 页面名来自设置分类标题（SettingsRootCategory.APPEARANCE_THEME.title），
+        // 直接引用产品常量而不是写死文案。
+        assertTrue(text.contains("设置 → ${SettingsRootCategory.APPEARANCE_THEME.title}"))
         assertTrue(text.contains("≥100ms 长帧：1"))
         assertTrue(text.contains("边界不完整"))
     }

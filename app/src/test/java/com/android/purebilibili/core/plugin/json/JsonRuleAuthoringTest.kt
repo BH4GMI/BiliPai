@@ -2,6 +2,7 @@ package com.android.purebilibili.core.plugin.json
 
 import android.app.Application
 import kotlinx.coroutines.test.runTest
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -13,6 +14,20 @@ import kotlin.test.*
 @Config(sdk = [35], manifest = Config.NONE, application = Application::class)
 class JsonRuleAuthoringTest {
     private val source = """{"id":"authoring_test","name":"UP名字过滤","type":"feed","rules":[{"condition":{"and":[{"field":"owner.name","op":"regex","value":"纪录片$"},{"field":"duration","op":"gt","value":60}]},"action":"hide"}]}"""
+
+    /**
+     * JsonPluginManager 是进程级单例，`initialize()` 在 `isInitialized` 为真时直接返回、不刷新
+     * `appContext`；Robolectric 每个用例的 filesDir 都是新的临时目录，不重置就会把插件写到
+     * 上一个用例的目录里（本用例随后在自身目录读文件时 FileNotFoundException）。
+     * 单例语义不为测试放宽，这里只重置「已初始化」标志，让下一次 initialize 重新绑定当前 context。
+     */
+    @Before
+    fun rebindSingletonToCurrentAppContext() {
+        JsonPluginManager::class.java.getDeclaredField("isInitialized").apply {
+            isAccessible = true
+            setBoolean(JsonPluginManager, false)
+        }
+    }
 
     @Test fun previewUsesCompoundRulesAndSuffixBoundaryWithoutInstalling() {
         val plugin = JsonPluginManager.parsePluginSource(source)

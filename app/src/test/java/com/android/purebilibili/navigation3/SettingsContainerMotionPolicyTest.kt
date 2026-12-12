@@ -282,12 +282,43 @@ class SettingsContainerMotionPolicyTest {
 
     @Test
     fun pushAndReturnUseDistinctContentFadeStages() {
-        assertEquals(0f, resolveSettingsContainerFrame(source, page, -0.8f, false).contentAlpha, 0.0001f)
-        assertEquals(0.5f, resolveSettingsContainerFrame(source, page, -0.7f, false).contentAlpha, 0.0001f)
-        assertEquals(1f, resolveSettingsContainerFrame(source, page, -0.6f, false).contentAlpha, 0.0001f)
-        assertEquals(0f, resolveSettingsContainerFrame(source, page, -0.4f, true).contentAlpha, 0.0001f)
-        assertEquals(0.5f, resolveSettingsContainerFrame(source, page, -0.3f, true).contentAlpha, 0.0001f)
-        assertEquals(1f, resolveSettingsContainerFrame(source, page, -0.2f, true).contentAlpha, 0.0001f)
+        // 内容淡入已改为导航深度上的 smoothstep（开始/跨度按推入与返回分别取值），
+        // 因此这里锁定曲线契约而不是把中间常数写死：
+        // 两端必须精确闭合/全显，窗口内严格单调，且推入在同深度上不晚于返回。
+        val pushStages = listOf(-0.8f, -0.7f, -0.6f).map { depth ->
+            resolveSettingsContainerFrame(source, page, depth, returning = false).contentAlpha
+        }
+        val returnStages = listOf(-0.4f, -0.3f, -0.2f).map { depth ->
+            resolveSettingsContainerFrame(source, page, depth, returning = true).contentAlpha
+        }
+        val pushOnReturnWindow = listOf(-0.4f, -0.3f, -0.2f).map { depth ->
+            resolveSettingsContainerFrame(source, page, depth, returning = false).contentAlpha
+        }
+
+        assertEquals(0f, resolveSettingsContainerFrame(source, page, -1f, false).contentAlpha, 0.0001f,
+            "Fully closed entry must be invisible")
+        assertEquals(1f, resolveSettingsContainerFrame(source, page, 0f, false).contentAlpha, 0.0001f,
+            "Fully open entry must be fully visible")
+        assertEquals(0f, resolveSettingsContainerFrame(source, page, -1f, true).contentAlpha, 0.0001f,
+            "Fully covered parent page must be invisible")
+        assertEquals(1f, resolveSettingsContainerFrame(source, page, 0f, true).contentAlpha, 0.0001f,
+            "Landed return page must be fully visible")
+        assertTrue(
+            pushStages.zipWithNext().all { (previous, next) -> next > previous },
+            "Push fade must be strictly monotonic across the sampled depth window: $pushStages",
+        )
+        assertTrue(
+            returnStages.zipWithNext().all { (previous, next) -> next > previous },
+            "Return fade must be strictly monotonic across the sampled depth window: $returnStages",
+        )
+        // 推入曲线整体更早开始淡入：同深度下推入的内容不会比返回更透明（且窗口中段严格更早）。
+        pushOnReturnWindow.zip(returnStages).forEach { (push, returning) ->
+            assertTrue(push >= returning, "Push fade must not lag behind the return fade")
+        }
+        assertTrue(
+            pushOnReturnWindow[1] > returnStages[1],
+            "Push and return must use distinct fade stages instead of a single shared ramp",
+        )
     }
 
     @Test

@@ -1,6 +1,7 @@
 package com.android.purebilibili.feature.home.components
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import com.android.purebilibili.core.ui.wallpaper.WallpaperLuminanceBand
@@ -44,5 +45,25 @@ internal fun resolveTopChromeFadeColor(
     )
     // 有模糊时让真实背景透色；单独渐隐仍保留消隐强度，但不再完全盖实。
     val minimum = if (blurred) 0.18f else 0.76f
-    return fill.copy(alpha = max(minimum, protection) * surfaceColor.alpha)
+    var alpha = (max(minimum, protection) * surfaceColor.alpha).coerceIn(0f, 1f)
+    if (sampled != null) {
+        // 之前只检查不透明填充色，实际输出是带 alpha 的合成像素；极亮/极暗壁纸下
+        // 半透明填充会把对比度拉回 4.5:1 以下。这里对真正的合成结果求值并在必要时
+        // 提高不透明度（不改变主题色相）。
+        fun paintedContrast(candidateAlpha: Float): Float {
+            val painted = fill.copy(alpha = candidateAlpha).compositeOver(sampled).luminance()
+            return (max(foregroundLuminance, painted) + 0.05f) /
+                (min(foregroundLuminance, painted) + 0.05f)
+        }
+        if (paintedContrast(alpha) < 4.5f) {
+            var low = alpha
+            var high = 1f
+            repeat(12) {
+                val midpoint = (low + high) / 2f
+                if (paintedContrast(midpoint) >= 4.5f) high = midpoint else low = midpoint
+            }
+            alpha = high
+        }
+    }
+    return fill.copy(alpha = alpha)
 }

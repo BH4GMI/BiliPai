@@ -20,6 +20,7 @@ class SizeClassMatrixTest {
     private fun tabletPortrait() = sizeClass(windowWidthDp = 600, windowHeightDp = 960, deviceSmallestWidthDp = 600)
     private fun tabletLandscape() = sizeClass(windowWidthDp = 840, windowHeightDp = 800, deviceSmallestWidthDp = 800)
     private fun expandedLandscape() = sizeClass(windowWidthDp = 1280, windowHeightDp = 800, deviceSmallestWidthDp = 800)
+    private fun extraLargeLandscape() = sizeClass(windowWidthDp = 1600, windowHeightDp = 1000, deviceSmallestWidthDp = 1000)
 
     private fun sizeClass(
         windowWidthDp: Int,
@@ -77,10 +78,23 @@ class SizeClassMatrixTest {
     }
 
     @Test
-    fun `expanded landscape enables navigation rail and three pane layouts`() {
+    fun `expanded landscape enables navigation rail without three panes`() {
         val sc = expandedLandscape()
 
         assertEquals(WindowWidthSizeClass.Large, sc.widthSizeClass)
+        assertTrue(sc.shouldUseSideNavigation)
+        assertTrue(sc.shouldUseSplitLayout)
+        // 三栏要求 ExtraLarge（≥1600dp），Large 档仍然只分两栏。
+        assertFalse(sc.shouldUseThreePaneLayout)
+        assertTrue(sc.shouldUseExpandedNavigationRail)
+        assertTrue(shouldUseSettingsSplitLayout(sc.widthDp.value.toInt()))
+    }
+
+    @Test
+    fun `extra large landscape enables three pane layout`() {
+        val sc = extraLargeLandscape()
+
+        assertEquals(WindowWidthSizeClass.ExtraLarge, sc.widthSizeClass)
         assertTrue(sc.shouldUseSideNavigation)
         assertTrue(sc.shouldUseSplitLayout)
         assertTrue(sc.shouldUseThreePaneLayout)
@@ -114,10 +128,17 @@ class SizeClassMatrixTest {
             widthDp = expandedLandscape().widthDp.value.toInt(),
             foldPosture = AppFoldPosture.None,
         )
+        val extraLargePolicy = resolveTabletVideoLayoutPolicy(
+            widthDp = extraLargeLandscape().widthDp.value.toInt(),
+            foldPosture = AppFoldPosture.None,
+        )
 
         assertFalse(tabletPortraitPolicy.useTabletopLayout)
         assertFalse(expandedPolicy.useTabletopLayout)
+        assertFalse(extraLargePolicy.useTabletopLayout)
+        // 0.66 只在 ≥1600dp 生效；1200–1599dp 落到 0.72。
         assertEquals(0.72f, tabletPortraitPolicy.primaryRatio, 0.0001f)
-        assertEquals(0.66f, expandedPolicy.primaryRatio, 0.0001f)
+        assertEquals(0.72f, expandedPolicy.primaryRatio, 0.0001f)
+        assertEquals(0.66f, extraLargePolicy.primaryRatio, 0.0001f)
     }
 }

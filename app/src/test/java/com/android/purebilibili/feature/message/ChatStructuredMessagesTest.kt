@@ -25,7 +25,10 @@ class ChatStructuredMessagesTest {
         assertEquals("最多发送1条消息", parseChatTip("""[{"text":"最多发送"},{"text":"1条消息","color_day":"#9499A0"}]"""))
         assertEquals("对方主动回复或关注你前，最多发送1条消息", parseChatTip("""{"content":[{"text":"对方主动回复或关注你前，最多发送1条消息","color_day":"#9499A0"}]}"""))
         assertEquals("对方主动回复或关注你前，最多发送1条消息", parseChatTip("""{"content":"[{\"text\":\"对方主动回复或关注你前，最多发送1条消息\",\"color_day\":\"#9499A0\"}]"}"""))
-        assertEquals("", parseChatTip("invalid"))
+        // 纯文本提示按原样展示（不展示 JSON 载荷本身）。
+        assertEquals("invalid", parseChatTip("invalid"))
+        // 真正无法解析的载荷不展示。
+        assertEquals("", parseChatTip("{\"content\":"))
     }
     @Test
     fun recommendationKeepsCoverTargetAndSecondaryFields() {

@@ -751,8 +751,13 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
     val sponsorContributionUiState = _sponsorContributionUiState.asStateFlow()
     private var sponsorContributionRequest: SponsorContributionRequest? = null
     private var sponsorPreviewJob: Job? = null
-    private var sponsorMuteRestoreAtMs: Long? = null
-    private var sponsorMutedOriginalVolume: Float? = null
+    private data class SponsorMute(
+        val entry: PlayerPluginSessionEntry,
+        val player: ExoPlayer,
+        val originalVolume: Float,
+        val untilMs: Long,
+    )
+    private var sponsorMute: SponsorMute? = null
     
     //  Download state
     private val _downloadProgress = MutableStateFlow(-1f)
@@ -992,7 +997,9 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
     private var heartbeatAccumulatedPlayMs: Long = 0L
     private var heartbeatActivePlayStartElapsedMs: Long? = null
     private var lastReportedHeartbeatSnapshot: PlaybackHeartbeatSnapshot? = null
-    private var lastPluginDispatchPositionMs: Long? = null
+    // Only pluginCheckJob updates samples. Removing an entry also invalidates its suspended callback.
+    private class PluginSample(var positionMs: Long, var playing: Boolean)
+    private val pluginSamples = mutableMapOf<PlayerPluginSessionEntry, PluginSample>()
     private var appContext: android.content.Context? = null  //  [新增] 保存 Context 用于网络检测
     private var hasUserStartedPlayback = false  // 🛡️ [修复] 用户是否主动开始播放（用于区分“加载已看完视频”和“自然播放结束”）
     private var isPortraitPlaybackSessionActive = false
@@ -1099,17 +1106,27 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
         isCommentInteractionActive = active
     }
 
-    private val sleepTimerManager = MiniPlayerManager.getInstance(application)
-    private val sleepTimerPlayer = MutableStateFlow<ExoPlayer?>(null)
-    private val playerSleepTimer = combine(sleepTimerManager.sleepTimer, sleepTimerPlayer) { timer, player ->
-        timer?.takeIf { it.player === player }?.timer
+    // 迷你播放器是进程级单例，构造它会顺带起一组长期设置收集协程。
+    // 睡眠定时器只在真正播放后才需要，这里改为按需解析，避免每个 ViewModel 实例都把单例捞起来。
+    private val sleepTimerManager by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        MiniPlayerManager.getInstance(application)
     }
-    val sleepTimerMinutes = playerSleepTimer
-        .map { (it as? PlaybackSleepTimer.Countdown)?.minutes }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
-    val sleepAfterCurrent = playerSleepTimer
-        .map { it is PlaybackSleepTimer.AfterCurrent }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    private val sleepTimerPlayer = MutableStateFlow<ExoPlayer?>(null)
+    private val playerSleepTimer by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        combine(sleepTimerManager.sleepTimer, sleepTimerPlayer) { timer, player ->
+            timer?.takeIf { it.player === player }?.timer
+        }
+    }
+    val sleepTimerMinutes: StateFlow<Int?> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        playerSleepTimer
+            .map { (it as? PlaybackSleepTimer.Countdown)?.minutes }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    }
+    val sleepAfterCurrent: StateFlow<Boolean> by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
+        playerSleepTimer
+            .map { it is PlaybackSleepTimer.AfterCurrent }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    }
 
     fun setSleepTimer(minutes: Int?) {
         val player = exoPlayer ?: return
@@ -1537,6 +1554,8 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
     private fun attachPlayerInternal(player: ExoPlayer) {
         playbackRecoveryGeneration++
         val previousPlayer = exoPlayer
+        restoreSponsorMutedVolume()
+        pluginSamples.clear()
 
         if (previousPlayer != null) {
             cancelPlaybackStallRecovery()
@@ -1781,7 +1800,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
             }
             if (reason == Player.DISCONTINUITY_REASON_SEEK && _isInAudioMode.value) saveCurrentPosition()
             // seek 后即使位移小于常规采样阈值，也立即让插件检查新的位置。
-            lastPluginDispatchPositionMs = null
+            pluginSamples.clear()
             // Rebase on every position jump, including source replacement and plugin skips.
             samplePlaybackAnalytics(discontinuity = true, positionMs = newPosition.positionMs)
             if (exoPlayer?.isPlaying == true) scheduleNextContinuationPrewarm()
@@ -7016,14 +7035,28 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
         aiSummaryJob?.cancel()
         val requestToken = currentLoadRequestToken
         val media = VideoUiWorkMedia(bvid, cid)
-        aiSummaryJob = viewModelScope.launch {
+        fun matchesMedia(current: VideoPlaybackUiState.Success): Boolean =
+            current.info.bvid == bvid && current.info.cid == cid && currentLoadRequestToken == requestToken
+
+        aiSummaryJob = viewModelScope.launchAiSummary(
+            accounts = TokenManager.accountIdentity,
+            onAccountChanged = {
+                _uiState.update { current ->
+                    if (current is VideoPlaybackUiState.Success && matchesMedia(current) && current.aiSummary == null) {
+                        current.copy(aiSummaryPrompt = null)
+                    } else current
+                }
+            },
+        ) { account ->
+            fun ownsRequest() = isActive && account == TokenManager.accountIdentity.value
+
             var queuedRetryCount = 0
             var requestRetryCount = 0
             val loadingPrompt = initialAiSummaryPromptState()
             _uiState.update { current ->
                 if (
                     current is VideoPlaybackUiState.Success &&
-                    current.info.bvid == bvid && current.info.cid == cid && currentLoadRequestToken == requestToken &&
+                    matchesMedia(current) && ownsRequest() &&
                     current.aiSummary?.modelResult == null
                 ) {
                     current.copy(aiSummaryPrompt = loadingPrompt)
@@ -7032,10 +7065,14 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
 
             while (true) {
                 try {
-                    val account = TokenManager.accountIdentity.value
+                    if (!ownsRequest()) return@launchAiSummary
                     val result = visibleVideoUiWork(requestToken, media, VideoUiWorkKind.AI_SUMMARY) {
+                        if (!ownsRequest()) throw CancellationException("AI summary account changed")
                         VideoRepository.getAiSummary(bvid, cid, upMid)
                     }
+                    ensureActive()
+                    if (!ownsRequest()) return@launchAiSummary
+                    result.exceptionOrNull()?.let { if (it is CancellationException) throw it }
                     var shouldPollAgain = false
                     var nextDelayMs = 0L
                     var completedQueuedRetry = false
@@ -7049,7 +7086,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                                 com.android.purebilibili.data.repository.AiSummaryFetchStatus.AVAILABLE &&
                                 response.data != null -> {
                                 _uiState.update { current ->
-                                    if (current is VideoPlaybackUiState.Success && current.info.bvid == bvid && current.info.cid == cid && currentLoadRequestToken == requestToken) {
+                                    if (current is VideoPlaybackUiState.Success && matchesMedia(current) && ownsRequest()) {
                                         current.copy(
                                             aiSummary = response.data,
                                             aiSummaryPrompt = null
@@ -7058,7 +7095,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                                 }
                                 (_uiState.value as? VideoPlaybackUiState.Success)?.info?.let { info ->
                                     if (info.bvid == bvid && info.cid == cid &&
-                                        currentLoadRequestToken == requestToken && account == TokenManager.accountIdentity.value
+                                        currentLoadRequestToken == requestToken && ownsRequest()
                                     ) {
                                         publishLocalSponsorVideoContext(info, aiSummary = response.data, account = account)
                                         refreshActiveLocalSponsorSession()
@@ -7076,7 +7113,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                             ) && diagnosis.shouldRetryLater -> {
                                 val prompt = resolveAiSummaryPromptState(diagnosis)
                                 _uiState.update { current ->
-                                    if (current is VideoPlaybackUiState.Success && current.info.bvid == bvid && current.info.cid == cid && currentLoadRequestToken == requestToken) {
+                                    if (current is VideoPlaybackUiState.Success && matchesMedia(current) && ownsRequest()) {
                                         current.copy(aiSummaryPrompt = prompt)
                                     } else current
                                 }
@@ -7096,7 +7133,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                                 com.android.purebilibili.data.repository.AiSummaryFetchStatus.QUEUED -> {
                                 val prompt = queuedAiSummaryPendingPromptState()
                                 _uiState.update { current ->
-                                    if (current is VideoPlaybackUiState.Success && current.info.bvid == bvid && current.info.cid == cid && currentLoadRequestToken == requestToken) {
+                                    if (current is VideoPlaybackUiState.Success && matchesMedia(current) && ownsRequest()) {
                                         current.copy(aiSummaryPrompt = prompt)
                                     } else current
                                 }
@@ -7109,7 +7146,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                             else -> {
                                 val prompt = resolveAiSummaryPromptState(diagnosis)
                                 _uiState.update { current ->
-                                    if (current is VideoPlaybackUiState.Success && current.info.bvid == bvid && current.info.cid == cid && currentLoadRequestToken == requestToken) {
+                                    if (current is VideoPlaybackUiState.Success && matchesMedia(current) && ownsRequest()) {
                                         current.copy(aiSummaryPrompt = prompt)
                                     } else current
                                 }
@@ -7137,7 +7174,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                         }
                         val prompt = resolveAiSummaryPromptState(diagnosis)
                         _uiState.update { current ->
-                            if (current is VideoPlaybackUiState.Success && current.info.bvid == bvid && current.info.cid == cid && currentLoadRequestToken == requestToken) {
+                            if (current is VideoPlaybackUiState.Success && matchesMedia(current) && ownsRequest()) {
                                 current.copy(aiSummaryPrompt = prompt)
                             } else current
                         }
@@ -7148,7 +7185,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                     }
 
                     if (!shouldPollAgain) {
-                        return@launch
+                        return@launchAiSummary
                     }
 
                     if (completedQueuedRetry) queuedRetryCount += 1
@@ -7156,18 +7193,16 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                     delay(nextDelayMs)
                     val currentSuccess = _uiState.value as? VideoPlaybackUiState.Success
                     if (
-                        currentSuccess?.info?.bvid != bvid ||
-                        currentSuccess.info.cid != cid ||
-                        currentLoadRequestToken != requestToken ||
+                        currentSuccess == null || !matchesMedia(currentSuccess) || !ownsRequest() ||
                         currentSuccess.aiSummary?.modelResult != null
                     ) {
-                        return@launch
+                        return@launchAiSummary
                     }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Logger.d("PlayerVM", "🤖 Failed to load AI Summary: ${e.message}")
-                    return@launch
+                    return@launchAiSummary
                 }
             }
         }
@@ -8733,7 +8768,6 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
             refreshSponsorContributionAvailability()
             scheduleSponsorCidReplacement(entry)
         }
-        lastPluginDispatchPositionMs = null
         signalPlaybackTaskChanges()
     }
 
@@ -8792,13 +8826,16 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
     }
 
     private fun restoreSponsorMutedVolume() {
-        sponsorMutedOriginalVolume?.let { exoPlayer?.volume = it }
-        sponsorMutedOriginalVolume = null
-        sponsorMuteRestoreAtMs = null
+        val mute = sponsorMute ?: return
+        sponsorMute = null
+        if (mute.player.volume == 0f && mute.originalVolume != 0f) {
+            mute.player.volume = mute.originalVolume
+        }
     }
 
     private fun onPlayerPluginSessionEnded(entry: PlayerPluginSessionEntry) {
-        lastPluginDispatchPositionMs = null
+        pluginSamples.remove(entry)
+        if (sponsorMute?.entry === entry) restoreSponsorMutedVolume()
         signalPlaybackTaskChanges()
         if (entry.session !is SponsorBlockSessionApi) return
         if (sponsorCidReplacementEntry === entry) {
@@ -8824,7 +8861,6 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
         sponsorPreviewJob?.cancel()
         sponsorPreviewJob = null
         _sponsorContributionUiState.value = SponsorContributionUiState()
-        restoreSponsorMutedVolume()
     }
 
     /** Cached detail restoration bypasses the normal post-load plugin plan. */
@@ -9106,7 +9142,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
             signalPlaybackTaskChanges()
             return
         }
-        lastPluginDispatchPositionMs = null
+        pluginSamples.clear()
         pluginCheckJob = viewModelScope.launch {
             runPlaybackTaskLoop(
                 changes = pluginCheckChanges,
@@ -9117,22 +9153,18 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                     )
                 },
             ) {
-                val player = exoPlayer?.takeIf { it.isPlaying } ?: return@runPlaybackTaskLoop
+                // 暂停只冻结"定时轮询"（resolvePluginPollingIntervalMs 返回 null，循环会阻塞在事件上）；
+                // 播放器事件仍要派发一次位置更新，否则暂停时拖动/切集插件完全跟不上。
+                // 动作是否落地由下面 `player.isPlaying` 的复核决定，暂停时不会真的静音。
+                val player = exoPlayer ?: return@runPlaybackTaskLoop
                 val plugins = currentReadyPlayerSessions()
                 if (plugins.isEmpty()) return@runPlaybackTaskLoop
                 val currentPos = playbackUseCase.getCurrentPosition()
-                val restoreAt = sponsorMuteRestoreAtMs
+                val restoreAt = sponsorMute?.untilMs
                 if (restoreAt != null && currentPos >= restoreAt) {
                     restoreSponsorMutedVolume()
                 }
-                if (!shouldDispatchPluginPositionUpdate(
-                        lastDispatchedPositionMs = lastPluginDispatchPositionMs,
-                        currentPositionMs = currentPos
-                    )
-                ) {
-                    return@runPlaybackTaskLoop
-                }
-                lastPluginDispatchPositionMs = currentPos
+                val playing = player.isPlaying
                 
                 for (entry in plugins) {
                     if (!isActivePlayerPluginSession(entry)) continue
@@ -9140,10 +9172,26 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                     if (plugin is SponsorBlockSessionApi &&
                         _sponsorContributionUiState.value.phase == SponsorContributionPhase.PREVIEWING
                     ) continue
+                    val previous = pluginSamples[entry]
+                    if (previous?.playing == playing &&
+                        !shouldDispatchPluginPositionUpdate(previous.positionMs, currentPos)
+                    ) continue
+                    val sample = if (previous == null) {
+                        PluginSample(currentPos, playing).also { pluginSamples[entry] = it }
+                    } else {
+                        previous.positionMs = currentPos
+                        previous.playing = playing
+                        previous
+                    }
                     try {
-                        val action = plugin.onPositionUpdate(currentPos)
-                        if (exoPlayer !== player || !player.isPlaying) return@runPlaybackTaskLoop
-                        if (!isActivePlayerPluginSession(entry)) continue
+                        val action = if (!playing && plugin is SponsorBlockSessionApi) {
+                            plugin.onPausedPositionUpdate(currentPos)
+                            null
+                        } else {
+                            plugin.onPositionUpdate(currentPos)
+                        }
+                        if (exoPlayer !== player || player.isPlaying != playing) return@runPlaybackTaskLoop
+                        if (!playing || pluginSamples[entry] !== sample || !isActivePlayerPluginSession(entry)) continue
                         when (action) {
                             is SkipAction.SkipTo -> {
                                 val snapshot = buildSponsorBlockVideoSnapshot(_uiState.value)
@@ -9170,6 +9218,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                                         "category=${action.category}, state=${exoPlayer?.playbackState}, " +
                                         "playWhenReady=${exoPlayer?.playWhenReady}"
                                 )
+                                return@runPlaybackTaskLoop
                             }
                             is SkipAction.ShowButton -> {
                                 val nextUiState = reduceSponsorSkipUiState(
@@ -9184,12 +9233,16 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
                                 }
                             }
                             is SkipAction.Mute -> {
-                                if (sponsorMutedOriginalVolume == null) {
-                                    sponsorMutedOriginalVolume = exoPlayer?.volume
-                                    exoPlayer?.volume = 0f
+                                val current = sponsorMute
+                                if (current?.entry === entry && current.player === player) {
+                                    sponsorMute = current.copy(untilMs = action.untilMs)
+                                } else {
+                                    restoreSponsorMutedVolume()
+                                    val originalVolume = player.volume
+                                    sponsorMute = SponsorMute(entry, player, originalVolume, action.untilMs)
+                                    if (originalVolume != 0f) player.volume = 0f
                                     if (action.showToast) toast(action.reason)
                                 }
-                                sponsorMuteRestoreAtMs = action.untilMs
                             }
                             SkipAction.None -> {
                                 clearSponsorSkipUi()
@@ -9305,7 +9358,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
         val segments = plugin.getSegments()
         val skipId = _sponsorSkipUiState.value.segmentId
         if (skipId != null && segments.none { it.UUID == skipId }) clearSponsorSkipUi()
-        lastPluginDispatchPositionMs = null
+        pluginSamples.remove(entry)
         updateSponsorVideoLabel(entry.videoKey.bvid, entry.videoKey.cid, segments, allowClear = true)
         signalPlaybackTaskChanges()
     }
@@ -9387,7 +9440,7 @@ class VideoPlaybackViewModel(application: Application) : AndroidViewModel(applic
 
     fun notifyPluginsOfExplicitSeek(positionMs: Long) {
         restoreSponsorMutedVolume()
-        lastPluginDispatchPositionMs = null
+        pluginSamples.clear()
         currentReadyPlayerSessions().forEach { entry ->
             if (!isActivePlayerPluginSession(entry)) return@forEach
             val plugin = entry.session

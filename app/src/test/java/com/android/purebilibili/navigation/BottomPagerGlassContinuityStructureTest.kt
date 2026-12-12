@@ -1,19 +1,26 @@
 package com.android.purebilibili.navigation
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+/**
+ * 底栏 chrome（含液态玻璃预算与指示器跟随）已从 AppNavigation.kt 抽到
+ * AppNavigationBottomChrome.kt；断言直接读该文件，不再依赖调用点的行内片段。
+ */
 class BottomPagerGlassContinuityStructureTest {
+    private fun bottomChromeSource(): String = SourceTextAssertions.read(
+        "app/src/main/java/com/android/purebilibili/navigation/AppNavigationBottomChrome.kt",
+    )
+
     @Test
     fun bottomBar_keepsLiquidGlassMountedDuringPageSwitch() {
-        val source = sourceFile("navigation/AppNavigation.kt")
-        val bottomBarSection = source.substringAfter("if (bottomBarCanMount)")
+        val source = bottomChromeSource()
 
-        assertTrue(bottomBarSection.contains("forceLowBlurBudget = false"))
+        assertTrue(source.contains("forceLowBlurBudget = false"))
         assertFalse(
-            bottomBarSection.contains(
+            source.contains(
                 "forceLowBlurBudget = bottomPagerRenderBudget.forceLowBlurBudget"
             )
         )
@@ -21,26 +28,18 @@ class BottomPagerGlassContinuityStructureTest {
 
     @Test
     fun bottomBarIndicator_followsPagerPositionDuringUserDrag() {
-        val source = sourceFile("navigation/AppNavigation.kt")
-        val bottomBarSection = source.substringAfter("if (bottomBarCanMount)")
+        val source = bottomChromeSource()
 
         assertTrue(
-            bottomBarSection.contains(
+            source.contains(
                 "mainBottomPagerState.indicatorPositionProvider"
             )
         )
         assertTrue(
-            bottomBarSection.contains(
+            source.contains(
                 "mainBottomPagerState.scrollInProgressProvider"
             )
         )
-        assertFalse(bottomBarSection.contains("bottomPagerState.currentPageOffsetFraction"))
-    }
-
-    private fun sourceFile(relativePath: String): String {
-        return listOf(
-            File("app/src/main/java/com/android/purebilibili/$relativePath"),
-            File("src/main/java/com/android/purebilibili/$relativePath"),
-        ).first { it.exists() }.readText()
+        assertFalse(source.contains("bottomPagerState.currentPageOffsetFraction"))
     }
 }

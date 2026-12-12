@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.video.screen
 
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertTrue
@@ -46,18 +47,31 @@ class TabletVideoHomeNavigationContractTest {
 
     @Test
     fun videoDetailTabletBranchPassesHomeActionToLargeScreenLayout() {
-        val source = loadSource(
+        val holder = loadSource(
             "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt"
         )
-        val largeScreenCall = firstCallBlock(source, "LargeScreenVideoLayout")
+        // 大屏布局的调用点已下沉到 VideoDetailTabletLayoutHost（Sections）。
+        val sections = loadSource(
+            "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailStateHolderSections.kt"
+        )
+        val tabletHostCall = firstCallBlock(holder, "VideoDetailTabletLayoutHost")
+        val largeScreenCall = firstCallBlock(sections, "LargeScreenVideoLayout")
 
         assertTrue(
-            largeScreenCall.contains("onHomeClick ="),
-            "VideoDetailScreen 大屏分支必须给 LargeScreenVideoLayout 传入首页回调"
+            tabletHostCall.contains("onHomeClick ="),
+            "VideoDetail 平板分支必须给 VideoDetailTabletLayoutHost 传入首页回调"
         )
         assertTrue(
-            largeScreenCall.contains("resolveVideoDetailTopBarAction(isHomeButton = true)"),
+            SourceTextAssertions.compact(holder).contains(
+                SourceTextAssertions.compact(
+                    "onHomeClick = { handleTopBarAction(resolveVideoDetailTopBarAction(isHomeButton = true)) }"
+                )
+            ),
             "首页回调必须解析为 HOME 行为，而不是复用普通返回"
+        )
+        assertTrue(
+            largeScreenCall.contains("onHomeClick = onHomeClick"),
+            "LargeScreenVideoLayout 必须收到平板分支透传的首页回调"
         )
     }
 
@@ -79,11 +93,12 @@ class TabletVideoHomeNavigationContractTest {
     }
 
     private fun firstCallBlock(source: String, functionName: String): String {
-        val start = source.indexOf("$functionName(")
-        require(start >= 0) { "Cannot find call $functionName" }
-        val openParen = source.indexOf('(', start)
+        // 只匹配独立的调用/声明标识符，避免 `shouldUseLargeScreenVideoLayout(` 抢先命中。
+        val match = Regex("(?<![A-Za-z0-9_])${Regex.escape(functionName)}\\(").find(source)
+            ?: error("Cannot find call $functionName")
+        val openParen = source.indexOf('(', match.range.first)
         val closeParen = findMatchingParenthesis(source, openParen)
-        return source.substring(start, closeParen + 1)
+        return source.substring(match.range.first, closeParen + 1)
     }
 
     private fun findMatchingParenthesis(source: String, openIndex: Int): Int {

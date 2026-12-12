@@ -5,6 +5,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class ArticleContentBlockParserTest {
 
@@ -139,18 +140,10 @@ class ArticleContentBlockParserTest {
             htmlContent = null
         )
 
-        assertEquals(
-            listOf(
-                ArticleContentBlock.Heading(text = "主标题"),
-                ArticleContentBlock.Paragraph(text = "第一段内容"),
-                ArticleContentBlock.Image(
-                    url = "https://i0.hdslb.com/bfs/article/test-cover.png",
-                    width = 1080,
-                    height = 720
-                )
-            ),
-            blocks
-        )
+        assertEquals(3, blocks.size)
+        assertHeading(blocks[0], "主标题")
+        assertParagraph(blocks[1], "第一段内容")
+        assertImage(blocks[2], url = "https://i0.hdslb.com/bfs/article/test-cover.png", width = 1080, height = 720)
     }
 
     @Test
@@ -165,18 +158,15 @@ class ArticleContentBlockParserTest {
             """.trimIndent()
         )
 
-        assertEquals(
-            listOf(
-                ArticleContentBlock.Heading(text = "老专栏标题"),
-                ArticleContentBlock.Paragraph(text = "第一段文字"),
-                ArticleContentBlock.Image(
-                    url = "https://i0.hdslb.com/bfs/article/test-inline.png",
-                    width = 640,
-                    height = 480
-                ),
-                ArticleContentBlock.Paragraph(text = "第二段文字")
-            ),
-            blocks
+        assertEquals(4, blocks.size)
+        assertHeading(blocks[0], "老专栏标题")
+        assertParagraph(blocks[1], "第一段文字")
+        assertImage(blocks[2], url = "https://i0.hdslb.com/bfs/article/test-inline.png", width = 640, height = 480)
+        assertParagraph(blocks[3], "第二段文字")
+        // 行内加粗仍产出独立 span，只是纯文本段落会退化成一个无样式 span。
+        assertTrue(
+            (blocks[3] as ArticleContentBlock.Paragraph).spans.any { it.bold && it.text == "第二段" },
+            "HTML 行内 <strong> 必须保留为加粗 span",
         )
     }
 
@@ -372,19 +362,21 @@ class ArticleContentBlockParserTest {
             htmlContent = null
         )
 
+        assertEquals(3, blocks.size)
+        assertQuote(blocks[0], "an open source pastebin")
         assertEquals(
-            listOf(
-                ArticleContentBlock.Quote("an open source pastebin"),
-                ArticleContentBlock.ListBlock(
-                    ordered = true,
-                    items = listOf("glot-www", "code-runner")
-                ),
-                ArticleContentBlock.Code(
-                    language = "json",
-                    content = "{\"stdout\":\"42\\n\"}"
-                )
+            ArticleContentBlock.ListBlock(
+                ordered = true,
+                items = listOf("glot-www", "code-runner")
             ),
-            blocks
+            blocks[1]
+        )
+        assertEquals(
+            ArticleContentBlock.Code(
+                language = "json",
+                content = "{\"stdout\":\"42\\n\"}"
+            ),
+            blocks[2]
         )
     }
 
@@ -397,18 +389,10 @@ class ArticleContentBlockParserTest {
             """.trimIndent()
         )
 
-        assertEquals(
-            listOf(
-                ArticleContentBlock.Paragraph("开头文字"),
-                ArticleContentBlock.Image(
-                    url = "https://i0.hdslb.com/bfs/article/nested.png",
-                    width = 640,
-                    height = 360
-                ),
-                ArticleContentBlock.Paragraph("结尾文字")
-            ),
-            blocks
-        )
+        assertEquals(3, blocks.size)
+        assertParagraph(blocks[0], "开头文字")
+        assertImage(blocks[1], url = "https://i0.hdslb.com/bfs/article/nested.png", width = 640, height = 360)
+        assertParagraph(blocks[2], "结尾文字")
     }
 
     @Test
@@ -429,19 +413,11 @@ class ArticleContentBlockParserTest {
             """.trimIndent()
         )
 
-        assertEquals(
-            listOf(
-                ArticleContentBlock.Paragraph("第一段完整正文"),
-                ArticleContentBlock.Image(
-                    url = "https://i0.hdslb.com/bfs/article/full.png",
-                    width = 800,
-                    height = 600
-                ),
-                ArticleContentBlock.Paragraph("第二段完整正文"),
-                ArticleContentBlock.Paragraph("第三段完整正文")
-            ),
-            blocks
-        )
+        assertEquals(4, blocks.size)
+        assertParagraph(blocks[0], "第一段完整正文")
+        assertImage(blocks[1], url = "https://i0.hdslb.com/bfs/article/full.png", width = 800, height = 600)
+        assertParagraph(blocks[2], "第二段完整正文")
+        assertParagraph(blocks[3], "第三段完整正文")
     }
 
     @Test
@@ -549,6 +525,30 @@ class ArticleContentBlockParserTest {
             ),
             blocks
         )
+    }
+
+    // 结构化/HTML 两条解析路径都会为每段文本产出一个（可能无样式的）span；
+    // 这里断言块类型、纯文本与 span 拼接一致性，而不是逐字比较整个 span 列表。
+    private fun assertHeading(block: ArticleContentBlock, text: String) {
+        assertTrue(block is ArticleContentBlock.Heading, "expected Heading but was $block")
+        assertEquals(text, block.text)
+        assertEquals(text, block.spans.joinToString(separator = "") { it.text })
+    }
+
+    private fun assertParagraph(block: ArticleContentBlock, text: String) {
+        assertTrue(block is ArticleContentBlock.Paragraph, "expected Paragraph but was $block")
+        assertEquals(text, block.text)
+        assertEquals(text, block.spans.joinToString(separator = "") { it.text })
+    }
+
+    private fun assertQuote(block: ArticleContentBlock, text: String) {
+        assertTrue(block is ArticleContentBlock.Quote, "expected Quote but was $block")
+        assertEquals(text, block.text)
+        assertEquals(text, block.spans.joinToString(separator = "") { it.text })
+    }
+
+    private fun assertImage(block: ArticleContentBlock, url: String, width: Int, height: Int) {
+        assertEquals(ArticleContentBlock.Image(url = url, width = width, height = height), block)
     }
 
     private fun legacyFormattedListParagraph(order: Int, text: String): JsonObject {

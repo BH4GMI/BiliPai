@@ -44,8 +44,16 @@ case "$MODE" in
       :app:lintDebug -Pbili.ciChecks=style
     )
     ;;
+  full)
+    # 无过滤跑两个模块的全部单测：结果按模块分别落盘，
+    # 用 scripts/compare_unit_test_failures.py 与基线快照对比新增失败/消失用例。
+    GRADLE_TASKS=(
+      :app:testDebugUnitTest
+      :design-system:testDebugUnitTest
+    )
+    ;;
   *)
-    echo "Usage: bash scripts/ci_quality.sh {performance|correctness|style} [Gradle options...]" >&2
+    echo "Usage: bash scripts/ci_quality.sh {performance|correctness|style|full} [Gradle options...]" >&2
     exit 2
     ;;
 esac

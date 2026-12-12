@@ -122,6 +122,13 @@ data class AppSemanticVisualPolicy(
     val prefersNativeChrome: Boolean,
     val supportsIndependentLiquidGlass: Boolean,
     val prefersGroupedListCards: Boolean = false,
+    /**
+     * 设置入口是否使用按入口分配的七彩图标色。
+     *
+     * 与字形家族解耦：入口配色是独立偏好，Miuix 七彩入口与 MD3 中性入口由主题决定，
+     * 切换图标样式（[iconStyle]）不会反过来改变配色来源。
+     */
+    val prefersColorfulEntryIcons: Boolean = false,
 ) {
     /**
      * MD3 官方推荐样式强制使用 Material 官方字形(运行时字形已收敛为单值)。
@@ -172,6 +179,7 @@ fun resolveAppSemanticVisualPolicy(
     AppUiStyle.MIUIX -> AppSemanticVisualPolicy.material(materialPalette).copy(
         iconFamily = AppSemanticIconFamily.MIUIX,
         prefersGroupedListCards = true,
+        prefersColorfulEntryIcons = true,
         iconStyle = iconStyle,
     )
 }

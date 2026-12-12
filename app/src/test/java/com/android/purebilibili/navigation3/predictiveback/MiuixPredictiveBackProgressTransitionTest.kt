@@ -1,6 +1,7 @@
 package com.android.purebilibili.navigation3.predictiveback
 
-import java.io.File
+import com.android.purebilibili.testutil.NavigationEntrySource
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -149,10 +150,9 @@ class MiuixPredictiveBackProgressTransitionTest {
 
     @Test
     fun `gesture conflict routes keep their excluded or dedicated transitions`() {
-        val source = listOf(
-            File("app/src/main/java/com/android/purebilibili/navigation3/BiliPaiNavEntryProvider.kt"),
-            File("src/main/java/com/android/purebilibili/navigation3/BiliPaiNavEntryProvider.kt"),
-        ).first(File::exists).readText()
+        // 手势冲突路由大量由 sharedControlEntry / settingsEntry 注册，扫描必须按 helper 无关的
+        // 锚点取实参，否则 `entry<BiliPaiNavKey.X>(` 会切不到任何内容。
+        val source = SourceTextAssertions.read(ENTRY_PROVIDER)
 
         listOf(
             "Search",
@@ -165,27 +165,32 @@ class MiuixPredictiveBackProgressTransitionTest {
             "NativeMusic",
             "Web",
         ).forEach { keyName ->
-            val entryBlock = source
-                .substringAfter("entry<BiliPaiNavKey.$keyName>(")
-                .substringBefore("content = content")
+            val entryBlock = NavigationEntrySource.entryArguments(source, keyName)
             assertTrue(
-                entryBlock.contains("transition = predictiveBackExcludedTransition"),
+                entryBlock.contains("predictiveBackExcludedTransition"),
                 "$keyName must not use the limited predictive-back transition",
             )
+            // 排除必须覆盖默认分支：容器转场缺失时也回落到 excluded 而不是通用 pageTransition。
+            assertFalse(
+                entryBlock.contains("pageTransition"),
+                "$keyName must not fall back to the generic page transition",
+            )
         }
-        val liveEntry = source.substringAfter("entry<BiliPaiNavKey.Live>(")
-            .substringBefore("content = content")
+        val liveEntry = NavigationEntrySource.entryArguments(source, "Live")
         assertTrue(liveEntry.contains("?.let(liveContainerTransitions::get) ?: pageTransition"))
         assertTrue(liveEntry.contains("swipeDismiss = NavSwipeDirection.None"))
         assertTrue(
-            source.substringAfter("entry<BiliPaiNavKey.VideoDetail>(")
-                .substringBefore("content = content")
+            NavigationEntrySource.entryArguments(source, "VideoDetail")
                 .contains("transition = videoCardTransition"),
         )
         assertTrue(
-            source.substringAfter("entry<BiliPaiNavKey.Story>(")
-                .substringBefore("content = content")
+            NavigationEntrySource.entryArguments(source, "Story")
                 .contains("transition = fullscreenVideoCardTransition"),
         )
+    }
+
+    private companion object {
+        const val ENTRY_PROVIDER =
+            "app/src/main/java/com/android/purebilibili/navigation3/BiliPaiNavEntryProvider.kt"
     }
 }

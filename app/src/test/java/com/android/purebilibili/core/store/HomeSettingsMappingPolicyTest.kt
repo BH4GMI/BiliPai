@@ -71,7 +71,11 @@ class HomeSettingsMappingPolicyTest {
         assertEquals(LiquidGlassStyle.SUKISU, result.liquidGlassStyle)
         assertEquals(LiquidGlassMode.BALANCED, result.liquidGlassMode)
         assertEquals(0.52f, result.liquidGlassStrength)
-        assertEquals(0.5f, result.liquidGlassProgress)
+        // v2 连续值缺省时由 legacy 材质回推（BALANCED@0.52），期望与产品同源。
+        assertEquals(
+            resolveLegacyLiquidGlassProgress(LiquidGlassMode.BALANCED, 0.52f),
+            result.liquidGlassProgress
+        )
         assertEquals(LiquidGlassReadabilityMode.STABLE, result.liquidGlassReadabilityMode)
         assertEquals(LiquidGlassAdvancedPreset.BALANCED, result.liquidGlassAdvancedSettings.preset)
         assertEquals(0.62f, result.liquidGlassAdvancedSettings.contentReadability)
@@ -92,7 +96,8 @@ class HomeSettingsMappingPolicyTest {
         assertFalse(result.lowQualityHomeCoverInDataSaver)
         assertFalse(result.showHomeUpBadges)
         assertFalse(result.showHomeUpAvatars)
-        assertTrue(result.showHomePublishTime)
+        // R04：首页卡片默认不显示发布日期。
+        assertFalse(result.showHomePublishTime)
         assertFalse(result.easterEggEnabled)
         assertFalse(result.crashTrackingConsentShown)
     }
@@ -197,11 +202,20 @@ class HomeSettingsMappingPolicyTest {
         assertEquals(BottomBarSearchAutoExpandMode.DISABLED, result.bottomBarSearchAutoExpandMode)
         assertEquals(BottomBarSearchLayoutMode.HOME_AND_SEARCH, result.bottomBarSearchLayoutMode)
         assertTrue(result.androidNativeLiquidGlassEnabled)
-        assertFalse(result.isLiquidGlassEnabled)
+        // isLiquidGlassEnabled 现在表示「原生玻璃的页面与通用控件场景是否开启」。
+        assertTrue(
+            result.isGlassSceneEnabled(
+                com.android.purebilibili.core.ui.AppLiquidGlassScene.OTHER_COMPONENTS
+            )
+        )
         assertEquals(LiquidGlassStyle.IOS26, result.liquidGlassStyle)
         assertEquals(LiquidGlassMode.CLEAR, result.liquidGlassMode)
         assertEquals(0.42f, result.liquidGlassStrength)
-        assertEquals(0.5f, result.liquidGlassProgress)
+        // 未保存 v2 连续值时由 legacy CLEAR@0.42 回推。
+        assertEquals(
+            resolveLegacyLiquidGlassProgress(LiquidGlassMode.CLEAR, 0.42f),
+            result.liquidGlassProgress
+        )
         assertEquals(LiquidGlassReadabilityMode.ADAPTIVE, result.liquidGlassReadabilityMode)
         assertEquals(LiquidGlassAdvancedPreset.CUSTOM, result.liquidGlassAdvancedSettings.preset)
         assertEquals(0.84f, result.liquidGlassAdvancedSettings.contentReadability)
@@ -425,6 +439,30 @@ class HomeSettingsMappingPolicyTest {
     }
 
     @Test
+    fun disabledLegacyAndroidNativeTopTabLiquidGlassKey_staysOffAfterUpgrade() {
+        // 回归：升级后旧键被忽略会让已关闭玻璃的用户被新的默认值重新打开。
+        val prefs = mutablePreferencesOf(
+            booleanPreferencesKey("android_native_top_tab_liquid_glass_enabled") to false
+        )
+
+        val result = mapHomeSettingsFromPreferences(prefs)
+
+        assertFalse(result.androidNativeLiquidGlassEnabled)
+    }
+
+    @Test
+    fun explicitNewAndroidNativeToggle_winsOverRetainedLegacyKey() {
+        val prefs = mutablePreferencesOf(
+            booleanPreferencesKey("android_native_liquid_glass_enabled") to true,
+            booleanPreferencesKey("android_native_top_tab_liquid_glass_enabled") to false,
+        )
+
+        val result = mapHomeSettingsFromPreferences(prefs)
+
+        assertTrue(result.androidNativeLiquidGlassEnabled)
+    }
+
+    @Test
     fun explicitHeaderBlurMode_overridesLegacyBoolean() {
         val prefs = mutablePreferencesOf(
             booleanPreferencesKey("header_blur_enabled") to false,
@@ -476,7 +514,10 @@ class HomeSettingsMappingPolicyTest {
 
         val result = mapHomeSettingsFromPreferences(prefs)
 
-        assertEquals(0.5f, result.liquidGlassProgress)
+        assertEquals(
+            resolveLegacyLiquidGlassProgress(LiquidGlassMode.BALANCED, 0.52f),
+            result.liquidGlassProgress
+        )
     }
 
     @Test
@@ -502,7 +543,8 @@ class HomeSettingsMappingPolicyTest {
 
         assertFalse(result.isTopBarLiquidGlassEnabled)
         assertTrue(result.isBottomBarLiquidGlassEnabled)
-        assertTrue(result.isLiquidGlassEnabled)
+        // 旧共享开关只回填底栏；isLiquidGlassEnabled 跟随原生玻璃总开关，默认关闭。
+        assertFalse(result.isLiquidGlassEnabled)
     }
 
     @Test

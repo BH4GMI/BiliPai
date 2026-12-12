@@ -9,7 +9,14 @@ import com.android.purebilibili.danmaku.engine.DANMAKU_LAYER_REVERSE
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+// resolveRenderConfig 会解析 android.graphics.Typeface，纯 JVM 下 android 桩会抛 NPE；
+// 用 Robolectric（与视频模块其它 JVM 测试一致）提供真实的 Typeface/Build 行为。
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], manifest = Config.NONE)
 class DanmakuConfigPolicyTest {
 
     @Test

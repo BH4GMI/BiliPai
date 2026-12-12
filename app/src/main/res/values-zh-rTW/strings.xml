@@ -107,6 +107,10 @@
     <string name="app_language_traditional_chinese_short">繁體</string>
     <string name="app_language_english">English</string>
     <string name="app_language_english_short">EN</string>
+    <string name="search_suggest_fill_query">填入搜尋框</string>
+    <string name="search_suggest_rating">%1$.1f分</string>
+    <string name="search_correction_original">仍要搜尋「%1$s」</string>
+    <string name="search_related_queries">相關搜尋</string>
     <string name="search_history_title">歷史記錄</string>
     <string name="space_title">空間</string>
     <string name="space_block_user">封鎖 UP 主</string>
@@ -892,8 +896,12 @@
     <string name="appearance_icon_style_summary">柔和或鮮明的多色、主題色容器、單色線性；所有設定入口統一切換</string>
     <string name="appearance_settings_icon_glyphs_title">設定圖示字形</string>
     <string name="appearance_settings_icon_glyphs_summary">選擇設定頁面使用的圖示輪廓</string>
-    <string name="appearance_settings_icon_glyphs_phosphor">Phosphor</string>
+    <string name="appearance_settings_icon_glyphs_phosphor">Phosphor（僅設定頁）</string>
+    <string name="appearance_settings_icon_glyphs_phosphor_desc">設定頁使用 Phosphor，其餘頁面跟隨目前主題</string>
+    <string name="appearance_settings_icon_glyphs_phosphor_global">Phosphor（全域）</string>
+    <string name="appearance_settings_icon_glyphs_phosphor_global_desc">設定頁與應用程式通用圖示統一使用 Phosphor 輪廓</string>
     <string name="appearance_settings_icon_glyphs_original">原版</string>
+    <string name="appearance_settings_icon_glyphs_original_desc">全應用程式沿用目前主題的原生圖示輪廓</string>
     <string name="appearance_single_choice_title">單選選單樣式</string>
     <string name="appearance_single_choice_summary">從項目旁展開，或置中彈出</string>
     <string name="appearance_hide_global_status_bar_title">隱藏系統狀態列</string>
@@ -1603,6 +1611,12 @@
     <string name="network_proxy_global_hint">作用於應用程式內的網路請求（API、登入、RSS、圖片等）。影片播放預設直連，可按需開啟同步代理。</string>
     <string name="network_proxy_media_title">全域代理時同步代理影片串流</string>
     <string name="network_proxy_media_summary">預設關閉以節省代理流量；分流模式下只要網域規則命中媒體網域會自動走代理</string>
+    <string name="playback_network_doh_title">應用程式內 DoH 解析</string>
+    <string name="playback_network_doh_system_subtitle">跟隨系統 DNS 與私人 DNS（命中代理的網域自動避讓）</string>
+    <string name="playback_network_doh_custom_url_title">自訂 DoH 位址</string>
+    <string name="playback_network_doh_custom_url_hint">填寫相容 RFC 8484 的 HTTPS 位址（如 https://dns.quad9.net/dns-query）</string>
+    <string name="playback_network_doh_custom_empty_subtitle">尚未填寫自訂 DoH 位址，目前回退系統 DNS</string>
+    <string name="playback_network_doh_active_subtitle_fmt">已啟用 %1$s，命中代理與本地位址自動避讓</string>
     <string name="playback_network_hub_title">網路與線路</string>
     <string name="playback_network_hub_subtitle">播放線路測速、按需併發加速、抗波動緩衝、直播 CDN 與應用程式代理</string>
     <string name="playback_network_section_routing">播放線路與測速</string>

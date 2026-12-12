@@ -8,7 +8,6 @@ import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import com.android.purebilibili.feature.settings.AppThemeMode
 import com.android.purebilibili.feature.settings.Md3ColorSource
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
@@ -16,6 +15,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import com.android.purebilibili.core.theme.iOSSystemGray6
+import com.android.purebilibili.testutil.SourceTextAssertions
 
 class ThemeDynamicColorPolicyTest {
 
@@ -138,12 +138,15 @@ class ThemeDynamicColorPolicyTest {
 
     @Test
     fun `wallpaper changes refresh AndroidX dynamic schemes immediately and on resume`() {
-        val source = File(
+        // 路径必须相对仓库根解析：Gradle 测试工作目录是 app/，直接写 "app/src/..." 会找不到文件。
+        val source = SourceTextAssertions.read(
             "app/src/main/java/com/android/purebilibili/core/theme/Theme.kt"
-        ).readText()
-        val observer = source
-            .substringAfter("private fun rememberSystemWallpaperRefreshToken(")
-            .substringBefore("private const val SYSTEM_WALLPAPER_PALETTE_SETTLE_DELAY_MS")
+        )
+        val observer = SourceTextAssertions.slice(
+            source = source,
+            startMarker = "private fun rememberSystemWallpaperRefreshToken(",
+            endMarker = "private const val SYSTEM_WALLPAPER_PALETTE_SETTLE_DELAY_MS",
+        )
 
         assertTrue(observer.contains("WallpaperManager.OnColorsChangedListener"))
         assertTrue(observer.contains("Intent.ACTION_WALLPAPER_CHANGED"))
@@ -407,8 +410,10 @@ class ThemeDynamicColorPolicyTest {
         )
 
         // 原始种子色不再强塞进 primary(避免亮色种子产生黑 onPrimary),
-        // 品牌一致性由 surfaceTint 承载,控制色使用 HCT 映射后的可读角色。
-        assertEquals(selectedThemeColor, scheme.surfaceTint)
+        // 品牌一致性由 materialkolor 调和的 surfaceTint 承载；产品已刻意不再把原始
+        // 种子 hex 盖进 surfaceTint（见 Theme.kt createBiliPaiStyleColorScheme 注释），
+        // 因此这里断言「不是原始种子」。
+        assertNotEquals(selectedThemeColor, scheme.surfaceTint)
         assertTrue(calculateContrastRatio(scheme.onPrimary, scheme.primary) >= 4.5f)
         assertTrue(calculateContrastRatio(scheme.primary, scheme.surface) >= 3f)
     }

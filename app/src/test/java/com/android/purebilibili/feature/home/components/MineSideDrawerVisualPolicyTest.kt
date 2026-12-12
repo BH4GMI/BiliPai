@@ -18,8 +18,9 @@ class MineSideDrawerVisualPolicyTest {
         val homeSource = File("src/main/java/com/android/purebilibili/feature/home/HomeScreen.kt")
             .readText()
 
-        assertTrue(drawerSource.contains("Modifier.biliPaiFloatingDockShell("))
-        assertTrue(drawerSource.contains("liquidGlassTuning = liquidGlassTuning"))
+        // 抽屉玻璃壳统一走 appGlassDrawerSurface，并把首页的 tuned 参数直接传入。
+        assertTrue(drawerSource.contains("Modifier.appGlassDrawerSurface("))
+        assertTrue(drawerSource.contains("tuning = liquidGlassTuning"))
         assertTrue(homeSource.contains("miuixBackdrop = readyHomeMiuixBackdrop"))
         assertTrue(homeSource.contains("homeSettings.liquidGlassProgress"))
         assertTrue(homeSource.contains("homeSettings.liquidGlassAdvancedSettings"))
@@ -33,7 +34,8 @@ class MineSideDrawerVisualPolicyTest {
         ).readText()
 
         assertTrue(drawerSource.contains("AppShapes.endRounded(layoutPolicy.drawerEdgeRadiusDp.dp)"))
-        assertTrue(drawerSource.contains("AppShapes.borderedContainer(ContainerLevel.Card)"))
+        // 分组面与玻璃/模糊路径共用同一个语义 shape（drawerShape），不再各写裸圆角。
+        assertTrue(drawerSource.split("shape = drawerShape").size - 1 >= 2)
         assertTrue(!drawerSource.contains("RoundedCornerShape("))
     }
 

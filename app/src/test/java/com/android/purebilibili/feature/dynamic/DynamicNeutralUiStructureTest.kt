@@ -37,17 +37,24 @@ class DynamicNeutralUiStructureTest {
     fun `dynamic overlays use neutral dialog and sheet entry points`() {
         val cardSource = File(sourceRoot, "components/DynamicCard.kt").readText()
         val commentSource = File(sourceRoot, "components/DynamicCommentSheet.kt").readText()
+        val commentInputHostSource = File(sourceRoot, "components/DynamicCommentInputHost.kt").readText()
+        val commentInputDialogSource = File(
+            "src/main/java/com/android/purebilibili/feature/video/ui/components/CommentInputDialog.kt"
+        ).readText()
 
         assertTrue(cardSource.contains("AppAlertDialog("))
         assertFalse(Regex("(?m)^\\s*AlertDialog\\(").containsMatchIn(cardSource))
         assertTrue(commentSource.contains("AppModalBottomSheet("))
         assertFalse(commentSource.contains("IOSModalBottomSheet("))
-        assertTrue(commentSource.contains("AppTextField("))
-        assertTrue(commentSource.contains("val commentFieldContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh"))
-        assertTrue(commentSource.contains("focusedContainerColor = commentFieldContainerColor"))
-        assertTrue(commentSource.contains("focusedBorderColor = Color.Transparent"))
-        assertTrue(commentSource.contains("shape = AppShapes.container(ContainerLevel.Pill)"))
-        assertFalse(commentSource.contains("shape = AppShapes.container(ContainerLevel.Sheet)"))
+        // 评论输入已抽成独立宿主：sheet 只保留入口条，真正的输入走统一的 CommentInputDialog。
+        assertTrue(commentSource.contains("DynamicCommentEntryBar("))
+        assertTrue(commentSource.contains("DynamicCommentInputHost("))
+        assertTrue(commentInputHostSource.contains("CommentInputDialog("))
+        // 输入容器与圆角仍由中性设计令牌决定，不按厂商分支。
+        assertTrue(commentInputDialogSource.contains("AppPopupSurfaceType.SHEET"))
+        assertTrue(commentInputDialogSource.contains("CommentEmoteTextField("))
+        assertTrue(commentInputDialogSource.contains("shape = AppShapes.container(ContainerLevel.Sheet)"))
+        assertTrue(commentInputDialogSource.contains("AppShapes.container(ContainerLevel.Chip)"))
     }
 
     @Test
@@ -64,10 +71,13 @@ class DynamicNeutralUiStructureTest {
         val actionSource = File(sourceRoot, "components/ActionButton.kt").readText()
         val cardSource = File(sourceRoot, "components/DynamicCard.kt").readText()
 
-        assertTrue(actionSource.contains("rememberAppShareIcon()"))
-        assertTrue(actionSource.contains("Icons.Outlined.ChatBubbleOutline"))
+        // 分享/评论图标由组件内部解析语义图标（不要求调用方传入），点赞使用应用统一图标。
+        assertTrue(actionSource.contains("Icons.Outlined.IosShare"))
+        assertTrue(actionSource.contains("ImageVector.vectorResource(R.drawable.ic_dynamic_comment_bubble_24)"))
         assertTrue(actionSource.contains("rememberAppLikeIcon()"))
         assertTrue(actionSource.contains("rememberAppLikeFilledIcon()"))
+        assertTrue(cardSource.contains("rememberAppShareIcon()"))
+        assertTrue(cardSource.contains("rememberAppCommentIcon()"))
         assertFalse(cardSource.contains("icon = io.github.alexzhirkevich.cupertino"))
     }
 
@@ -78,7 +88,9 @@ class DynamicNeutralUiStructureTest {
         assertTrue(actionSource.contains("insideMargin = PaddingValues("))
         assertTrue(actionSource.contains("horizontal = AppSpacingTokens.Small"))
         assertTrue(actionSource.contains("useFilledShell = !isComment && LocalAppUiStyle.current != AppUiStyle.MATERIAL3"))
-        assertTrue(actionSource.contains("if (isForward && LocalAppUiStyle.current == AppUiStyle.MIUIX)"))
+        // 原生壳分支按风格切换（Miuix / Material3 各一条），不再附带转发语义条件。
+        assertTrue(actionSource.contains("if (LocalAppUiStyle.current == AppUiStyle.MIUIX)"))
+        assertTrue(actionSource.contains("if (LocalAppUiStyle.current == AppUiStyle.MATERIAL3)"))
         assertFalse(actionSource.contains("FilledTonalButton("))
         assertFalse(actionSource.contains("shape = AppShapes.container(ContainerLevel.Card)"))
     }

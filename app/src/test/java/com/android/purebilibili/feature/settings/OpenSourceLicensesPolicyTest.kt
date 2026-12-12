@@ -57,7 +57,8 @@ class OpenSourceLicensesPolicyTest {
             java.io.File("src/main/java/com/android/purebilibili/feature/settings/screen/OpenSourceLicensesScreen.kt")
         ).first { it.exists() }.readText()
 
-        assertTrue(source.contains("可能不包含全部传递依赖或完整法律清单"))
-        assertTrue(source.contains("AppContentColors.accent()"))
+        // 文案已移入资源，断言语义 id 而非整行源码文本。
+        assertTrue(source.contains("R.string.w8s_oss_disclaimer"))
+        assertTrue(source.contains("AppContentColors.link()"))
     }
 }

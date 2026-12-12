@@ -9,6 +9,8 @@ import com.android.purebilibili.core.paging.ForwardPagingSession
 import com.android.purebilibili.feature.video.viewmodel.mergeSentSubReplies
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.android.purebilibili.core.store.ContentFilterRules
+import com.android.purebilibili.core.store.ContentFilterSnapshot
 import com.android.purebilibili.core.store.TokenManager
 import com.android.purebilibili.data.model.CommentFraudStatus
 import com.android.purebilibili.data.repository.CommentFraudRepository
@@ -33,12 +35,16 @@ import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toPersistentSet
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import com.android.purebilibili.R
@@ -51,9 +57,18 @@ data class CommentDetailFraudResult(
     val status: CommentFraudStatus
 )
 
-class CommentDetailViewModel : ViewModel() {
+class CommentDetailViewModel internal constructor(
+    private val filterRules: Flow<ContentFilterSnapshot?>,
+    private val filterDispatcher: CoroutineDispatcher,
+) : ViewModel() {
+    /** 无参构造供 ViewModelProvider 反射使用（注入路径只给单测）。 */
+    constructor() : this(
+        filterRules = ContentFilterRules.current.filterNotNull(),
+        filterDispatcher = Dispatchers.Default,
+    )
+
     private val _subReplyState = MutableStateFlow(SubReplyUiState())
-    val subReplyState = _subReplyState.filteredSubReplies(viewModelScope)
+    val subReplyState = _subReplyState.filteredSubReplies(viewModelScope, filterRules, filterDispatcher)
 
     private val _likedComments = MutableStateFlow<ImmutableSet<Long>>(persistentSetOf())
     val likedComments = _likedComments.asStateFlow()

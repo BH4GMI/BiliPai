@@ -66,6 +66,11 @@ class PlaybackPreferencesSettingsTest {
         ))
         assertEquals(SettingsManager.MiniPlayerMode.OFF, settings.miniPlayerMode)
         assertEquals(SettingsManager.MusicPlayerUiStyle.ALBUM, settings.musicPlayerUiStyle)
-        assertEquals(SettingsManager.MusicLyricsUiStyle.ARC, settings.musicLyricsUiStyle)
+        // 缺省值（未保存）是 ARC；非法已保存值按 fromValue 的回退契约落到 CLASSIC。
+        assertEquals(SettingsManager.MusicLyricsUiStyle.CLASSIC, settings.musicLyricsUiStyle)
+        assertEquals(
+            SettingsManager.MusicLyricsUiStyle.ARC,
+            SettingsManager.MusicLyricsUiStyle.fromValue(SettingsManager.MusicLyricsUiStyle.ARC.value),
+        )
     }
 }

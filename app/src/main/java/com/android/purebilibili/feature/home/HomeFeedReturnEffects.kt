@@ -43,7 +43,14 @@ internal fun HomeFeedReturnEffects(
         }
     }
 
-    LaunchedEffect(isTopLevelActive, pagerCoordinator.hasSynced, state.pendingAnchor, useRegularHomeGrid) {
+    LaunchedEffect(
+        isTopLevelActive,
+        pagerCoordinator.hasSynced,
+        state.requestGeneration,
+        state.pendingAnchor,
+        useRegularHomeGrid,
+    ) {
+        val generation = state.requestGeneration
         val anchor = state.pendingAnchor
         if (
             !shouldRestoreHomeFeedScrollAnchor(
@@ -57,13 +64,14 @@ internal fun HomeFeedReturnEffects(
         val restoreAnchor = requireNotNull(anchor)
         // 等 Pager snap / 底栏 padding 落定后再校正，避免用过渡中的中间布局写回错误 offset。
         yield()
+        if (state.requestGeneration != generation) return@LaunchedEffect
         if (state.pendingAnchor !== restoreAnchor) return@LaunchedEffect
         val gridState = if (restoreAnchor.category == HomeCategory.POPULAR) {
             popularGridStates[restoreAnchor.popularSubCategory]
         } else {
             gridStates[restoreAnchor.category]
         } ?: run {
-            state.consumeAnchor(restoreAnchor)
+            state.consumeAnchor(restoreAnchor, generation)
             return@LaunchedEffect
         }
         val restorePlan = resolveHomeFeedScrollRestorePlan(
@@ -79,12 +87,13 @@ internal fun HomeFeedReturnEffects(
                 restoreAnchor.firstVisibleItemScrollOffset
             )
         }
+        if (state.requestGeneration != generation) return@LaunchedEffect
         if (state.pendingAnchor !== restoreAnchor) return@LaunchedEffect
         if (restorePlan.restoreHeader) {
             headerScrollState.setOffsetImmediately(restoreAnchor.headerOffsetPx)
             // 搜索行与顶栏恢复同一折叠位置，避免返回后出现「标签收起、搜索仍展开」的错位。
             headerScrollState.setSearchOffsetImmediately(restoreAnchor.headerOffsetPx)
         }
-        state.consumeAnchor(restoreAnchor)
+        state.consumeAnchor(restoreAnchor, generation)
     }
 }

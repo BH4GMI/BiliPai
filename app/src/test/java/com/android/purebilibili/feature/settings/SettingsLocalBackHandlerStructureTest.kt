@@ -15,8 +15,10 @@ class SettingsLocalBackHandlerStructureTest {
 
         assertTrue(source.contains("NavigationBackHandler("))
         assertTrue(source.contains("rememberNavigationEventState(NavigationEventInfo.None)"))
-        assertTrue(source.contains("LocalPredictiveBackGestureEnabled.current"))
-        assertTrue(source.contains("reportPredictiveProgress = predictiveBackGestureEnabled"))
+        assertTrue(source.contains("isBackEnabled = enabled"))
+        // 跟手预览由全局预测性返回开关统一判定，局部返回不再自行读取开关。
+        assertFalse(source.contains("LocalPredictiveBackGestureEnabled.current"))
+        assertFalse(source.contains("reportPredictiveProgress"))
     }
 
     @Test

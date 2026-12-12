@@ -9,6 +9,7 @@ import com.android.purebilibili.core.ui.adaptive.adaptiveExternalTextDragSource
 import com.android.purebilibili.core.ui.adaptive.buildVideoDragShareText
 import com.android.purebilibili.core.ui.components.VideoStatusBadges
 import com.android.purebilibili.core.ui.components.wallpaperAwareMediaCardBackground
+import com.android.purebilibili.core.ui.AppChromeSizeTokens
 import com.android.purebilibili.core.ui.AppContentColors
 
 import coil3.request.crossfade
@@ -526,9 +527,10 @@ internal fun HomeStyleSingleColumnVideoCard(
             }
             onMoreClick != null -> {
                 {
+                    // 29dp 只描述视觉尺寸；触控目标按 48dp 约定外扩，避免小图标点不中。
                     Box(
                         modifier = Modifier
-                            .size(29.dp)
+                            .size(AppChromeSizeTokens.MinimumTouchTarget)
                             .clip(CircleShape)
                             .let { mod ->
                                 val moreActionsDesc = stringResource(R.string.w8h_more_actions)
@@ -543,12 +545,19 @@ internal fun HomeStyleSingleColumnVideoCard(
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        AppIcon(
-                            imageVector = Icons.Outlined.MoreVert,
-                            contentDescription = null,
-                            tint = AppContentColors.secondaryText(),
-                            modifier = Modifier.size(17.dp),
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(29.dp)
+                                .clip(CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AppIcon(
+                                imageVector = Icons.Outlined.MoreVert,
+                                contentDescription = null,
+                                tint = AppContentColors.secondaryText(),
+                                modifier = Modifier.size(17.dp),
+                            )
+                        }
                     }
                 }
             }

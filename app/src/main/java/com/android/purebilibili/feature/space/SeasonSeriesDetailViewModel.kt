@@ -34,6 +34,26 @@ import com.android.purebilibili.core.store.usesIndependentCollectionGrid
 
 class SeasonSeriesDetailViewModel(application: Application) : BaseListViewModel(application, "") {
 
+    // Loading and error events can publish fresh snapshots of the same page objects.
+    private class PresentedPages(
+        private val pages: List<CollectionDetailPageChunk>,
+        favoriteDetail: Boolean,
+    ) {
+        val pageCount = pages.size
+        val items = pages.flatMap { it.page.items }
+        val expectedCount = if (favoriteDetail) {
+            pages.lastOrNull { it.page.info != null }?.page?.info?.media_count
+        } else null
+        val invalidCount = if (favoriteDetail) pages.sumOf { it.page.invalidCount } else 0
+
+        fun matches(next: List<CollectionDetailPageChunk>): Boolean =
+            pages.size == next.size && pages.indices.all { index ->
+                val old = pages[index]
+                val current = next[index]
+                old.number == current.number && old.page === current.page
+            }
+    }
+
     private val spaceApi = NetworkModule.spaceApi
     
     // Parameters
@@ -118,7 +138,7 @@ class SeasonSeriesDetailViewModel(application: Application) : BaseListViewModel(
         val oldestFirst = ordinaryFavorite && favoriteSort == FavoriteDetailSortOrder.OLDEST_FIRST
         val randomBrowse = ordinaryFavorite && favoriteSort == FavoriteDetailSortOrder.RANDOM
         _uiState.update { it.copy(isLoading = showLoading || it.items.isEmpty(), error = null, loadMoreError = null) }
-        var appliedPages = 0
+        var presented: PresentedPages? = null
         lateinit var session: ForwardPagingSession<CollectionDetailPageKey, CollectionDetailPageChunk>
         session = ForwardPagingSession(
             config = PagingConfig(pageSize = 1, initialLoadSize = 1, prefetchDistance = 1, enablePlaceholders = false),
@@ -213,13 +233,16 @@ class SeasonSeriesDetailViewModel(application: Application) : BaseListViewModel(
                     val refreshError = (states.refresh as? LoadState.Error)?.error
                     val appendError = (states.append as? LoadState.Error)?.error
                     val ready = states.refresh is LoadState.NotLoading && pages.isNotEmpty()
-                    if (ready && pages.size > appliedPages && ordinaryFavorite) {
+                    if (ready && pages.size > (presented?.pageCount ?: 0) && ordinaryFavorite) {
                         pages.lastOrNull()?.page?.info?.let(::updateFavoriteResourceInfo)
                     }
-                    val readyItems = if (ready) pages.flatMap { it.page.items } else null
+                    val content = if (ready) {
+                        presented?.takeIf { it.matches(pages) }
+                            ?: PresentedPages(pages, favoriteDetail).also { presented = it }
+                    } else null
                     _uiState.update { current ->
                         current.copy(
-                            items = readyItems ?: current.items,
+                            items = content?.items ?: current.items,
                             isLoading = states.refresh is LoadState.Loading && (showLoading || current.items.isEmpty()),
                             error = refreshError?.let { error ->
                                 if (favoriteDetail) resolveFavoriteErrorMessage(error)
@@ -234,22 +257,19 @@ class SeasonSeriesDetailViewModel(application: Application) : BaseListViewModel(
                     _isLoadingMoreState.value = states.append is LoadState.Loading
                     val hasMore = !states.append.endOfPaginationReached
                     _hasMoreState.value = hasMore
-                    if (ready && favoriteDetail && readyItems != null) {
+                    if (favoriteDetail && content != null) {
                         val last = pages.last()
-                        val serverExpectedCount = pages.lastOrNull { it.page.info != null }?.page?.info?.media_count
-                        val invalidTotal = pages.sumOf { it.page.invalidCount }
                         _favoriteDetailProgressState.update { prev ->
                             FavoriteDetailProgressState(
-                                loadedCount = readyItems.size,
-                                expectedCount = serverExpectedCount ?: prev.expectedCount,
+                                loadedCount = content.items.size,
+                                expectedCount = content.expectedCount ?: prev.expectedCount,
                                 currentPage = last.number,
                                 lastAddedCount = last.page.items.size,
-                                invalidCount = invalidTotal,
+                                invalidCount = content.invalidCount,
                                 hasMore = hasMore,
                             )
                         }
                     }
-                    if (ready) appliedPages = pages.size
                 }
             }
         )

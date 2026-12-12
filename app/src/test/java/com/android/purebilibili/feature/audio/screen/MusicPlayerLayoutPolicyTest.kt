@@ -77,13 +77,13 @@ class MusicPlayerLayoutPolicyTest {
     fun `chrome keeps artwork backdrop when liquid refraction is disabled`() {
         val md3 = resolveMusicPlayerChromeSpec(AppUiStyle.MATERIAL3, glassEnabled = false)
         assertEquals(18, md3.horizontalPaddingDp)
-        assertEquals(80, md3.playButtonSizeDp)
+        assertEquals(76, md3.playButtonSizeDp)
         assertTrue(md3.usePaletteImmersiveBackdrop)
         assertTrue(md3.coverShapeIsCircle)
 
         val miuix = resolveMusicPlayerChromeSpec(AppUiStyle.MIUIX, glassEnabled = false)
         assertEquals(16, miuix.horizontalPaddingDp)
-        assertEquals(72, miuix.playButtonSizeDp)
+        assertEquals(68, miuix.playButtonSizeDp)
         assertTrue(miuix.usePaletteImmersiveBackdrop)
 
         val glass = resolveMusicPlayerChromeSpec(AppUiStyle.MATERIAL3, glassEnabled = true)

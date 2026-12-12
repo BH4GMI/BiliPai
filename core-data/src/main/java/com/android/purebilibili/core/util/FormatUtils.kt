@@ -18,10 +18,19 @@ object FormatUtils {
      */
     fun formatStat(count: Long): String {
         return when {
-            count >= 100000000 -> String.format("%.1f亿", count / 100000000.0)
-            count >= 10000 -> String.format("%.1f万", count / 10000.0)
+            count >= 99_900_000_000L -> "999亿+"
+            count >= 100_000_000L -> formatStatUnit(count / 100_000_000.0, "亿")
+            count >= 10_000L -> formatStatUnit(count / 10_000.0, "万")
             else -> count.toString()
         }
+    }
+
+    /** B 站风格：保留一位小数，但整数不再显示多余的 `.0`（10000 -> 1万）。 */
+    private fun formatStatUnit(value: Double, unit: String): String {
+        val text = String.format(Locale.ROOT, "%.1f", value)
+            .trimEnd('0')
+            .trimEnd('.')
+        return text + unit
     }
 
     /**

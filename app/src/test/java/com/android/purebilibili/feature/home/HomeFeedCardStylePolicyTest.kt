@@ -18,9 +18,10 @@ class HomeFeedCardStylePolicyTest {
 
         assertEquals(HOME_FEED_FULL_COVER_ASPECT_RATIO, layout.coverAspectRatio, 0.0001f)
         assertEquals(16f / 9f, resolveHomeFeedCoverAspectRatio(HomeFeedCardStyle.CURRENT), 0.0001f)
-        assertEquals(6, layout.outerPaddingDp)
-        assertEquals(6, layout.itemSpacingDp)
-        assertEquals(6, layout.verticalItemSpacingDp)
+        // R14：压缩首页卡片间距、放大卡片 —— 网格外边距与卡间距统一为 4dp 刻度。
+        assertEquals(4, layout.outerPaddingDp)
+        assertEquals(4, layout.itemSpacingDp)
+        assertEquals(4, layout.verticalItemSpacingDp)
         assertEquals(16, layout.storyCardHorizontalPaddingDp)
         assertEquals(false, layout.compactMetadata)
         assertEquals("16:9", HomeFeedCardStyle.CURRENT.label)
@@ -34,9 +35,10 @@ class HomeFeedCardStylePolicyTest {
 
         assertEquals(HOME_FEED_OFFICIAL_COVER_ASPECT_RATIO, layout.coverAspectRatio, 0.0001f)
         assertEquals(4f / 3f, resolveHomeFeedCoverAspectRatio(HomeFeedCardStyle.OFFICIAL), 0.0001f)
-        assertEquals(6, layout.outerPaddingDp)
-        assertEquals(6, layout.itemSpacingDp)
-        assertEquals(6, layout.verticalItemSpacingDp)
+        // R14：网格间距统一为 4dp。
+        assertEquals(4, layout.outerPaddingDp)
+        assertEquals(4, layout.itemSpacingDp)
+        assertEquals(4, layout.verticalItemSpacingDp)
         assertEquals(0, layout.storyCardHorizontalPaddingDp)
         assertEquals(true, layout.compactMetadata)
         assertEquals("4:3", HomeFeedCardStyle.OFFICIAL.label)
@@ -50,9 +52,10 @@ class HomeFeedCardStylePolicyTest {
 
         assertEquals(HOME_FEED_BILIPAI_COVER_ASPECT_RATIO, layout.coverAspectRatio, 0.0001f)
         assertEquals(16f / 10f, resolveHomeFeedCoverAspectRatio(HomeFeedCardStyle.BILIPAI), 0.0001f)
-        assertEquals(6, layout.outerPaddingDp)
-        assertEquals(6, layout.itemSpacingDp)
-        assertEquals(6, layout.verticalItemSpacingDp)
+        // R14：网格间距统一为 4dp。
+        assertEquals(4, layout.outerPaddingDp)
+        assertEquals(4, layout.itemSpacingDp)
+        assertEquals(4, layout.verticalItemSpacingDp)
         assertEquals(8, layout.storyCardHorizontalPaddingDp)
         assertEquals(true, layout.compactMetadata)
         assertEquals("16:10", HomeFeedCardStyle.BILIPAI.label)

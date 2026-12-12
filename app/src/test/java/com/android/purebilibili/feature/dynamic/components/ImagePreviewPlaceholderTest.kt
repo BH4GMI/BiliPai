@@ -26,20 +26,22 @@ class ImagePreviewPlaceholderTest {
         val cache = MemoryCache.Builder().maxSizeBytes(1024 * 1024L).build()
         val loader = ImageLoader.Builder(context).memoryCache(cache).build()
         try {
+            // 列表画质只支持 0/40/70/90/100，非法值会被归一化为 0 再回落到 HIGH_QUALITY。
             for (saver in listOf(false, true)) {
                 val sourceRequest = ImageRequest.Builder(context).data(source).memoryCacheKey(source).build()
-                    .withBiliImageQuality(dataSaver = saver, listQuality = 60)
+                    .withBiliImageQuality(dataSaver = saver, listQuality = 90)
                 val actualKey = MemoryCache.Key(source, sourceRequest.memoryCacheKeyExtras)
                 val image = Bitmap.createBitmap(160, 90, Bitmap.Config.ARGB_8888).asImage()
                 cache[actualKey] = MemoryCache.Value(image)
-                val preview = resolveImagePreviewPlaceholder(context, loader, source, saver, 60)
+                val preview = resolveImagePreviewPlaceholder(context, loader, source, saver, 90)
                 assertEquals(actualKey, preview.cacheKey)
                 assertSame(image, preview.image)
                 val decoded = requireNotNull(preview.image)
                 assertEquals(160, decoded.width)
                 assertEquals(90, decoded.height)
             }
-            assertNull(resolveImagePreviewPlaceholder(context, loader, source, false, 80).image)
+            // 另一种受支持画质是不同的缓存身份，不应命中上一画质的缓存项。
+            assertNull(resolveImagePreviewPlaceholder(context, loader, source, false, 40).image)
         } finally {
             loader.shutdown()
         }

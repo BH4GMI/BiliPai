@@ -34,12 +34,21 @@ class DynamicDeferredStartupPolicyTest {
     }
 
     @Test
-    fun restoredUpTabStillShowsUserSelectionInsteadOfTimelineLoading() {
-        val state = createDynamicStartupUiState(4)
-        val presentation = resolveDynamicPagePresentation(state, 4, null)
+    fun userSelectionFeedShowsUserLoadingInsteadOfTimelineLoading() {
+        // 动态分类只有 0..3（全部/投稿/番剧/专栏），旧的 4 号「UP/关注」tab 已由作者选择流取代：
+        // 选中作者后页面读取 userIsLoading，不再展示时间线 loading。
+        for (selectedTab in listOf(0, 1, 3)) {
+            val state = createDynamicStartupUiState(selectedTab)
+            val presentation = resolveDynamicPagePresentation(state, selectedTab, selectedUserId = 42L)
 
-        assertFalse(presentation.isSelectedUserFeed)
-        assertFalse(presentation.isLoading)
+            assertTrue(presentation.isSelectedUserFeed, "tab $selectedTab should use the author feed")
+            assertFalse(presentation.isLoading, "tab $selectedTab must not show timeline loading")
+            assertTrue(state.isLoading, "timeline loading is still set until the author feed reports")
+        }
+
+        // 番剧 tab 不进入作者流，仍走时间线 presentation。
+        val pgc = resolveDynamicPagePresentation(createDynamicStartupUiState(2), 2, selectedUserId = 42L)
+        assertFalse(pgc.isSelectedUserFeed)
     }
 
     @Test

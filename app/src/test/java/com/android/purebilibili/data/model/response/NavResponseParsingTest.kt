@@ -4,6 +4,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 class NavResponseParsingTest {
 
@@ -39,6 +40,7 @@ class NavResponseParsingTest {
         assertEquals(1, data.is_senior_member)
         assertEquals(28800, data.level_info.current_min)
         assertEquals(57063, data.level_info.current_exp)
+        // FlexibleIntSerializer 把非数字占位符（"--"）降级为 0：关键契约是整包解析不失败。
         assertEquals(0, data.level_info.next_exp)
     }
 
@@ -87,8 +89,9 @@ class NavResponseParsingTest {
         )
 
         val data = assertNotNull(response.data)
-        assertEquals(0, data.level_info.current_min)
-        assertEquals(0, data.level_info.current_exp)
-        assertEquals(0, data.level_info.next_exp)
+        // 缺字段与显式 0 区分开：缺失即为 null，消费端统一 ?: 0 兜底。
+        assertNull(data.level_info.current_min)
+        assertNull(data.level_info.current_exp)
+        assertNull(data.level_info.next_exp)
     }
 }

@@ -120,3 +120,19 @@ internal data class VideoDetailNavigationActions(
     val enterPip: () -> Unit,
     val navigateToAudioMode: () -> Unit
 )
+
+/**
+ * 大屏/折叠渲染入口只读的展示设置。
+ *
+ * 收集点在 [VideoDetailTabletLayoutHost]（状态持有层），两个布局只消费不可变值：
+ * 渲染入口不再各自订阅设置流，避免每个入口各拿一份、重组边界随设置抖动。
+ */
+@Immutable
+internal data class VideoDetailLargeScreenDisplayState(
+    val secondaryDefaultTab: com.android.purebilibili.core.store.TabletSecondaryDefaultTab =
+        com.android.purebilibili.core.store.TabletSecondaryDefaultTab.RELATED,
+    val secondaryDanmakuActionsEnabled: Boolean = true,
+    val theaterModePreferred: Boolean = false,
+    val infoDefaultExpanded: Boolean = false,
+    val commentChromeScrollHideEnabled: Boolean = false,
+)

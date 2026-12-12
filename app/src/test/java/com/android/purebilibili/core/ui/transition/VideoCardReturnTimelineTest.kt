@@ -719,7 +719,8 @@ class VideoCardReturnTimelineTest {
             isReturnGestureInProgress = false,
             motionTier = MotionTier.Reduced,
         )
-        assertEquals(0.5f, reduced.alpha, 0.001f)
+        // Reduced 档不做让位窗口：正文 alpha 直接跟随景深（depth=0.1），几何保持恒等。
+        assertEquals(0.1f, reduced.alpha, 0.001f)
         assertEquals(0f, reduced.translationYDp, 0.001f)
         assertEquals(1f, reduced.scale, 0.001f)
         assertEquals(140, VideoCardTransitionVisualTimeline.REDUCED_MOTION_DURATION_MILLIS)
@@ -1016,14 +1017,34 @@ class VideoCardReturnTimelineTest {
             resolveVideoCardReturnSettleProgress(transitionProgress = 0.8f),
             0.001f,
         )
-        // 两路 settle 都进入整卡 chrome 窗口时，景深更靠后应更早让位。
-        val withDepth = resolveVideoCardLiveMorphSecondaryContentAlpha(
+        // 正文让位窗口整体后移到落位末段：起点必须与媒体/源卡 chrome 的 0.82 对齐，
+        // 因此 settle ≤ 0.82 时两路都保持完全不透明。
+        assertEquals(
+            VideoCardTransitionVisualTimeline.MEDIA_RETURN_START,
+            VIDEO_CARD_RETURN_LIVE_CONTENT_YIELD_START,
+            0.0001f,
+        )
+        val beforeWindow = resolveVideoCardLiveMorphSecondaryContentAlpha(
             transitionProgress = 0.6f,
             depthBlurProgress = 0.45f,
         )
-        val withoutDepth = resolveVideoCardLiveMorphSecondaryContentAlpha(
-            transitionProgress = 0.6f,
+        assertEquals(1f, beforeWindow, 0.001f)
+        assertEquals(
+            1f,
+            resolveVideoCardLiveMorphSecondaryContentAlpha(transitionProgress = 0.6f),
+            0.001f,
         )
+
+        // 两路 settle 都落入 0.82..0.98 窗口时，景深更靠后（settle 更大）应更早让位。
+        val withDepth = resolveVideoCardLiveMorphSecondaryContentAlpha(
+            transitionProgress = 0.1f,
+            depthBlurProgress = 0.15f,
+        )
+        val withoutDepth = resolveVideoCardLiveMorphSecondaryContentAlpha(
+            transitionProgress = 0.15f,
+        )
+        assertTrue(withDepth < 1f)
+        assertTrue(withoutDepth < 1f)
         assertTrue(withDepth < withoutDepth)
     }
 

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.android.purebilibili.core.ui.resolveCollapseScrollOffset
 import com.android.purebilibili.feature.home.policy.resolveHomeHeaderSettleTransition
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -56,13 +57,7 @@ internal class HomeHeaderScrollState(
      * 任意位置都是唯一中间态；越界后钳制在两端，不做额外判定或插值。
      */
     fun followSearchScroll(deltaPx: Float, collapseDistancePx: Float) {
-        if (collapseDistancePx <= 0f) {
-            searchOffsetPx = 0f
-            return
-        }
-        // 先归一化到合法区间再叠加，避免外部恢复出的越界值在展开方向上留下死区。
-        val currentOffsetPx = searchOffsetPx.coerceIn(-collapseDistancePx, 0f)
-        searchOffsetPx = (currentOffsetPx + deltaPx).coerceIn(-collapseDistancePx, 0f)
+        searchOffsetPx = resolveCollapseScrollOffset(searchOffsetPx, deltaPx, -collapseDistancePx.coerceAtLeast(0f))
     }
 
     private fun cancelSettle() {

@@ -20,6 +20,11 @@ data class SponsorSubmissionOutcome(
 
 /** Per-playback SponsorBlock state and explicitly requested community/local operations. */
 interface SponsorBlockSessionApi : PlayerPluginSession {
+    /** Observe a paused position without committing an automatic action. */
+    suspend fun onPausedPositionUpdate(positionMs: Long) {
+        onPositionUpdate(positionMs)
+    }
+
     fun markAsSkipped(segmentId: String): SponsorSegment?
     fun getProgressMarkers(): List<SponsorProgressMarker>
     fun getSegmentInfo(): List<SponsorProgressMarker> = getProgressMarkers()

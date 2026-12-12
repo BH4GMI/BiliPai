@@ -25,7 +25,7 @@ class ArticleInteractionPolicyTest {
         assertEquals("9999", formatArticleActionCount(9999))
         assertEquals("1万", formatArticleActionCount(10000))
         assertEquals("1.2万", formatArticleActionCount(12345))
-        assertEquals("120万", formatArticleActionCount(1_234_567))
+        assertEquals("123.5万", formatArticleActionCount(1_234_567))
         assertEquals("1亿", formatArticleActionCount(100000000))
         assertEquals("1.2亿", formatArticleActionCount(123_456_789))
         assertEquals("999亿+", formatArticleActionCount(Long.MAX_VALUE))

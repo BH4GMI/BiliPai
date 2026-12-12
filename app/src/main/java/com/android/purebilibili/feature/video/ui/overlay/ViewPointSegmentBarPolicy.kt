@@ -157,7 +157,9 @@ internal fun resolveViewPointSegmentBarLayoutMode(
             )
             totalReadableWidthPx += readablePx
             val proportionalPx = (segment.toMs - segment.fromMs).toFloat() / durationMs * effectiveWidthPx
-            if (proportionalPx < readablePx * 0.88f) {
+            // Any title narrower than its readable width is displayed truncated; two such
+            // chapters are enough to prefer the scrollable chip bar over ellipsizing titles.
+            if (proportionalPx < readablePx) {
                 truncatedCount++
             }
         }

@@ -71,7 +71,8 @@ class CardTransitionMotionConfigTest {
         val hero = resolveVideoHeroMotionSpec(duration, motionConfig = elegant)
 
         assertEquals(460, hero.enterDurationMillis)
-        assertEquals((460 * 0.86f).toInt(), hero.returnDurationMillis)
+        // 返回时长按 roundToInt 取整：460 × 0.86 = 395.6 → 396（不是截断的 395）。
+        assertEquals(396, hero.returnDurationMillis)
         assertFalse(hero.usesExplicitCurveTween)
 
         val enterMid = hero.enterSpatialSpec.transform(0.5f)

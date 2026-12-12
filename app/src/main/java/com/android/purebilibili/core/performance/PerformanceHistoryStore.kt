@@ -8,7 +8,15 @@ import com.android.purebilibili.R
 import com.android.purebilibili.core.util.localizedString
 
 /** 调用方在 IO 线程持有报告文件锁；每次采集固定一个文件，检查点只更新本次记录。 */
-internal class PerformanceHistoryStore(private val directory: File) {
+internal class PerformanceHistoryStore(
+    private val directory: File,
+    /**
+     * 文件替换契约。默认走 Android [AtomicFile]（Linux 上 rename 覆盖是原子的）。
+     * JVM 单元测试运行在无法覆盖已存在文件的宿主文件系统（如 Windows）时注入等价实现，
+     * 生产路径始终使用默认值；真实替换契约由 androidTest 覆盖。
+     */
+    private val writeFile: (File, ByteArray) -> Unit = ::writeAtomicFile,
+) {
     private val latest = File(directory, "latest.json")
     private val history = File(directory, "history")
 
@@ -24,15 +32,15 @@ internal class PerformanceHistoryStore(private val directory: File) {
             }
         }
         history.mkdirs()
-        if (bytes != null) writeAtomic(File(history, "$previousId.json"), bytes)
+        if (bytes != null) writeFile(File(history, "$previousId.json"), bytes)
     }
 
     fun writeCheckpoint(report: JSONObject) {
         ensureHistory()
         val bytes = report.toString(2).toByteArray(Charsets.UTF_8)
         val target = File(history, "${performanceHistoryId(report)}.json")
-        writeAtomic(latest, bytes)
-        writeAtomic(target, bytes)
+        writeFile(latest, bytes)
+        writeFile(target, bytes)
         val files = historyFiles()
         files.filter { it != target }.sortedBy { it.name }.take((files.size - PERFORMANCE_HISTORY_LIMIT).coerceAtLeast(0))
             .forEach { file ->
@@ -49,17 +57,18 @@ internal class PerformanceHistoryStore(private val directory: File) {
 
     private fun historyFiles(): List<File> =
         (history.listFiles() ?: throw IOException(localizedString(R.string.w17_perf_dir_unreadable, "无法读取性能历史目录"))).filter { it.extension == "json" }
+}
 
-    private fun writeAtomic(file: File, bytes: ByteArray) {
-        file.parentFile!!.mkdirs()
-        val atomic = AtomicFile(file)
-        val stream = atomic.startWrite()
-        try {
-            stream.write(bytes)
-            atomic.finishWrite(stream)
-        } catch (error: IOException) {
-            atomic.failWrite(stream)
-            throw error
-        }
+/** [AtomicFile] 的替换语义：写入临时文件后 rename 覆盖目标，失败时回滚到旧备份。 */
+private fun writeAtomicFile(file: File, bytes: ByteArray) {
+    file.parentFile!!.mkdirs()
+    val atomic = AtomicFile(file)
+    val stream = atomic.startWrite()
+    try {
+        stream.write(bytes)
+        atomic.finishWrite(stream)
+    } catch (error: IOException) {
+        atomic.failWrite(stream)
+        throw error
     }
 }

@@ -217,7 +217,9 @@ internal fun resolveSpaceVideoProgressState(
         serverProgressSec = syncedProgress?.progressSec ?: 0,
         durationSec = durationSec,
         localPositionMs = if (syncedProgress == null) localPositionMs else 0L,
-        viewAt = syncedProgress?.viewAt ?: if (localPositionMs > 0L) 1L else 0L
+        // viewAt 表示「是否存在云端历史」，不能拿本地续播伪造：伪造后将只认
+        // serverProgressSec（为 0），本地进度条和百分比都会被隐藏。
+        viewAt = syncedProgress?.viewAt ?: 0L
     )
 }
 

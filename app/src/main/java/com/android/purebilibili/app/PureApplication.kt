@@ -335,6 +335,8 @@ class PureApplication : Application(), SingletonImageLoader.Factory, ComponentCa
     )
     override fun onCreate() {
         instance = this
+        // 设置库的目录必须在任何读取之前确定，否则会绑定到首个访问者（含轻量进程）。
+        com.android.purebilibili.core.store.SettingsStorage.process.install(filesDir)
         // 让 core-data 等下层模块的日志也进同一份日志文件（它们不能反向依赖 Logger）。
         com.android.purebilibili.core.util.CoreLogger.sink = { tag, message ->
             com.android.purebilibili.core.util.Logger.d(tag, message)

@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.home.components.cards
 
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -51,13 +52,17 @@ class VideoCardCompleteContentStructureTest {
 
     @Test
     fun `grid card metadata stays complete while titles may truncate`() {
-        val source = loadSource("feature/home/components/cards/VideoCard.kt")
-        assertTrue(source.contains("metaMaxLines = Int.MAX_VALUE"))
-        assertFalse(
-            source.substringAfter("if (scrollLitePolicy.showSecondaryStatsRow)")
-                .substringBefore("VideoCardDurationPublishRow(")
-                .contains("overflow = TextOverflow.Ellipsis")
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/home/components/cards/VideoCard.kt"
         )
+        assertTrue(source.contains("metaMaxLines = Int.MAX_VALUE"))
+        // 只检查次统计行到发布日期行之间的元信息块，避免切片退化到整文件后误判标题的 Ellipsis。
+        val metadataBlock = SourceTextAssertions.slice(
+            source,
+            "if (showSecondaryStatsRow) {",
+            "VideoCardDurationPublishRow(",
+        )
+        assertFalse(metadataBlock.contains("overflow = TextOverflow.Ellipsis"))
     }
 
     private fun loadSource(relativePath: String): String {

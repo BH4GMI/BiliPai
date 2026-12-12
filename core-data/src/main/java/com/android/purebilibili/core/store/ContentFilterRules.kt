@@ -61,6 +61,14 @@ data class ContentFilterSnapshot(
         (keywords.takeIf { keywordFilteringEnabled && ContentFilterScope.DANMAKU in scopes }.orEmpty() +
             legacyDanmakuKeywords.takeIf { danmakuFilteringEnabled }.orEmpty()).distinct()
 
+    companion object {
+        /**
+         * 规则尚未装载时的直通快照：不隐藏任何内容，也不做关键字匹配。
+         * 用于展示投影在读完存储前保持"原样可见"，避免内容先消失再出现。
+         */
+        val PASSTHROUGH = ContentFilterSnapshot(hideAiReplies = false)
+    }
+
     fun blocksUser(mid: Long): Boolean = mid in blockedMids
 
     fun blocksVideo(

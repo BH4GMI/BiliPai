@@ -140,8 +140,20 @@ class VideoSharedTransitionPolicyTabletTest {
     }
 
     @Test
-    fun geometryRatioDifferentiatesLargeScreenCrossWindowTravel() {
-        val phoneRatio = resolveVideoSharedTransitionGeometryRatio(
+    fun geometryRatioGrowsWithTravelUntilThe900dpCapSaturatesAtMax() {
+        // 行程越大时长系数越高，但 900dp 以上统一撞 1.22 上限：
+        // 手机全屏详情（≈1073dp）与平板跨窗口行程（≈1841dp）都饱和，同取 1.22。
+        val shortPhoneRatio = resolveVideoSharedTransitionGeometryRatio(
+            sourceBounds = Rect(0f, 0f, 180f, 160f),
+            targetBounds = Rect(0f, 0f, 300f, 400f),
+            density = 1f,
+        )
+        val mediumPhoneRatio = resolveVideoSharedTransitionGeometryRatio(
+            sourceBounds = Rect(0f, 0f, 180f, 160f),
+            targetBounds = Rect(0f, 0f, 390f, 560f),
+            density = 1f,
+        )
+        val phoneDetailRatio = resolveVideoSharedTransitionGeometryRatio(
             sourceBounds = Rect(0f, 0f, 180f, 160f),
             targetBounds = Rect(0f, 0f, 390f, 844f),
             density = 1f,
@@ -152,8 +164,28 @@ class VideoSharedTransitionPolicyTabletTest {
             density = 1f,
         )
 
-        assertTrue(tabletRatio > phoneRatio)
+        assertTrue(shortPhoneRatio < mediumPhoneRatio)
+        assertTrue(mediumPhoneRatio < VideoHeroMotionTokens.GEOMETRY_MAX_RATIO)
+        assertEquals(VideoHeroMotionTokens.GEOMETRY_MAX_RATIO, phoneDetailRatio, 0.001f)
         assertEquals(VideoHeroMotionTokens.GEOMETRY_MAX_RATIO, tabletRatio, 0.001f)
+        assertTrue(tabletRatio >= phoneDetailRatio)
+
+        // 行程过短（含 source == target / 缺 bounds）时不允许无限缩短，
+        // 无几何信息直接恒等。
+        assertEquals(
+            VideoHeroMotionTokens.GEOMETRY_MIN_RATIO,
+            resolveVideoSharedTransitionGeometryRatio(
+                sourceBounds = Rect(0f, 0f, 180f, 160f),
+                targetBounds = Rect(0f, 0f, 180f, 160f),
+                density = 1f,
+            ),
+            0.001f,
+        )
+        assertEquals(
+            1f,
+            resolveVideoSharedTransitionGeometryRatio(null, Rect(0f, 0f, 390f, 844f)),
+            0.001f,
+        )
     }
 
     @Test

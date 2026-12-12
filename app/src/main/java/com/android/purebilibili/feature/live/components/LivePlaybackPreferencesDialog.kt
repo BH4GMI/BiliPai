@@ -16,6 +16,8 @@ import com.android.purebilibili.core.ui.components.*
 import com.android.purebilibili.core.util.NetworkUtils
 import com.android.purebilibili.feature.live.livePreferredQualityOptions
 import com.android.purebilibili.feature.live.normalizeLiveCdnHost
+import com.android.purebilibili.feature.settings.SettingsIconRole
+import com.android.purebilibili.feature.settings.rememberSettingsSemanticIcon
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.android.purebilibili.R
@@ -118,6 +120,7 @@ internal fun LivePlaybackPreferencesDialog(onDismiss: () -> Unit, onQualityChang
                     })
                 }
                 AppSwitchPreference(
+                    icon = rememberSettingsSemanticIcon(SettingsIconRole.LIVE_FAN_MEDAL),
                     title = stringResource(R.string.w12_live_auto_wear_medal_title),
                     subtitle = stringResource(R.string.w12_live_auto_wear_medal_subtitle),
                     checked = autoWearMedal,

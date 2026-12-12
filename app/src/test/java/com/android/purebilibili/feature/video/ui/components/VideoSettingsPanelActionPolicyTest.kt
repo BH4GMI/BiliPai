@@ -1,12 +1,19 @@
 package com.android.purebilibili.feature.video.ui.components
 
 import androidx.compose.ui.unit.dp
-import java.io.File
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import com.android.purebilibili.testutil.SourceTextAssertions
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
 
 class VideoSettingsPanelActionPolicyTest {
+
+    private val panelSource: String by lazy {
+        SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/ui/components/VideoSettingsPanel.kt"
+        )
+    }
 
     @Test
     fun nonGlassMiuixPanelUsesSemanticSpacingWithoutChangingLegacySpecs() {
@@ -41,21 +48,23 @@ class VideoSettingsPanelActionPolicyTest {
     }
 
     @Test
-    fun customPanelTextKeepsLegacyTypographyOutsideMiuixNonGlassMode() {
-        val source = File("src/main/java/com/android/purebilibili/feature/video/ui/components/VideoSettingsPanel.kt")
-            .readText()
-        val textFacade = source
-            .substringAfter("private enum class VideoSettingsPanelTextRole")
-            .substringBefore("internal data class VideoSettingsPanelVisualSpec")
+    fun customPanelTextMapsSemanticRolesToMaterialTypography() {
+        val textFacade = SourceTextAssertions.slice(
+            panelSource,
+            "private enum class VideoSettingsPanelTextRole",
+            "internal data class VideoSettingsPanelVisualSpec",
+        )
 
-        assertTrue(textFacade.contains("if (isMiuixNonGlassEnabled())"))
-        assertTrue(textFacade.contains("MaterialTheme.typography.titleSmall"))
-        assertTrue(textFacade.contains("MaterialTheme.typography.bodySmall"))
-        assertTrue(textFacade.contains("MaterialTheme.typography.labelMedium"))
-        assertTrue(textFacade.contains("MaterialTheme.typography.labelSmall"))
-        assertTrue(textFacade.contains("fontSize = legacyFontSize"))
-        assertEquals(1, source.windowed("fontSize =".length).count { it == "fontSize =" })
-        assertTrue(source.contains("val useMiuixNonGlassPresentation = isMiuixNonGlassEnabled()"))
+        // 每个语义角色只映射一次 Typography，样式由 MaterialTheme 统一提供。
+        assertTrue(textFacade.contains("VideoSettingsPanelTextRole.TITLE -> MaterialTheme.typography.titleSmall"))
+        assertTrue(textFacade.contains("VideoSettingsPanelTextRole.BODY -> MaterialTheme.typography.bodySmall"))
+        assertTrue(textFacade.contains("VideoSettingsPanelTextRole.OPTION -> MaterialTheme.typography.labelMedium"))
+        assertTrue(textFacade.contains("VideoSettingsPanelTextRole.DIAGNOSTIC -> MaterialTheme.typography.labelSmall"))
+        // 旧的字号覆盖已移除，但仍允许调用方传入字重。
+        assertFalse(textFacade.contains("legacyFontSize"))
+        assertTrue(textFacade.contains("legacyFontWeight: FontWeight? = null"))
+        assertTrue(textFacade.contains("style = style"))
+        assertTrue(panelSource.contains("val useMiuixNonGlassPresentation = isMiuixNonGlassEnabled()"))
     }
 
     @Test
@@ -93,25 +102,23 @@ class VideoSettingsPanelActionPolicyTest {
 
     @Test
     fun videoSettingsPanel_exposesLongPressSpeedLockSwitch() {
-        val source = File("src/main/java/com/android/purebilibili/feature/video/ui/components/VideoSettingsPanel.kt")
-            .readText()
-
-        assertTrue(source.contains("R.string.w9v_long_press_speed_lock_title"))
-        assertTrue(source.contains("R.string.w9v_long_press_speed_lock_sub"))
-        assertTrue(source.contains("setLongPressSpeedLockEnabled"))
+        assertTrue(panelSource.contains("R.string.w9v_long_press_speed_lock_title"))
+        assertTrue(panelSource.contains("R.string.w9v_long_press_speed_lock_sub"))
+        assertTrue(panelSource.contains("setLongPressSpeedLockEnabled"))
     }
 
     @Test
     fun videoSettingsPanel_usesStyleNeutralPreferenceEntrypoints() {
-        val source = File("src/main/java/com/android/purebilibili/feature/video/ui/components/VideoSettingsPanel.kt")
-            .readText()
-
-        assertTrue(source.contains("VideoSettingsSwitchRow("))
-        assertTrue(source.contains("AppSwitchPreference("))
-        assertTrue(source.contains("AppPreference("))
-        assertTrue(source.contains("rememberAppPlayerChromeProfile()"))
-        assertTrue(source.contains("title = \"弹幕设置\""))
-        assertTrue(source.contains("onDanmakuSettingsClick"))
+        assertTrue(panelSource.contains("VideoSettingsSwitchRow("))
+        assertTrue(panelSource.contains("AppSwitchPreference("))
+        assertTrue(panelSource.contains("rememberAppPlayerChromeProfile()"))
+        // 弹幕设置入口由 PlayerSettingsRow + 产品文案资源承载。
+        assertTrue(panelSource.contains("PlayerSettingsRow(DANMAKU_SETTINGS.localizedTitle())"))
+        assertTrue(panelSource.contains("onDanmakuSettingsClick"))
+        assertFalse(
+            "旧 AppPreference 入口已由 VideoSettingsSwitchRow/PlayerSettingsRow 取代",
+            panelSource.contains("AppPreference("),
+        )
+        assertFalse(panelSource.contains("title = \"弹幕设置\""))
     }
-
 }

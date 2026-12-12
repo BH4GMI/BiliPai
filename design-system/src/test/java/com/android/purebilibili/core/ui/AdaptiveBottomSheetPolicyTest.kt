@@ -106,17 +106,26 @@ class AdaptiveBottomSheetPolicyTest {
             ?: error("Cannot locate AppSheetComponents.kt from ${File(".").absolutePath}")
 
         // MD3 使用原生预测返回；居中/折叠屏 Dialog 单独绑定窗口并提供跟手反馈。
-        assertTrue(source.contains("fun ModalSheetNavigationHost("))
+        assertTrue(source.contains("fun AppModalSheetNavigationHost("))
         assertTrue(source.contains("findViewTreeNavigationEventDispatcherOwner()"))
         assertTrue(source.contains("LocalNavigationEventDispatcherOwner provides owner"))
-        assertTrue(source.contains("NavigationBackHandler("))
-        assertTrue(source.contains("ModalSheetNavigationHost("))
-        assertTrue(source.contains("shouldDismissOnBackPress = dismissOnBackPress"))
-        assertFalse(source.contains("ModalSheetNavigationHost(dismissOnBackPress, requestMaterialDismiss)"))
+        assertTrue(source.contains("AppDialogPredictiveBackHandler("))
+        assertTrue(source.contains("enabled = dismissOnBackPress"))
+        assertTrue(source.contains("onBackCompleted = onDismissRequest"))
+        assertTrue(source.contains("AppModalSheetWindowNavigationScope {"))
+        assertTrue(source.contains("AppModalSheetNavigationHost("))
+        assertTrue(source.contains("shouldDismissOnBackPress = dismissOnBackPress && !windowHandlesBack"))
+        assertFalse(source.contains("AppModalSheetNavigationHost(dismissOnBackPress, requestMaterialDismiss)"))
         assertTrue(source.contains("NavigationEventTransitionState.TRANSITIONING_BACK"))
         assertTrue(source.contains("val progress = backProgress.value"))
         assertTrue(source.contains("DialogProperties("))
         assertTrue(source.contains("dismissOnBackPress = false"))
+        // 取消不得回调关闭：宿主内 onDismissRequest 只有形参声明和 onBackCompleted 绑定两处。
+        val hostBody = source
+            .substringAfter("fun AppModalSheetNavigationHost(")
+            .substringBefore("private fun AppModalSheetWindowNavigationScope")
+        assertEquals(2, Regex("onDismissRequest").findAll(hostBody).count())
+        assertFalse(hostBody.contains("onBackCancelled"))
     }
 
     @Test

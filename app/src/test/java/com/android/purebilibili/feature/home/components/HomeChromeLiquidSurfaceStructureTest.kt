@@ -49,7 +49,7 @@ class HomeChromeLiquidSurfaceStructureTest {
         )
         assertTrue(
             "top header liquid chrome should route through the bottom-bar matched BiliPai surface",
-            topHeaderSource.contains("return@composed this.homeTopBottomBarMatchedSurface(") &&
+            topHeaderSource.contains("return this.homeTopBottomBarMatchedSurface(") &&
                 topHeaderSource.contains("liquidGlassPreset: BottomBarLiquidGlassPreset") &&
                 topHeaderSource.contains("private data class HomeTopChromeSurfaceStyle(") &&
                 topHeaderSource.contains("private fun resolveHomeTopChromeBackdropSpec(")
@@ -75,22 +75,23 @@ class HomeChromeLiquidSurfaceStructureTest {
         )
         assertTrue(
             "top tab row should only treat chrome as external when the outer surface is actually drawn",
-            topHeaderSource.contains("hasOuterChromeSurface = drawTopTabDockChrome")
+            topHeaderSource.contains("hasOuterChromeSurface = !usePlainIllustratedTopTabs && drawTopTabDockChrome")
         )
         assertTrue(
             "home header should only draw a matched dock for presentations that need an outer track",
             topHeaderSource.contains("val topTabDockChromeRenderMode = resolveHomeTopTabDockChromeRenderMode(") &&
-                topHeaderSource.contains("val topTabDockHazeState = hazeState.takeIf") &&
+                // R16：首页顶栏改为单层实色底，分类 dock 不再持有 haze 采样状态。
+                topHeaderSource.contains("val topTabDockHazeState: HazeState? = null") &&
                 topHeaderSource.contains("shouldApplyHomeTopTabDockHaze(") &&
                 topHeaderSource.contains("localTabChromeRenderMode = unifiedLocalTabChromeRenderMode") &&
                 topHeaderSource.contains("val topTabLiquidGlassEnabled =") &&
                 topHeaderSource.contains("val drawTopTabDockChrome = drawTopTabOuterChromeSurface") &&
                 topHeaderSource.contains("val useTopTabBottomBarMatchedDock = drawTopTabDockChrome") &&
                 topHeaderSource.contains("shouldHomeTopTabChromeDrawOuterShell(") &&
-                topHeaderSource.contains("useBottomBarMatchedSurface = useTopTabBottomBarMatchedDock") &&
+                topHeaderSource.contains("useBottomBarMatchedSurface = !usePlainIllustratedTopTabs && useTopTabBottomBarMatchedDock") &&
                 topHeaderSource.contains("drawMatchedShellLens = topTabLiquidGlassEnabled") &&
                 topHeaderSource.contains("matchedShellLensIntensity = resolveFloatingDockGeometryScale(") &&
-                topHeaderSource.contains("tabChromeRenderMode = if (useTopTabBottomBarMatchedDock)") &&
+                topHeaderSource.contains("tabChromeRenderMode = if (usePlainIllustratedTopTabs)") &&
                 topHeaderSource.contains("val bottomBarLiquidGlassPreset = homeSettings?.bottomBarLiquidGlassPreset") &&
                 topHeaderSource.contains("liquidGlassPreset = bottomBarLiquidGlassPreset") &&
                 topHeaderSource.contains("hazeState = topTabDockHazeState") &&
@@ -114,9 +115,9 @@ class HomeChromeLiquidSurfaceStructureTest {
                 topHeaderSource.contains("HomeTopSearchPillContent(") &&
                 topHeaderSource.contains("HomeTopUnreadBadge(")
         )
-        val searchLayerIndex = topHeaderSource.indexOf(".height(currentSearchHeight)")
-        val tabsThenSearchIndex = topHeaderSource.indexOf("if (topLayoutOrder == HomeTopLayoutOrder.TABS_THEN_SEARCH)")
-        val searchThenTabsIndex = topHeaderSource.indexOf("if (topLayoutOrder == HomeTopLayoutOrder.SEARCH_THEN_TABS)")
+        val searchLayerIndex = topHeaderSource.indexOf("if (searchRowMounted) {")
+        val tabsThenSearchIndex = topHeaderSource.indexOf("if (!hideTopTabs && topLayoutOrder == HomeTopLayoutOrder.TABS_THEN_SEARCH) {")
+        val searchThenTabsIndex = topHeaderSource.indexOf("if (!hideTopTabs && topLayoutOrder == HomeTopLayoutOrder.SEARCH_THEN_TABS) {")
         assertTrue(
             "search-first mode should render top tabs after the search layer",
             searchLayerIndex in 0 until searchThenTabsIndex &&
@@ -124,7 +125,12 @@ class HomeChromeLiquidSurfaceStructureTest {
         )
         assertTrue(
             "an independently rendered liquid dock must not inherit the collapsing search panel clip",
-            topHeaderSource.contains("if (drawUnifiedTopPanelChrome) {\n                                        Modifier.clip(unifiedPanelShape)")
+            // 统一面板材质作为兄弟层绘制（matchParentSize + homeTopChromeSurface），
+            // 不再用 Modifier.clip(unifiedPanelShape) 包裹控件子树；独立液体 dock 因此不会被裁。
+            topHeaderSource.contains("if (embedTopTabsInUnifiedPanel && drawUnifiedTopPanelChrome) {") &&
+                topHeaderSource.contains(".homeTopChromeSurface(") &&
+                !topHeaderSource.contains("Modifier.clip(unifiedPanelShape)") &&
+                !topHeaderSource.contains(".clip(unifiedPanelShape)")
         )
         assertTrue(
             "tabs-first mode should keep its explicit branch before the search layer",
@@ -133,7 +139,7 @@ class HomeChromeLiquidSurfaceStructureTest {
         assertTrue(
             "top tab row should use the lightweight native tab implementation",
             topBarSource.contains("LightweightHomeTopTabs(") &&
-                topBarSource.contains("resolveTopTabClickAction(index, selectedIndex)")
+                topBarSource.contains("resolveTopTabClickAction(index, visualSelectedIndex)")
         )
         assertFalse(
             "top tab row should not keep the old liquid dock renderer",
@@ -147,7 +153,7 @@ class HomeChromeLiquidSurfaceStructureTest {
         assertTrue(
             "top tab content should be a sibling overlay outside the clipped shell surface and allow indicator overflow",
             topTabChrome.readText().let { source ->
-                source.contains("alpha = tabContentAlphaProvider.value") &&
+                source.contains("alpha = tabContentAlphaState.value") &&
                     source.contains("clip = false") &&
                     source.contains("contentAlignment = Alignment.Center") &&
                     source.contains("content()")
@@ -156,7 +162,7 @@ class HomeChromeLiquidSurfaceStructureTest {
         assertTrue(
             "top tab indicator host should not clip drag-scale overflow past the dock",
             Regex(
-                """\.fillMaxSize\(\)\s*\n\s*\.zIndex\(1f\)\s*\n\s*\.graphicsLayer\s*\{\s*clip = false\s*\}"""
+                """\.fillMaxSize\(\)\s*\.zIndex\(1f\)\s*\.graphicsLayer\s*\{\s*clip = false\s*\}"""
             ).containsMatchIn(topBarSource)
         )
         assertTrue(
@@ -180,11 +186,7 @@ class HomeChromeLiquidSurfaceStructureTest {
         assertTrue(
             "MD3 top tab indicator should be a single moving layer tied to pager offset",
             topBarSource.contains("resolveMd3TopTabIndicatorTranslationPx(") &&
-                (
-                    topBarSource.contains("translationX = md3IndicatorTranslationXPx") ||
-                        topBarSource.contains("translationX = md3LiquidCapsuleTranslationXPx") ||
-                        topBarSource.contains("md3LiquidCapsuleTranslationXPx")
-                    )
+                topBarSource.contains("translationX = indicatorTranslationPx + panelOffsetPx")
         )
         val lightweightTopTabItemSource = topBarSource
             .substringAfter("private fun LightweightTopTabItem(")
@@ -210,9 +212,10 @@ class HomeChromeLiquidSurfaceStructureTest {
                 !topBarSource.contains("BottomBarMatchedLiquidIndicator(") &&
                 topBarSource.contains("val shouldPrimeTopTabLiquidGlassCapture =") &&
                 !topBarSource.contains("val topTabContentBackdrop = rememberLayerBackdrop()") &&
-                topBarSource.contains("val topTabMiuixContentBackdrop = rememberMiuixLayerBackdrop()") &&
+                topBarSource.contains("val topTabMiuixContentBackdrop = topTabCaptureSource?.backdrop") &&
+                topBarSource.contains("rememberChromeBackdropSource(drawContentToScreen = false)") &&
                 !topBarSource.contains("layerBackdrop(topTabContentBackdrop)") &&
-                topBarSource.contains("miuixLayerBackdrop(topTabMiuixContentBackdrop)") &&
+                topBarSource.contains(".then(topTabCaptureSource?.modifier ?: Modifier)") &&
                 topBarSource.contains("rememberMiuixCombinedBackdrop(miuixBackdrop, topTabMiuixContentBackdrop)") &&
                 topBarSource.contains("biliPaiFloatingDockCaptureSurface(") &&
                 topBarSource.contains("biliPaiFloatingDockShell(") &&
@@ -223,8 +226,11 @@ class HomeChromeLiquidSurfaceStructureTest {
                 topBarSource.contains("resolveTopTabIndicatorBackdropPolicy(") &&
                 !topBarSource.contains("topTabIndicatorDrag(") &&
                 topBarSource.contains("topTabListScrollOffsetPx") &&
-                topBarSource.contains("One shared shift for export") &&
-                topBarSource.contains("indicatorPanelOffsetPx = 0f") &&
+                topBarSource.contains("val indicatorTranslationPx by remember(") &&
+                // 顶栏只有「边距感知」的面板偏移：拖拽偏移强制 0，pager 偏移走 profile 的小比例。
+                topBarSource.contains("resolveTopTabEdgeAwarePanelOffsetPx(") &&
+                topBarSource.contains("dragPanelOffsetPx = 0f") &&
+                topBarSource.contains("pagerPanelOffsetFraction = profile.indicatorPanelOffsetFraction") &&
                 topBarSource.contains("!shouldUseMd3DockBackedCapsule && !shouldUseMd3LiquidCapsule") &&
                 !sharedChromeSource.contains("BiliPaiBottomBarIndicatorLayer(")
         )
@@ -247,7 +253,7 @@ class HomeChromeLiquidSurfaceStructureTest {
             "Miuix dock surface should use vibrancy, blur, and soft-scalable shell lens like the floating bottom bar",
             bottomBar.readText().contains("internal fun Modifier.biliPaiMiuixFloatingDockSurface(") &&
                 !bottomBar.readText().contains("internal fun Modifier.biliPaiFloatingDockSurface(") &&
-                bottomBar.readText().contains("miuixVibrancy()") &&
+                bottomBar.readText().contains("miuixVibrancy(liquidGlassTuning.saturation)") &&
                 bottomBar.readText().contains("drawShellLens: Boolean = true") &&
                 bottomBar.readText().contains("shellLensIntensity: Float = 1f") &&
                 bottomBar.readText().contains("effectiveShellLensIntensity") &&

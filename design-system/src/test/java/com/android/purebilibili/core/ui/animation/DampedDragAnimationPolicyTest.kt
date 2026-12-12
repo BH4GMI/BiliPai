@@ -143,12 +143,18 @@ class DampedDragAnimationPolicyTest {
             .substringAfter("fun updateIndex(index: Int)")
             .substringBefore("private const val BILIPAI_PRESSED_SCALE")
 
-        assertTrue(updateIndexSource.contains("animateToValue(safeIndex.toFloat())"))
-        assertTrue(source.contains("fun animateToValue(value: Float, onSettled: (() -> Unit)? = null)"))
+        // 越界值由 safeIndex 收敛，重复点击同目标直接早退，拖拽中与空列表同样不启动动画。
+        assertTrue(updateIndexSource.contains("if (isDragging || itemCount <= 0) return"))
+        assertTrue(updateIndexSource.contains("val safeIndex = index.coerceIn(0, itemCount - 1)"))
+        assertTrue(updateIndexSource.contains("safeIndex == targetIndex"))
+        assertTrue(updateIndexSource.contains("value = safeIndex.toFloat()"))
+        // 选择结算计数只在 onSettled 回调里加，动画真正结束才递增。
+        assertTrue(updateIndexSource.contains("onSettled = { settledSelectionCount += 1 }"))
+        assertTrue(source.contains("fun animateToValue("))
+        assertTrue(source.contains("onSettled: (() -> Unit)? = null"))
         assertTrue(source.contains("press()"))
         assertTrue(source.contains("release(onSettled = onSettled)"))
-        assertTrue(source.contains("if (value != targetValue)"))
-        assertTrue(source.contains("abs(it - valueAnimation.targetValue) < threshold"))
+        assertTrue(source.contains("animationSpec = valueAnimationSpec"))
     }
 
 }

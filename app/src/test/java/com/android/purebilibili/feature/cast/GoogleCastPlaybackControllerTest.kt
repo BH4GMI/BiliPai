@@ -3,7 +3,17 @@ package com.android.purebilibili.feature.plugin.googlecast
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+/**
+ * The controller is a JVM singleton whose static initializer builds a scope on
+ * Dispatchers.Main.immediate. Robolectric provides a main looper so touching the
+ * object in this pure policy test does not fail with ExceptionInInitializerError.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], manifest = Config.NONE)
 class GoogleCastPlaybackControllerTest {
 
     private val maxAttempts = 20

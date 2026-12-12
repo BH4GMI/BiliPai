@@ -331,13 +331,14 @@ class UiSkinPackageReaderTest {
         assertEquals("assets/tail_icon_shop.png", preview.manifest.assets.bottomBarIcons["member"])
         assertEquals("assets/tail_icon_selected_shop.png", preview.manifest.assets.bottomBarIcons["member_selected"])
         assertEquals("assets/tail_icon_myself.png", preview.manifest.assets.bottomBarIcons["profile"])
-        assertEquals("#6bb4ff", preview.manifest.colors.bottomBarTrimTint)
+        // B 站装扮 JSON 里 tail_color/color 是前景文字色，底板色取 color_second_page。
+        assertEquals("#4e536a", preview.manifest.colors.bottomBarTrimTint)
         assertEquals("#778899", preview.manifest.colors.bottomBarIconTint)
         assertEquals("#AABBCC", preview.manifest.colors.bottomBarIconDarkTint)
         assertEquals("#336699", preview.manifest.colors.bottomBarSelectedTint)
         assertEquals("#654321", preview.manifest.colors.bottomBarSelectedDarkTint)
         assertEquals("#4e536a", preview.manifest.colors.topAtmosphereTint)
-        assertEquals("#ffffff", preview.manifest.colors.searchCapsuleTint)
+        assertEquals("#4e536a", preview.manifest.colors.searchCapsuleTint)
         assertEquals("#112233", preview.manifest.colors.sideBackgroundTint)
         assertEquals("#FFFFFF", preview.manifest.colors.dynamicPublishIconTint)
         assertEquals("#446688", preview.manifest.colors.dynamicPublishShadeTop)
@@ -561,9 +562,9 @@ class UiSkinPackageReaderTest {
         assertEquals("assets/head_bg.jpg", preview.manifest.assets.topAtmosphere)
         assertEquals("assets/tail_icon_main.png", preview.manifest.assets.bottomBarIcons["home"])
         assertEquals("assets/tail_icon_selected_main.png", preview.manifest.assets.bottomBarIcons["home_selected"])
-        assertEquals("#BEFFE4", preview.manifest.colors.bottomBarTrimTint)
+        assertEquals("#51A2F0", preview.manifest.colors.bottomBarTrimTint)
         assertEquals("#51A2F0", preview.manifest.colors.topAtmosphereTint)
-        assertEquals("#000000", preview.manifest.colors.searchCapsuleTint)
+        assertEquals("#51A2F0", preview.manifest.colors.searchCapsuleTint)
     }
 
     @Test
@@ -587,7 +588,7 @@ class UiSkinPackageReaderTest {
         assertEquals("官方个性主题", preview.manifest.displayName)
         assertEquals("assets/tail_bg.png", preview.manifest.assets.bottomBarTrim)
         assertEquals("assets/head_bg.jpg", preview.manifest.assets.topAtmosphere)
-        assertEquals("#223344", preview.manifest.colors.bottomBarTrimTint)
+        assertEquals("#445566", preview.manifest.colors.bottomBarTrimTint)
     }
 
     @Test
@@ -629,7 +630,7 @@ class UiSkinPackageReaderTest {
         assertEquals("local.bilibili_skin.1782464353001", preview.manifest.skinId)
         assertEquals("弥咔Mika", preview.manifest.displayName)
         assertEquals("1782718438", preview.manifest.version)
-        assertEquals("#503B3B", preview.manifest.colors.bottomBarTrimTint)
+        assertEquals("#DBBEC1", preview.manifest.colors.bottomBarTrimTint)
         assertEquals("#C48E8F", preview.manifest.colors.bottomBarSelectedTint)
         assertEquals("#DBBEC1", preview.manifest.colors.topAtmosphereTint)
         assertEquals("assets/head_myself_squared_bg.jpg", preview.manifest.assets.homeProfileSquaredBackground)
@@ -760,19 +761,25 @@ class UiSkinPackageReaderTest {
     }
 
     @Test
-    fun bilibiliSkinThemeArchive_missingThemeJsonReturnsReadableError() {
+    fun bilibiliSkinThemeArchive_withoutThemeJsonFallsBackToLocalPackage() {
+        // 缺主题 JSON 时不再报错：只要 _package.zip 里有可转换资源，就合成
+        // 「本地装扮资源包」并继续导入（见 parseMergedThemeMetadata 的兜底分支）。
         val bytes = bilibiliThemeArchive(
             "萧逸/萧逸_package.zip" to skinPackage("tail_bg.png" to pngBytes())
         )
 
-        val error = UiSkinImportPackageResolver.resolve(bytes).exceptionOrNull()
+        val importPackage = UiSkinImportPackageResolver.resolve(bytes).getOrThrow()
+        val preview = UiSkinPackageReader.preview(importPackage.packageBytes).getOrThrow()
 
-        assertNotNull(error)
-        assertEquals("装扮存档缺少主题 JSON", error.message)
+        assertEquals(UiSkinImportSource.BILIBILI_SKIN_ARCHIVE, importPackage.source)
+        assertEquals("local.bilibili_skin.local_package", preview.manifest.skinId)
+        assertTrue(preview.manifest.displayName.isNotBlank())
+        assertEquals("assets/tail_bg.png", preview.manifest.assets.bottomBarTrim)
     }
 
     @Test
-    fun bilibiliSkinThemeArchive_missingPackageZipReturnsReadableError() {
+    fun bilibiliSkinThemeArchive_withoutConvertiblePackageAssetsReturnsReadableError() {
+        // 只有主题 JSON、没有任何可转换资源（也无 package_url）时给出可读错误。
         val bytes = bilibiliThemeArchive(
             "萧逸/萧逸.json" to convertedThemeJson().toByteArray()
         )
@@ -780,7 +787,10 @@ class UiSkinPackageReaderTest {
         val error = UiSkinImportPackageResolver.resolve(bytes).exceptionOrNull()
 
         assertNotNull(error)
-        assertEquals("装扮存档缺少 _package.zip", error.message)
+        assertTrue(
+            error.message.orEmpty().contains("缺少可转换资源"),
+            "错误信息应说明没有可转换资源，实际=${error.message}",
+        )
     }
 
     @Test

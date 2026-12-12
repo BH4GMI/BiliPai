@@ -7,6 +7,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import okhttp3.Authenticator
 import okhttp3.CookieJar
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 
@@ -51,6 +52,25 @@ class PublicContentNetworkTest {
         assertEquals("42", url.queryParameter("id"))
         assertEquals("", url.username)
         assertEquals("", url.password)
+    }
+
+    @Test
+    fun `duplicate and normal parameters survive while encoded credential spellings disappear`() {
+        val request = Request.Builder()
+            .url(
+                "https://example.com/article?id=42&tag=a&tag=b&%53ESSDATA=session" +
+                    "&refresh%5Ftoken=secret&normal=1&normal=2"
+            )
+            .build()
+        val url = sanitizePublicContentRequest(request).url
+
+        assertEquals(listOf("42"), url.queryParameterValues("id"))
+        assertEquals(listOf("a", "b"), url.queryParameterValues("tag"))
+        assertEquals(listOf("1", "2"), url.queryParameterValues("normal"))
+        assertEquals(setOf("id", "tag", "normal"), url.queryParameterNames)
+        assertNull(url.queryParameter("access_token"))
+        assertFalse(url.toString().contains("secret"))
+        assertFalse(url.toString().contains("session"))
     }
 
     @Test
@@ -142,15 +162,24 @@ class PublicContentNetworkTest {
     @Test
     fun `public page redirects stay on the source site and drop tracking data`() {
         val page = "https://developer.arm.com/old".toHttpUrl()
+        // PSL 本身由 OkHttp 提供，纯 JVM 单测无法读取其 Android assets；这里注入同口径的
+        // 站点根解析，验证的是我们的同站判定与 URL 清洗策略，而不是 OkHttp 的解析表。
+        val siteRoot: (HttpUrl) -> String? = { url ->
+            val labels = url.host.split('.')
+            if (labels.size <= 2 || labels.any(String::isBlank)) null
+            else labels.takeLast(2).joinToString(".")
+        }
         assertEquals(
             "https://community.arm.com/new".toHttpUrl(),
-            resolvePublicPreviewRedirect(page, "https://community.arm.com/new?token=secret#section"),
+            resolvePublicPreviewRedirect(page, "https://community.arm.com/new?token=secret#section", siteRoot),
         )
         listOf(
             "https://arm.com.example.org/new",
             "http://community.arm.com/new",
             "https://192.168.1.1/new",
-        ).forEach { assertNull(resolvePublicPreviewRedirect(page, it), it) }
+        ).forEach { assertNull(resolvePublicPreviewRedirect(page, it, siteRoot), it) }
+        // 解析不出站点根（IP、内部主机名）时一律拒绝跨主机跳转。
+        assertNull(resolvePublicPreviewRedirect(page, "https://192.168.1.1/new") { null })
     }
 
     @Test

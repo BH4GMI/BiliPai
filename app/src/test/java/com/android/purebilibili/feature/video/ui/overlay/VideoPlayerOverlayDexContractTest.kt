@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.video.ui.overlay
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -11,19 +11,29 @@ class VideoPlayerOverlayDexContractTest {
     }
 
     @Test
-    fun backdropSlot_capturesOnlyStateAndActions() {
-        val projectRoot = listOf(File("."), File(".."))
-            .first { File(it, "app/src/main").exists() }
-        val source = File(
-            projectRoot,
+    fun backdropSlot_capturesOnlyStateActionsAndExtraActions() {
+        val source = SourceTextAssertions.read(
             "app/src/main/java/com/android/purebilibili/feature/video/ui/overlay/VideoPlayerOverlay.kt",
-        ).readText()
-        val entry = source.substringAfter("fun VideoPlayerOverlay(")
-            .substringBefore("private fun VideoPlayerOverlayContent(")
-        assertTrue(entry.contains("enabled = true,"))
-        val slot = entry.substringAfter("modifier = Modifier.fillMaxSize(),")
-            .substringBefore("@Composable")
-        assertEquals("{\n        VideoPlayerOverlayContent(state, actions)\n    }\n}", slot.trim().removePrefix(") "))
+        )
+        val entry = SourceTextAssertions.slice(
+            source,
+            "fun VideoPlayerOverlay(",
+            "private fun VideoPlayerOverlayContent(",
+        )
+
+        // backdrop 的 enabled 来自 CompositionLocal，不再写死；入口仍只透传 3 个参数。
+        SourceTextAssertions.assertContains(
+            entry,
+            "PlayerControlsBackdropHost(",
+        )
+        SourceTextAssertions.assertContains(
+            entry,
+            "enabled = com.android.purebilibili.core.ui.blur.LocalChromeBackdropRecordingAllowed.current,",
+        )
+        SourceTextAssertions.assertContains(
+            entry,
+            "VideoPlayerOverlayContent(state, actions, topBarExtraActions)",
+        )
         val content = source.substringAfter("private fun VideoPlayerOverlayContent(")
         assertTrue(
             !content.contains("PlayerControlsBackdropHost("),

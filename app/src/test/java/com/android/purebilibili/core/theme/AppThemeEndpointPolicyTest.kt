@@ -6,6 +6,7 @@ import com.android.purebilibili.core.store.WallpaperPaletteOverrides
 import com.android.purebilibili.core.store.WallpaperPaletteRole
 import com.android.purebilibili.feature.settings.Md3ColorSource
 import com.android.purebilibili.feature.video.player.resolvePlaybackNotificationAccentColor
+import com.android.purebilibili.testutil.ColorSchemeAssertions
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
 import kotlin.test.Test
@@ -97,8 +98,20 @@ class AppThemeEndpointPolicyTest {
                     endpoint.material.secondaryContainer,
                 ) >= ACCESSIBLE_TEXT_MIN_CONTRAST
             )
-            assertEquals(endpoint.material, glass.material)
-            assertEquals(endpoint.miuix, glass.miuix)
+            // ColorScheme 没有结构化 equals，逐角色比较（液态玻璃开关不应改变角色取值）。
+            ColorSchemeAssertions.assertSameScheme(
+                expected = endpoint.material,
+                actual = glass.material,
+                label = "material3 dark=$dark liquidGlass",
+            )
+            assertEquals(endpoint.liquidAccent, glass.liquidAccent)
+            // Miuix Colors 没有值相等语义（实例不同即不等），按公开属性逐字段快照比较，
+            // 覆盖主色、前景、容器、中性面与其余映射字段，避免实例比较的假失败。
+            assertEquals(
+                miuixRoleSnapshot(endpoint.miuix),
+                miuixRoleSnapshot(glass.miuix),
+                "material3 dark=$dark liquidGlass 的 Miuix 角色快照必须一致",
+            )
             assertEquals(endpoint.liquidAccent, glass.liquidAccent)
         }
     }
@@ -160,3 +173,17 @@ class AppThemeEndpointPolicyTest {
         }
     }
 }
+
+/**
+ * Miuix `Colors` 是普通 class（无值相等），这里用公开 getter 生成角色快照：
+ * 每个 Color 属性在 JVM 签名里返回打包后的 long，属性名带 value-class 后缀，截断后作为键。
+ */
+private fun miuixRoleSnapshot(colors: top.yukonga.miuix.kmp.theme.Colors): Map<String, Long> =
+    colors.javaClass.methods
+        .filter {
+            it.name.startsWith("get") &&
+                it.parameterCount == 0 &&
+                it.returnType == Long::class.javaPrimitiveType
+        }
+        .associate { method -> method.name.substringBefore('-') to method.invoke(colors) as Long }
+        .toSortedMap()

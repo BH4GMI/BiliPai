@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.home.components
 
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -51,14 +52,14 @@ class ReusableLiquidGlassBackdropStructureTest {
             "app/src/main/java/com/android/purebilibili/feature/bangumi/ui/player/BangumiPlayerContent.kt"
         )
 
-        assertTrue(source.contains("val selectionBackdrop = rememberLayerBackdrop()"))
+        assertTrue(source.contains("val selectionBackdropSource = com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource()"))
+        assertTrue(source.contains("val selectionBackdrop = selectionBackdropSource.backdrop"))
         assertTrue(source.contains("miuixBackdrop = if (liquidGlassEnabled) selectionBackdrop else null"))
-        assertTrue(source.contains(".layerBackdrop(selectionBackdrop)"))
-        val captureStart = source.indexOf(".layerBackdrop(selectionBackdrop)")
+        assertTrue(source.contains(".then(selectionBackdropSource.modifier)"))
+        val captureStart = source.indexOf(".then(selectionBackdropSource.modifier)")
         val pagerStart = source.indexOf("HorizontalPager(")
-        val overlayStart = source.indexOf("if (liquidGlassEnabled && !commentsOnly)")
+        assertTrue(captureStart >= 0 && pagerStart >= 0)
         assertTrue(captureStart < pagerStart)
-        assertTrue(pagerStart < overlayStart)
         assertTrue(
             source.substring(captureStart, pagerStart)
                 .contains(".background(MaterialTheme.colorScheme.background)")
@@ -73,11 +74,12 @@ class ReusableLiquidGlassBackdropStructureTest {
             "app/src/main/java/com/android/purebilibili/feature/home/HomeCategoryPage.kt"
         )
 
-        assertTrue(source.contains("val todayWatchBackdrop = rememberLayerBackdrop()"))
+        assertTrue(source.contains("val todayWatchBackdropSource = com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource()"))
+        assertTrue(source.contains("val todayWatchBackdrop = todayWatchBackdropSource.backdrop"))
         assertTrue(source.contains("miuixBackdrop = todayWatchBackdrop"))
-        assertTrue(source.contains(".layerBackdrop(todayWatchBackdrop)"))
+        assertTrue(source.contains(".then(todayWatchBackdropSource.modifier)"))
         assertTrue(
-            source.indexOf(".layerBackdrop(todayWatchBackdrop)") <
+            source.indexOf(".then(todayWatchBackdropSource.modifier)") <
                 source.indexOf("miuixBackdrop = todayWatchBackdrop")
         )
     }
@@ -88,12 +90,16 @@ class ReusableLiquidGlassBackdropStructureTest {
             "app/src/main/java/com/android/purebilibili/feature/dynamic/components/DynamicCommentSheet.kt"
         )
 
-        assertTrue(source.contains("val commentChromeBackdrop = rememberLayerBackdrop()"))
+        assertTrue(source.contains("val commentChromeBackdropSource = com.android.purebilibili.core.ui.blur.rememberChromeBackdropSource()"))
+        assertTrue(source.contains("val commentChromeBackdrop = commentChromeBackdropSource.backdrop"))
         assertTrue(source.contains("backdrop = commentChromeBackdrop"))
-        assertTrue(source.contains(".layerBackdrop(commentChromeBackdrop)"))
-        assertTrue(source.contains(".matchParentSize()\n                    .layerBackdrop(commentChromeBackdrop)"))
+        assertTrue(source.contains(".then(commentChromeBackdropSource.modifier)"))
+        SourceTextAssertions.assertContains(
+            source,
+            ".matchParentSize() .then(commentChromeBackdropSource.modifier) .background(AppSurfaceTokens.background())",
+        )
         assertTrue(
-            source.indexOf(".layerBackdrop(commentChromeBackdrop)") <
+            source.indexOf(".then(commentChromeBackdropSource.modifier)") <
                 source.indexOf("miuixBackdrop = commentChromeBackdrop")
         )
         assertTrue(source.contains("DynamicAdaptiveSegmentedControl("))
@@ -111,12 +117,11 @@ class ReusableLiquidGlassBackdropStructureTest {
             "app/src/main/java/com/android/purebilibili/feature/live/LivePlayerScreen.kt"
         )
 
-        assertTrue(playerSource.contains("miuixBackdrop = selectionBackdrop"))
-        assertTrue(playerSource.contains(".layerBackdrop(selectionBackdrop)"))
-        assertTrue(
-            playerSource.indexOf(".layerBackdrop(selectionBackdrop)") <
-                playerSource.indexOf("miuixBackdrop = selectionBackdrop")
-        )
+        // 直播页不再由 tab 侧自建 layer backdrop，改由播放器页统一采样（PlayerPageBackdropCapture）。
+        assertTrue(playerSource.contains("val livePlayerBackdrop = remember { PlayerPageBackdropCapture() }"))
+        assertTrue(playerSource.contains("PlayerPageBackdropCaptureEffect("))
+        assertTrue(playerSource.contains("capture = livePlayerBackdrop"))
+        assertFalse(playerSource.contains("selectionBackdrop"))
     }
 
     @Test
@@ -125,9 +130,10 @@ class ReusableLiquidGlassBackdropStructureTest {
             "app/src/main/java/com/android/purebilibili/feature/audio/screen/MusicPlayerContent.kt"
         )
 
-        assertTrue(source.contains("val musicBackdrop = rememberMiuixLayerBackdrop()"))
+        assertTrue(source.contains("val musicBackdropSource = rememberChromeBackdropSource()"))
+        assertTrue(source.contains("val musicBackdrop = musicBackdropSource.backdrop"))
         assertTrue(source.contains("miuixBackdrop = musicBackdrop"))
-        assertTrue(source.contains(".miuixLayerBackdrop(musicBackdrop)"))
+        assertTrue(source.contains(".then(musicBackdropSource.modifier)"))
     }
 
     private fun loadSource(path: String): String {

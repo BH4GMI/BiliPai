@@ -21,7 +21,7 @@
 | R12 | 要移除的是「延迟」而不是震动：怀疑动画拖沓导致震动在动画结束才触发 | 改为翻页落点确定（抬手瞬间）即触发 `ScrollBoundaryFeedback.notifyPageCommitted()`，不再等 settle 动画 | 已完成 |
 | R13 | 删除全屏上滑抽屉后仍有残留文本、说明 | 清理首次全屏手势提示、手势速查表、`tips_13` 首次使用提示、设置页条目与描述、`baseline-prof.txt` 残留 | 已完成 |
 | R14 | 压缩首页卡片间距、放大卡片 | `HomeFeedCardStylePolicy` 网格间距 6/8dp → 4dp（外边距与卡间距同源） | 已完成 |
-| R15 | 首页下滑时顶部搜索部分随手指/卡片滑动幅度连续收放（可停中间态），上拉展开 | 内置配置默认使用「仅搜索」；首页顶栏读取独立搜索偏移，只跟随手指拖动，松手保留当前位置；0.13 合并后该逻辑移入上游抽出的 `rememberHomeTopChromeMetricsState`，「搜索行偏移」与「标签行偏移」仍相互独立 | 已修正，待真机复验 |
+| R15 | 首页下滑时顶部搜索部分随手指/卡片滑动幅度连续收放（可停中间态），上拉展开 | 内置配置默认使用「仅搜索」；HomeHeaderScrollConnection 统一过滤横向切页，搜索行和顶栏复用 resolveCollapseScrollOffset，搜索独立保留中间态；搜索行接收手指与惯性两种来源位移，松手后与卡片同速收放 | 已修正，待真机复验 |
 | R16 | 顶部栏做成不透明 | `HomeHeader` 改为单层实色底，去掉渐进模糊/渐变/半透明遮罩；液态玻璃、磨砂、原生三条路径降级为实色；首页顶栏不再传 haze/backdrop | 已完成 |
 | R17 | 底部栏听视频还是没删 | 见 R05（本条目是 R05 的复述与验收） | 已完成 |
 | R18 | 我提出的所有要求都要记录 | 本文件 + `AGENTS.md` 索引 | 已完成 |
@@ -30,7 +30,7 @@
 | R21 | 删除所有遥测代码、更新检查 | 删除 Firebase Analytics/Crashlytics、`AnalyticsHelper`/`CrashReporter`/`StartupTelemetryBuffer`/`TelemetryRateLimiter`/`PlaybackTelemetryPolicy`/`DownloadTelemetry`/`UserAgreementTelemetryPolicy`/`TelemetryDisclosurePolicy` 及对应设置项与文案；删除 `feature/settings/update/**` 更新检查与下载 | 首轮执行中断并已回滚（留有未编译通过的半成品，已 `git checkout` 复原）；待上游合并稳定后整体重做 |
 | R22 | 同步上游 `jay3-yy/BiliPai`（方案 A：merge 保血统），并保持以上全部要求 | 见「上游同步」章节；0.13.0 已合并，冲突全部按定制点解决 | 已合并 0.13，待真机逐条复验 |
 | R23 | 删除「支持作者」等打赏信息 | 删除设置入口、搜索索引、版本要点中的赞赏卡片及支付二维码 | 已实现 |
-| R24 | 竖屏视频在简介或评论区随拖动缩至上下各半，画面等比例显示 | VideoDetailInlineCollapseState 复用滚动位移与视口适配；默认启用竖屏模式，拖动缩小保持播放 | 已实现，待真机复验 |
+| R24 | 竖屏视频在简介或评论区随拖动缩至上下各半，画面等比例显示 | VideoDetailInlineCollapseState 播放与暂停共用 preScroll 折叠、postScroll 剩余位移展开及刷新保护；播放缩至半屏，暂停收至工具栏 | 已实现，待真机复验 |
 | R25 | 首页卡片封面默认 4:3 | 内置配置使用原有 home_feed_card_style 的 4:3 档 | 已实现 |
 | R26 | 缩小纯色首页顶栏底边距 | HomeScreen 与 HomeHeader 共用紧凑分类行高，移除首行前额外留白 | 已实现，待真机复验 |
 | R27 | 关注页顶部横向展示头像，下方显示动态流 | DynamicViewModel 默认顶部横条，内置配置默认显示全部与投稿 | 已实现，待真机复验 |
@@ -51,6 +51,7 @@
 | R42 | 切到后台几秒后断音、音量下降，回前台画面闪一下；限制额外资源开销 | 后台停用视频轨时保留当前音频输出参数，前台正常绑定输出，首帧已到时跳过视频输出重绑；保留后台视频解码回收 | 已上线验证（用户确认通过），功耗待量化 |
 | R43 | 项目 README 介绍本仓库定制版 | 中英文 README 记录本版变更、构建方式、包名与上游署名 | 已完成 |
 | R44 | 发布 BH4GMI/BiliPai，改写定制版描述并清空官网 | GitHub 仓库简介、Release 文案、应用内源码与更新地址统一指向定制仓库 | 已实现，发布随本次版本执行 |
+| R45 | 竖屏评论滚动缩放复用暂停时逻辑，首页搜索折叠复用已有滚动计算 | R24 移除播放专用手势分支，R15 与播放器共用 core/ui/CollapseScrollPolicy.kt；搜索行跟随列表同一条滚动位移（含惯性），保留各自折叠范围 | 已实现，待真机复验 |
 
 ## 上游同步
 

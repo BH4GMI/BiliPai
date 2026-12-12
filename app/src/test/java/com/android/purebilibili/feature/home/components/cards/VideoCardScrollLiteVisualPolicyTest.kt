@@ -2,6 +2,7 @@ package com.android.purebilibili.feature.home.components.cards
 
 import androidx.compose.ui.graphics.Color
 import com.android.purebilibili.core.ui.transition.VideoCardTransitionBackgroundPhase
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -105,7 +106,7 @@ class VideoCardScrollLiteVisualPolicyTest {
         val coverModifier = source
             .substringAfter(".testTag(\"home_video_cover\")")
             .substringBefore(".onGloballyPositioned")
-        val aspectRatioIndex = coverModifier.indexOf(".aspectRatio(coverAspectRatio)")
+        val aspectRatioIndex = coverModifier.indexOf(".aspectRatio(styleConfig.coverAspectRatio)")
         val clipIndex = coverModifier.indexOf(".clip(coverShape)")
 
         assertTrue(aspectRatioIndex >= 0)
@@ -121,17 +122,22 @@ class VideoCardScrollLiteVisualPolicyTest {
     fun `video card keeps the title width while placing overflow action at the bottom end`() {
         val source = File("src/main/java/com/android/purebilibili/feature/home/components/cards/VideoCard.kt")
             .readText()
-        val titleBlock = source
-            .substringAfter("// 标题独占整行")
-            .substringBefore("Spacer(modifier = Modifier.height(if (compactMetadata)")
+        val titleBlock = SourceTextAssertions.slice(
+            source,
+            "text = highlightedTitle ?: AnnotatedString(video.title),",
+            "if (bottomAlignedMetadata) Spacer(modifier = Modifier.weight(1f))",
+        )
 
         assertTrue(titleBlock.contains(".fillMaxWidth()"))
+        // 标题自己独占整行：不得与行尾操作共享宽度（weight）。下方 bottomAlignedMetadata 的
+        // 弹性 Spacer 属于元信息对齐，不在标题范围内。
         assertFalse(titleBlock.contains(".weight(1f)"))
+        assertTrue(source.contains("if (bottomAlignedMetadata) Spacer(modifier = Modifier.weight(1f))"))
         assertTrue(source.contains("modifier = Modifier.align(Alignment.BottomEnd)"))
-        assertTrue(source.contains("contentAlignment = Alignment.BottomEnd"))
-        // 溢出按钮视觉图标只占约 20dp：预留缩为 24dp（ExtraLarge），把更多宽度让给
-        // UP 名称/日期行，名称不会被提前折叠省略。
-        assertTrue(source.contains("Modifier.padding(end = AppSpacingTokens.ExtraLarge)"))
+        assertTrue(source.contains("if (hasTrailingCardAction && (compactCornerFooter || !nativeMiuix)) {"))
+        // 角落菜单叠放在卡片右下角：元信息只按操作数量预留行尾间隔，不扣除整列触控宽度。
+        assertTrue(source.contains("Modifier.padding(end = 10.dp * trailingActionCount)"))
+        assertTrue(source.contains("if (trailingActionCount > 0) {"))
     }
 
 
@@ -235,17 +241,22 @@ class VideoCardScrollLiteVisualPolicyTest {
     }
 
     @Test
-    fun `home video card reserves followed badge height to align publish rows`() {
+    fun `home video card renders followed badge inline beside owner name`() {
         val cardSource = File("src/main/java/com/android/purebilibili/feature/home/components/cards/VideoCard.kt")
             .readText()
         val upBadgeSource = File("src/main/java/com/android/purebilibili/core/ui/components/UpBadgeName.kt")
             .readText()
 
+        // 「已关注」徽标改为名称前的内联元素，与名称同处一行，天然对齐发布日期行；
+        // 旧的 trailingSlotMinHeight 预留（默认 0）不再由卡片传入。
         assertTrue(
             cardSource.contains(
-                "trailingSlotMinHeight = AppSpacingTokens.Large + AppSpacingTokens.ExtraSmall"
+                "nameLeadingContent = if (isFollowing || video.isFollowed || video.recommendationReason.isNotBlank())"
             )
         )
+        assertTrue(cardSource.contains("VideoOwnerInlineBadges("))
+        assertFalse(cardSource.contains("trailingSlotMinHeight ="))
+        assertTrue(upBadgeSource.contains("trailingSlotMinHeight: Dp = 0.dp"))
         assertTrue(upBadgeSource.contains(".heightIn(min = trailingSlotMinHeight)"))
     }
 
@@ -451,8 +462,9 @@ class VideoCardScrollLiteVisualPolicyTest {
 
     @Test
     fun homeCardChromeStaysHiddenUntilReverseReturnCompletes() {
+        // IDLE 相位 + 已返回：飞行 overlay 不再覆盖源位，卡槽 chrome 交回静止卡片。
         assertEquals(
-            0f,
+            1f,
             resolveHomeCardChromeAlphaDuringShellReturnMorph(
                 useCardContainerSharedBounds = true,
                 isSharedMorphSourceCard = true,

@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.dynamic
 
+import com.android.purebilibili.CommentRepositoryFixture
 import android.app.Application
 import android.content.SharedPreferences
 import androidx.lifecycle.viewModelScope
@@ -41,6 +42,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withContext
+import java.io.File
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
@@ -53,6 +55,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class DynamicCommentSendViewModelTest {
     private val dispatcher = StandardTestDispatcher()
+    private val filterRules = CommentRepositoryFixture.neutralFilterRules()
     private val identities = MutableStateFlow(AccountSessionIdentity(101L, 1L))
     private val root = ReplyItem(
         rpid = 10L, count = 2, rcount = 2,
@@ -77,7 +80,7 @@ class DynamicCommentSendViewModelTest {
         every { Logger.e(any(), any<String>(), any()) } just Runs
         coEvery { CommentRepository.getCommentCountForSubject(any(), any()) } returns Result.success(3)
         coEvery {
-            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), any(), false, true)
         } coAnswers {
             Result.success(ReplyData(
                 replies = listOf(if (firstArg<Long>() == 3000L) root else otherRoot),
@@ -85,7 +88,7 @@ class DynamicCommentSendViewModelTest {
             ))
         }
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(threadPage(listOf(ReplyItem(rpid = 20L, root = 10L)), "page2"))
         coEvery {
             CommentRepository.addCommentForSubject(any(), any(), any(), any(), any(), any(), any())
@@ -162,7 +165,7 @@ class DynamicCommentSendViewModelTest {
             }
             // No successful-send reload is needed to make the item visible.
             coVerify(exactly = 1) {
-                CommentRepository.getMobileCommentsForSubject(3000L, 11, any(), any(), any(), any(), any())
+                CommentRepository.getMobileCommentsForSubject(3000L, 11, any(), any(), any(), any(), any(), any(), false, true)
             }
             owner.refreshComments()
             runCurrent()
@@ -177,7 +180,7 @@ class DynamicCommentSendViewModelTest {
     @Test
     fun `opening a newly sent dynamic reply does not require its unpropagated server target`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             if (arg<Long>(5) == 40L) Result.failure(IllegalStateException("Target not propagated"))
             else Result.success(threadPage(listOf(ReplyItem(rpid = 20L, root = 10L)), ""))
@@ -201,7 +204,7 @@ class DynamicCommentSendViewModelTest {
         val first = ReplyItem(rpid = 20L, root = 10L, parent = 10L)
         val second = ReplyItem(rpid = 30L, root = 10L, parent = 10L)
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             val data = when (arg<String?>(4)) {
                 "page2" -> threadPage(listOf(second), "page3")
@@ -232,7 +235,7 @@ class DynamicCommentSendViewModelTest {
 
             val echoed = ReplyItem(rpid = 40L, root = 10L, like = 100)
             coEvery {
-                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
             } returns Result.success(threadPage(listOf(echoed, first, second), ""))
             owner.setSubReplySortMode(SubReplySortMode.HOT)
             runCurrent()
@@ -352,7 +355,7 @@ class DynamicCommentSendViewModelTest {
             firstOwner.deleteDynamicComment(40L) { _, _ -> }
             runCurrent()
             coEvery {
-                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
             } returns Result.success(threadPage(
                 listOf(ReplyItem(rpid = 20L, root = 10L), ReplyItem(rpid = 40L, root = 10L)), "",
             ))
@@ -382,7 +385,7 @@ class DynamicCommentSendViewModelTest {
         var fail = true
         val requests = mutableListOf<Pair<String?, Long>>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             val offset = arg<String?>(4)
             requests += offset to arg<Long>(5)
@@ -421,7 +424,7 @@ class DynamicCommentSendViewModelTest {
         val firstResponse = CompletableDeferred<Result<ReplyData>>()
         val secondResponse = CompletableDeferred<Result<ReplyData>>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             withContext(NonCancellable) {
                 if (arg<Long>(2) == 90L) firstResponse.await() else secondResponse.await()
@@ -453,7 +456,7 @@ class DynamicCommentSendViewModelTest {
     fun `account switch closes pending dynamic route and does not leak its root into the next account`() = runTest(dispatcher) {
         val response = CompletableDeferred<Result<ReplyData>>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers { withContext(NonCancellable) { response.await() } }
         withViewModel { owner ->
             owner.openCommentSheet(subject)
@@ -478,7 +481,7 @@ class DynamicCommentSendViewModelTest {
     fun `dynamic root targeted empty route normalizes target and rejects a wrong server root until retry`() = runTest(dispatcher) {
         var correctRoot = false
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             Result.success(threadPage(emptyList(), "").copy(root = root.copy(
                 rpid = if (correctRoot) 90L else 10L, count = 0, rcount = 0,
@@ -507,7 +510,7 @@ class DynamicCommentSendViewModelTest {
         val pending = CompletableDeferred<Result<ReplyData>>()
         val targets = mutableListOf<Long>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             targets += arg<Long>(5)
             if (arg<Long>(5) > 0L) withContext(NonCancellable) { pending.await() }
@@ -538,7 +541,7 @@ class DynamicCommentSendViewModelTest {
     @Test
     fun `accepted dynamic replies remain visible when routed read and sorted retry both fail`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.failure(IllegalStateException("offline"))
         withViewModel { owner ->
             owner.openCommentSheet(subject)
@@ -561,10 +564,10 @@ class DynamicCommentSendViewModelTest {
     fun `routed thread opens before pending main list and a late main success cannot reopen it after close`() = runTest(dispatcher) {
         val mainResponse = CompletableDeferred<Result<ReplyData>>()
         coEvery {
-            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), any(), false, true)
         } coAnswers { mainResponse.await() }
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(threadPage(listOf(ReplyItem(rpid = 91L, root = 90L)), "").copy(root = root.copy(rpid = 90L)))
         withViewModel { owner ->
             owner.openCommentSheet(subject, rootReplyId = 90L, targetReplyId = 91L)
@@ -580,7 +583,7 @@ class DynamicCommentSendViewModelTest {
             assertEquals(10L, owner.commentUiState.value.comments.single().rpid)
             assertFalse(owner.subReplyState.value.visible)
             coVerify(exactly = 1) {
-                CommentRepository.getMobileSortedSubCommentsForSubject(3000L, 11, 90L, any(), any(), 91L, any())
+                CommentRepository.getMobileSortedSubCommentsForSubject(3000L, 11, 90L, any(), any(), 91L, any(), false)
             }
         }
     }
@@ -588,12 +591,12 @@ class DynamicCommentSendViewModelTest {
     @Test
     fun `main list failure does not prevent routed thread failure feedback or same target retry`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), any(), false, true)
         } returns Result.failure(IllegalStateException("main offline"))
         var failThread = true
         val targets = mutableListOf<Long>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             targets += arg<Long>(5)
             if (failThread) Result.failure(IllegalStateException("target unavailable"))
@@ -612,7 +615,7 @@ class DynamicCommentSendViewModelTest {
             assertEquals(90L, owner.subReplyState.value.rootReply?.rpid)
             assertNull(owner.subReplyState.value.error)
             coVerify(exactly = 2) {
-                CommentRepository.getMobileSortedSubCommentsForSubject(3000L, 11, 90L, any(), any(), 91L, any())
+                CommentRepository.getMobileSortedSubCommentsForSubject(3000L, 11, 90L, any(), any(), 91L, any(), false)
             }
         }
     }
@@ -633,7 +636,7 @@ class DynamicCommentSendViewModelTest {
                 assertFalse(owner.subReplyState.value.visible)
                 assertNull(owner.subReplyState.value.rootReply)
                 coVerify(exactly = 0) {
-                    CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), 90L, any(), any(), any(), any())
+                    CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), 90L, any(), any(), any(), any(), false)
                 }
                 assertEquals(10L, owner.commentUiState.value.comments.single().rpid)
             }
@@ -646,10 +649,10 @@ class DynamicCommentSendViewModelTest {
     fun `detail route pins an off page root while the main list is pending or fails without opening a thread`() = runTest(dispatcher) {
         val main = CompletableDeferred<Result<ReplyData>>()
         coEvery {
-            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), any(), false, true)
         } coAnswers { main.await() }
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(ReplyData(root = ReplyItem(rpid = 90L)))
         withViewModel { owner ->
             owner.openCommentSheet(subject, rootReplyId = 90L, targetReplyId = 91L, pinRootReply = true)
@@ -670,7 +673,7 @@ class DynamicCommentSendViewModelTest {
     @Test
     fun `resolved pin replaces a wrong cached root while retaining the selected child`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(ReplyData(
             root = ReplyItem(rpid = 90L), resolvedRootId = 90L, resolvedTargetReplyId = 91L,
         ))
@@ -695,7 +698,7 @@ class DynamicCommentSendViewModelTest {
         )
         var available = true
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             if (available) {
                 available = false
@@ -719,7 +722,7 @@ class DynamicCommentSendViewModelTest {
     fun `detail pin moves a cached main root first without duplicating it or changing the normal cache order`() = runTest(dispatcher) {
         val selected = ReplyItem(rpid = 90L)
         coEvery {
-            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), any(), false, true)
         } returns Result.success(ReplyData(replies = listOf(root, selected), cursor = ReplyCursor(isEnd = true)))
         withViewModel { owner ->
             owner.openCommentSheet(subject)
@@ -741,7 +744,7 @@ class DynamicCommentSendViewModelTest {
     @Test
     fun `off page detail pin is not injected into an ordinary reopening and root targeted routes normalize child selection`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(ReplyData(root = ReplyItem(rpid = 90L)))
         withViewModel { owner ->
             owner.openCommentSheet(subject, rootReplyId = 90L, targetReplyId = 90L, pinRootReply = true)
@@ -764,10 +767,10 @@ class DynamicCommentSendViewModelTest {
         var rootLikes = 4
         coEvery { CommentRepository.getCommentCountForSubject(any(), any()) } returns Result.success(13)
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers { Result.success(ReplyData(root = ReplyItem(rpid = 90L, like = rootLikes))) }
         coEvery {
-            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), any(), false, true)
         } coAnswers {
             val newest = arg<Int>(4) == CommentSortMode.NEWEST.apiMode
             val nextPage = arg<Int>(2) > 1
@@ -802,7 +805,7 @@ class DynamicCommentSendViewModelTest {
     fun `late cancellation resistant pin data cannot enter another dynamic or a closed comment page`() = runTest(dispatcher) {
         val response = CompletableDeferred<Result<ReplyData>>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers { withContext(NonCancellable) { response.await() } }
         withViewModel { owner ->
             owner.openCommentSheet(subject, rootReplyId = 90L, pinRootReply = true)
@@ -824,7 +827,7 @@ class DynamicCommentSendViewModelTest {
     fun `account changes discard an unresolved detail pin rather than carrying it into the next login`() = runTest(dispatcher) {
         val response = CompletableDeferred<Result<ReplyData>>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers { withContext(NonCancellable) { response.await() } }
         withViewModel { owner ->
             owner.openCommentSheet(subject, rootReplyId = 90L, pinRootReply = true)
@@ -845,7 +848,7 @@ class DynamicCommentSendViewModelTest {
     fun `wrong point lookup root is never pinned and a normal comment refresh can resolve the intended root`() = runTest(dispatcher) {
         var correct = false
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers { Result.success(ReplyData(root = ReplyItem(rpid = if (correct) 90L else 99L))) }
         withViewModel { owner ->
             owner.openCommentSheet(subject, rootReplyId = 90L, pinRootReply = true)
@@ -866,7 +869,7 @@ class DynamicCommentSendViewModelTest {
     @Test
     fun `off page pinned roots support optimistic actions rollback and deletion without changing the main list`() = runTest(dispatcher) {
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(ReplyData(root = ReplyItem(rpid = 90L, like = 4)))
         coEvery { CommentRepository.likeCommentForSubject(any(), any(), any(), any()) } returns Result.failure(IllegalStateException("offline"))
         coEvery { CommentRepository.hateCommentForSubject(any(), any(), any(), any()) } returns Result.failure(IllegalStateException("offline"))
@@ -896,7 +899,7 @@ class DynamicCommentSendViewModelTest {
     fun `thread like and unlike use current thread reaction and synchronize preview base and subject`() = runTest(dispatcher) {
         val child = ReplyItem(rpid = 20L, root = 10L, oid = 999L, replyType = 1, action = 1, like = 9)
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(threadPage(listOf(child), ""))
         coEvery { CommentRepository.likeCommentForSubject(any(), any(), any(), any()) } returns Result.success(Unit)
         withViewModel { owner ->
@@ -926,7 +929,7 @@ class DynamicCommentSendViewModelTest {
             ReplyItem(rpid = 20L, root = 10L, action = 1, like = 0),
         )) {
             coEvery {
-                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
             } returns Result.success(threadPage(listOf(child), ""))
             withViewModel { owner ->
                 owner.openCommentSheet(subject)
@@ -956,7 +959,7 @@ class DynamicCommentSendViewModelTest {
             owner.likeComment(20L)
             runCurrent()
             coEvery {
-                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
             } returns Result.success(threadPage(listOf(ReplyItem(rpid = 30L, root = 10L)), ""))
             owner.loadMoreSubReplies()
             runCurrent()
@@ -1015,7 +1018,7 @@ class DynamicCommentSendViewModelTest {
             withContext(NonCancellable) { pending.await() }
         }
         coEvery {
-            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), any(), false, true)
         } coAnswers {
             val loadedRoot = if (firstArg<Long>() == 3000L) root else root.copy(
                 replies = listOf(root.replies.orEmpty().single().copy(action = 1, like = 10)),
@@ -1043,7 +1046,7 @@ class DynamicCommentSendViewModelTest {
         var complete = false
         val requestedTargets = mutableListOf<Long>()
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } coAnswers {
             requestedTargets += arg<Long>(5)
             Result.success(if (complete) {
@@ -1079,7 +1082,7 @@ class DynamicCommentSendViewModelTest {
     fun `recovered dynamic target survives reply sending and a failed full thread refresh`() = runTest(dispatcher) {
         val target = ReplyItem(rpid = 91L, root = 90L, oid = 3000L, replyType = 11, parent = 92L, dialog = 92L)
         coEvery {
-            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+            CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
         } returns Result.success(ReplyData(
             replies = listOf(target), cursor = ReplyCursor(isEnd = true), isTargetOnly = true,
         ))
@@ -1096,7 +1099,7 @@ class DynamicCommentSendViewModelTest {
             assertEquals(91L, owner.subReplyState.value.items.last().parent)
 
             coEvery {
-                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any())
+                CommentRepository.getMobileSortedSubCommentsForSubject(any(), any(), any(), any(), any(), any(), any(), false)
             } returns Result.failure(IllegalStateException("offline"))
             owner.refreshSubReplies()
             runCurrent()
@@ -1132,7 +1135,14 @@ class DynamicCommentSendViewModelTest {
         val application = mockk<Application>(relaxed = true)
         every { application.applicationContext } returns application
         every { application.getSharedPreferences(any(), any()) } returns preferences
-        val owner = DynamicViewModel(application)
+        // DynamicViewModel 初始化会读 SettingsManager，而 Context.settingsDataStore 在整个测试
+        // 进程内是单例：第一次访问时绑定的目录会被后续所有用例复用。mock Application 默认
+        // filesDir 是空串，会让 DataStore 的文件路径缺少父目录，后续用例一读就 NPE，因此这里
+        // 必须给出可用的真实目录。
+        val appDir = java.nio.file.Files.createTempDirectory("dynamic-comment-send").toFile()
+        every { application.filesDir } returns File(appDir, "files").apply { mkdirs() }
+        every { application.cacheDir } returns File(appDir, "cache").apply { mkdirs() }
+        val owner = DynamicViewModel(application, filterRules, dispatcher)
         try {
             runCurrent()
             block(owner)

@@ -2,6 +2,7 @@ package com.android.purebilibili.feature.home.components
 
 import androidx.compose.ui.graphics.Color
 import com.android.purebilibili.core.ui.AppTopTabPresentation
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -268,7 +269,9 @@ class TopTabMotionVelocityTest {
             .substringBefore("itemsIndexed(")
 
         assertTrue(source.contains(".zIndex(3f)"))
-        assertTrue(source.contains(".then(indicatorGestureModifier)"))
+        // 指示器拖拽直接复用已构建的 draggable 修饰符（旧的 gesture 派生修饰符已合并）。
+        assertTrue(source.contains("val indicatorDragModifier = if (indicatorDragEnabled) {"))
+        assertTrue(source.contains("indicatorDraggableState"))
         assertTrue(source.contains(".then(indicatorDragModifier)"))
         assertTrue(source.contains("Modifier.draggable("))
         assertTrue(source.contains("orientation = Orientation.Horizontal"))
@@ -299,25 +302,41 @@ class TopTabMotionVelocityTest {
     @Test
     fun `top tab export defers lazy row scroll reads to its graphics layer`() {
         val source = loadSource("app/src/main/java/com/android/purebilibili/feature/home/components/TopBar.kt")
-        val exportSource = source
-            .substringAfter("val topTabListScrollOffsetPxProvider = {")
-            .substringBefore("LazyRow(")
+        val exportSource = SourceTextAssertions.slice(
+            source,
+            "val topTabListScrollOffsetPxProvider = {",
+            "// 隐藏玻璃采样中，背景和触摸高光刷新只重放文字指令。",
+        )
 
         assertTrue(exportSource.contains("listState.firstVisibleItemScrollOffset"))
+        // 采样/渲染层在 graphicsLayer / 位置回调里读取同一 provider，LazyRow 本身不订阅滚动。
+        assertTrue(exportSource.contains("graphicsLayer {"))
         assertEquals(3, exportSource.split("topTabListScrollOffsetPxProvider()").size - 1)
     }
 
     @Test
     fun `top tab liquid panel offset moves indicator without rebounding labels`() {
         val source = loadSource("app/src/main/java/com/android/purebilibili/feature/home/components/TopBar.kt")
-        val stableContentGroup = source
-            .substringAfter("val topTabIndicatorPanelOffsetPx =")
-            .substringBefore("// stable export + visible content with indicator-only motion")
 
-        assertFalse(stableContentGroup.contains("translationX = topTabIndicatorPanelOffsetPx"))
+        // 只有指示器图层消费面板偏移；采样层与可见标签不跟随，避免整体回弹。
+        assertTrue(source.contains("translationX = indicatorTranslationPx + panelOffsetPx"))
+        assertFalse(source.contains("translationX = topTabIndicatorPanelOffsetPx"))
+        assertEquals(1, source.split("translationX = indicatorTranslationPx + panelOffsetPx").size - 1)
+        // 末端惯性由纯函数按边缘距离衰减，避免指示器压出 dock 边缘出现第二层轮廓。
         assertEquals(
-            3,
-            stableContentGroup.split("indicatorPanelOffsetPx = topTabIndicatorPanelOffsetPx").size - 1
+            12f,
+            resolveTopTabEdgeAwarePanelOffsetPx(position = 0f, lastIndex = 4, panelOffsetPx = 12f),
+            0.001f,
+        )
+        assertEquals(
+            0f,
+            resolveTopTabEdgeAwarePanelOffsetPx(position = 4f, lastIndex = 4, panelOffsetPx = 12f),
+            0.001f,
+        )
+        assertEquals(
+            0f,
+            resolveTopTabEdgeAwarePanelOffsetPx(position = 2f, lastIndex = 4, panelOffsetPx = 0f),
+            0.001f,
         )
     }
 
@@ -326,8 +345,9 @@ class TopTabMotionVelocityTest {
         val headerSource = loadSource("app/src/main/java/com/android/purebilibili/feature/home/components/HomeHeader.kt")
         val homeSource = loadSource("app/src/main/java/com/android/purebilibili/feature/home/HomeScreen.kt")
 
-        assertTrue(headerSource.contains("alpha = searchContentAlphaProvider.value"))
-        assertTrue(headerSource.contains("translationY = searchContentTranslationProvider.value()"))
+        // 搜索行透明度由 revealFraction 解析，拖拽只改 translationY，不重算布局留白。
+        assertTrue(headerSource.contains("searchAlpha = if (revealFraction > 0f && searchBarHeightPx > 0f) 1f else 0f"))
+        assertTrue(headerSource.contains("translationY = searchContentTranslationProvider()"))
         assertFalse(headerSource.contains("searchContentTranslationYPx"))
         assertFalse(headerSource.contains("onIndicatorClearanceChanged = { clearance ->"))
         assertFalse(homeSource.contains("topTabIndicatorClearance"))
@@ -460,6 +480,6 @@ class TopTabMotionVelocityTest {
             File(normalizedPath)
         ).firstOrNull { it.exists() }
         require(sourceFile != null) { "Cannot locate $path from ${File(".").absolutePath}" }
-        return sourceFile.readText()
+        return sourceFile.readText().replace("\r\n", "\n")
     }
 }

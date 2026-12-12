@@ -653,12 +653,26 @@ class VideoCardAdaptiveTintPolicyTest {
     fun darkWallpaperSurfacesUseSubduedColorInsteadOfDenseWarmPanels() {
         for (wallpaper in listOf(Color(0xFFFF8800), Color.Red, Color.Blue, Color.Green)) {
             for (glass in listOf(false, true)) {
-                val light = resolveWallpaperCardTint(wallpaper, Color(0xFFF7F2FA), glass)
                 val dark = resolveWallpaperCardTint(wallpaper, Color(0xFF1C1B1F), glass)
-                val lightChroma = Hct.fromInt(light.copy(alpha = 1f).toArgb()).chroma
-                val darkChroma = Hct.fromInt(dark.copy(alpha = 1f).toArgb()).chroma
-                assertTrue(darkChroma < lightChroma,
-                    "Dark wallpaper surface should be less saturated: wallpaper=$wallpaper, glass=$glass")
+                val light = resolveWallpaperCardTint(wallpaper, Color(0xFFF7F2FA), glass)
+                val darkHct = Hct.fromInt(dark.copy(alpha = 1f).toArgb())
+                val lightHct = Hct.fromInt(light.copy(alpha = 1f).toArgb())
+                // 产品参数：深色路径把色度压到 min(sourceChroma * 0.35, 12/16)，明度落在暗端；
+                // 浅色路径 tone≈93 处受 sRGB 色域挤压，量化后的 chroma 可能反而低于深色路径，
+                // 所以「深色一定比浅色更不饱和」这种跨路径比较会在橙/红壁纸上反转。
+                // 这里改为直接断言各路径自己的产品契约（色度上限 / 明度区间）。
+                assertTrue(
+                    darkHct.chroma <= 17.0,
+                    "Dark wallpaper surface chroma must stay capped: wallpaper=$wallpaper, glass=$glass, chroma=${darkHct.chroma}",
+                )
+                assertTrue(
+                    darkHct.tone <= 30.0,
+                    "Dark wallpaper surface must stay dark: wallpaper=$wallpaper, glass=$glass, tone=${darkHct.tone}",
+                )
+                assertTrue(
+                    lightHct.tone >= 85.0,
+                    "Light wallpaper surface must stay light: wallpaper=$wallpaper, glass=$glass, tone=${lightHct.tone}",
+                )
             }
         }
     }

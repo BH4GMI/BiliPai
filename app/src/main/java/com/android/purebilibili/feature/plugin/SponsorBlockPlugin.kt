@@ -1,6 +1,8 @@
 // 文件路径: feature/plugin/SponsorBlockPlugin.kt
 package com.android.purebilibili.feature.plugin
 
+import com.android.purebilibili.feature.settings.rememberSettingsSemanticIcon
+import com.android.purebilibili.feature.settings.SettingsIconRole
 import com.android.purebilibili.core.plugin.BuiltinPluginIds
 
 import com.android.purebilibili.core.ui.AppContentColors
@@ -1087,6 +1089,7 @@ class SponsorBlockPlugin : BuiltinPlugin, PlayerPluginApi {
                             AppPreference(
                                 title = setting.title,
                                 value = colorHex,
+                                icon = rememberSettingsSemanticIcon(SettingsIconRole.SPONSOR_MARKER),
                                 leadingContent = {
                                     Box(
                                         modifier = Modifier
@@ -1367,6 +1370,7 @@ private fun SponsorBlockCategorySettingsSection(
             title = setting.title,
             subtitle = setting.description,
             selectedValue = setting.behavior,
+            icon = rememberSettingsSemanticIcon(SettingsIconRole.SPONSOR_MARKER),
             options = if (setting.category in SponsorCategory.AIGC_CATEGORIES) aigcBehaviorOptions else behaviorOptions,
             leadingContent = {
                 Box(

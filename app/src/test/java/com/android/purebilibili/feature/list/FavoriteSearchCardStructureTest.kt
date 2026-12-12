@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.list
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,8 +51,12 @@ class FavoriteSearchCardStructureTest {
     @Test
     fun `history list opts into playback stats without changing favorite search`() {
         val screen = loadSource(COMMON_LIST_SCREEN_PATH)
-        val historyCall = screen.substringAfter("if (historyViewModel != null)")
-            .substringBefore("} else {")
+        // 以历史分页容器为语义锚点，避免被更早的同名字符串截断。
+        val historyCall = SourceTextAssertions.slice(
+            screen,
+            "isRefreshing = isHistoryRefreshing",
+            "onCollectionClick = onCollectionClick",
+        )
         assertTrue(
             "history list follows the home playback-stat placement",
             historyCall.contains("showHistoryPlaybackStats = true"),
@@ -112,10 +116,7 @@ class FavoriteSearchCardStructureTest {
         )
     }
 
-    private fun loadSource(path: String): String {
-        val candidates = listOf(File(path), File("../$path"))
-        return candidates.first { it.exists() }.readText()
-    }
+    private fun loadSource(path: String): String = SourceTextAssertions.read(path)
 
     private companion object {
         const val COMMON_LIST_SCREEN_PATH =

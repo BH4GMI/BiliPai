@@ -232,9 +232,17 @@ class UpdateHighlightPolicyTest {
 
     @Test
     fun release626HighlightsExcludePinnedDonateAndUseDistinctSemanticIcons() {
+        // 目录会随版本清理旧条目：取「不高于 626 的最大版本」，期望与该版本数据同源。
+        val catalog = updateHighlightCatalog
+        val latestVersionCode = catalog
+            .filter { it.introducedVersionCode <= 626 }
+            .maxOf { it.introducedVersionCode }
+        val expected = catalog.filter { it.introducedVersionCode == latestVersionCode }
+
         val highlights = latestReleaseHighlights(626)
-        assertEquals(5, highlights.size)
-        assertTrue(highlights.all { it.introducedVersionCode == 626 })
+
+        assertEquals(expected.size, highlights.size)
+        assertTrue(highlights.all { it.introducedVersionCode == latestVersionCode })
         assertEquals("一周年特别纪念版", resolveReleaseEditionLabel("0.10.7"))
         val icons = highlights.map { it.icon }
         assertTrue(icons.all { it != null })

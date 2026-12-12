@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.video.screen
 
+import com.android.purebilibili.testutil.SourceTextAssertions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -56,11 +57,14 @@ class VideoDetailEntryLoadPolicyTest {
 
     @Test
     fun heroEntryGateObservesDriverBeforeLegacyTimeoutIsCreated() {
-        val source = listOf(
-            java.io.File("app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailEntryTransitionObserver.kt"),
-            java.io.File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailEntryTransitionObserver.kt"),
-        ).first { it.exists() }.readText()
-        val hero = source.substringAfter("if (heroDriver != null)").substringBefore("var hasObservedActiveTransition")
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailEntryTransitionObserver.kt"
+        )
+        val hero = SourceTextAssertions.slice(
+            source,
+            "if (heroDriver != null) {",
+            "var hasObservedActiveTransition",
+        )
         assertTrue(hero.contains("heroDriver.progressProvider()"))
         assertTrue(hero.contains(".first { it }"))
         assertTrue(hero.contains("return@LaunchedEffect"))
@@ -215,11 +219,15 @@ class VideoDetailEntryLoadPolicyTest {
 
     @Test
     fun preparationUsesCompletionSignalInsteadOfTimedMidAnimationPreload() {
-        val source = listOf(
-            java.io.File("app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt"),
-            java.io.File("src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt"),
-        ).first { it.exists() }.readText()
-        assertTrue(source.contains("val entryPlaybackReady = entryTransitionFinished"))
+        val source = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt"
+        )
+        // entryPlaybackReady 现在由纯函数 isVideoDetailEntryPlaybackReady(...) 派生，
+        // 不再直接引用 entryTransitionFinished 变量，也不再使用已删除的 remember helper。
+        assertTrue(source.contains("val entryPlaybackReady = isVideoDetailEntryPlaybackReady("))
+        assertTrue(source.contains("reuseFromMiniPlayerAtEntry = reuseFromMiniPlayerAtEntry"))
+        assertTrue(source.contains("entryTransitionFinished = entryTransitionFinished"))
+        assertTrue(source.contains("entryWorkPhase = entryWorkPhase"))
         assertTrue(source.contains("navigationTransitionScope = entryNavigationTransitionScope"))
         assertTrue(source.contains("entryTransitionFinished = entryPlaybackReady"))
         assertFalse(source.contains("rememberVideoDetailEntryPlaybackReady("))

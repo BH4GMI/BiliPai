@@ -1,6 +1,6 @@
 package com.android.purebilibili.feature.video.screen
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -25,7 +25,11 @@ class VideoContentSectionPerformanceStructureTest {
         val source = loadSource(
             "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoContentSection.kt"
         )
-        val commentTabSource = source.substringAfter("internal fun VideoCommentTab(")
+        val commentTabSource = SourceTextAssertions.slice(
+            source,
+            "internal fun VideoCommentTab(",
+            "internal fun LandscapeCommentPanel(",
+        )
 
         assertTrue(commentTabSource.contains("val shouldLoadMore by remember("))
         assertTrue(commentTabSource.contains("LaunchedEffect(shouldLoadMore, isRepliesRefreshing, repliesError, paginationPage)"))
@@ -46,7 +50,9 @@ class VideoContentSectionPerformanceStructureTest {
         assertTrue(source.contains("reduceVideoContentTabBarCollapseOnPreScroll("))
         assertTrue(source.contains("reduceVideoContentTabBarCollapseOnPostScroll("))
         assertTrue(source.contains("nestedScroll(tabBarCollapseConnection)"))
-        assertTrue(source.contains("var commentHeaderCollapsePx by remember"))
+        // 折叠高度委托给 remember 出来的 mutable float state（排序栏随滚动收缩）。
+        assertTrue(source.contains("val commentHeaderCollapseState = remember(commentListState)"))
+        assertTrue(source.contains("var commentHeaderCollapsePx by commentHeaderCollapseState"))
         assertTrue(source.contains("resolveVideoContentTabBarCollapseProgress("))
         assertTrue(source.contains("enabled = commentHeaderCollapseEnabled"))
         assertFalse(source.contains("visible = !collapseTabBarForCommentScroll"))
@@ -60,11 +66,18 @@ class VideoContentSectionPerformanceStructureTest {
         assertFalse(sharedHeader.contains("listAtTop"))
         assertFalse(sharedHeader.contains("showNativeTitle"))
         assertTrue(source.contains("val commentListAtTop by remember(commentListState)"))
-        assertTrue(source.contains("commentHeaderCollapseEnabled by remember(pagerState)"))
-        assertTrue(source.contains("showHeader = !immersiveVideoContentChromeEnabled && !liquidGlassEnabled"))
-        assertTrue(source.contains("floatingHeaderContentPaddingPx = if (immersiveVideoContentChromeEnabled || liquidGlassEnabled)"))
+        // 折叠开关同时依赖浮层 header 与顶栏滚动隐藏两个设置，并随分页状态重算。
+        assertTrue(
+            source.contains(
+                "val commentHeaderCollapseEnabled by remember(pagerState, showFloatingCommentHeader, tabBarScrollHideEnabled)"
+            )
+        )
+        assertTrue(source.contains("showHeader = !showFloatingCommentHeader"))
+        assertTrue(source.contains("showHeader = false"))
+        assertTrue(source.contains("floatingHeaderContentPaddingPx = if (showFloatingCommentHeader) {"))
         assertTrue(source.contains("tabBarVisibleHeightPx() + commentHeaderVisibleHeightPx() * commentFraction"))
-        assertTrue(source.contains(".videoContentHeight(commentHeaderVisibleHeightPx)"))
+        assertTrue(source.contains(".videoContentHeight {"))
+        assertTrue(source.contains("commentHeaderVisibleHeightPx"))
         assertFalse(source.contains("tabBarVisibleHeightPx() + commentHeaderHeightProvider() * commentFraction"))
         assertTrue(source.contains("CommentSortFilterBar("))
         assertTrue(sharedHeader.contains("liquidGlassEffectsEnabled = liquidGlassEnabled"))
@@ -76,16 +89,10 @@ class VideoContentSectionPerformanceStructureTest {
         assertFalse(source.contains("pagerState.currentPage == 1 || pagerState.isScrollInProgress"))
         assertTrue(source.contains("progressiveTopFadeEnabled"))
         assertTrue(source.contains(".topSolidProgressiveFade("))
-        assertTrue(source.contains("showHeader = !immersiveVideoContentChromeEnabled"))
+        // 浮层 header 只在玻璃或沉浸式 chrome 开启时接管；普通模式仍由列表内标题承担。
+        assertTrue(source.contains("val showFloatingCommentHeader = liquidGlassEnabled || immersiveVideoContentChromeEnabled"))
         assertTrue(source.contains("showDanmakuActions && shouldShowVideoContentTabBarDanmakuActions(selectedTabIndex)"))
     }
 
-    private fun loadSource(path: String): String {
-        val candidates = listOf(
-            File(path),
-            File("app", path.removePrefix("app/")),
-            File(path.removePrefix("app/"))
-        )
-        return candidates.first { it.exists() }.readText()
-    }
+    private fun loadSource(path: String): String = SourceTextAssertions.read(path)
 }

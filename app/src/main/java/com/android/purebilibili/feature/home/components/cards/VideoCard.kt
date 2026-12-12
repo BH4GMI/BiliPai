@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.home.components.cards
 
+import com.android.purebilibili.core.ui.AppChromeSizeTokens
 import androidx.compose.ui.res.stringResource
 import com.android.purebilibili.R
 import com.android.purebilibili.core.ui.transition.NavigationReturnLandingStyle
@@ -2419,28 +2420,36 @@ private fun ColumnScope.VideoCardInfoSection(
                     nativeTrailingActions()
                 } else {
                     if (onUnfavorite != null) {
+                        // cornerActionSize 只描述视觉尺寸；触控目标按 48dp 约定外扩。
                         Box(
                             modifier = Modifier
-                                .size(cornerActionSize)
+                                .size(AppChromeSizeTokens.MinimumTouchTarget)
                                 .appActionClickable {
                                     haptic(HapticType.MEDIUM)
                                     onShowUnfavoriteDialog()
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            AppIcon(
-                                imageVector = Icons.Outlined.Close,
-                                contentDescription = stringResource(R.string.w8h_remove_from_favorites_desc),
-                                modifier = Modifier.size(AppSpacingTokens.Large),
-                                tint = adaptiveContentColors.subtitleColor.copy(alpha = 0.7f),
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(cornerActionSize),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AppIcon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = stringResource(R.string.w8h_remove_from_favorites_desc),
+                                    modifier = Modifier.size(AppSpacingTokens.Large),
+                                    tint = adaptiveContentColors.subtitleColor.copy(alpha = 0.7f),
+                                )
+                            }
                         }
                     }
 
                     if (hasOverflowMenu) {
+                        // 视觉仍是 cornerActionSize，触控目标同样外扩到 48dp。
                         Box(
                             modifier = Modifier
-                                .size(cornerActionSize)
+                                .size(AppChromeSizeTokens.MinimumTouchTarget)
                                 .let { mod ->
                                     val moreDesc = stringResource(R.string.w8h_more_actions)
                                     mod.semantics { contentDescription = moreDesc }
@@ -2455,12 +2464,17 @@ private fun ColumnScope.VideoCardInfoSection(
                                 },
                             contentAlignment = Alignment.Center,
                         ) {
-                            AppIcon(
-                                imageVector = Icons.Outlined.MoreVert,
-                                contentDescription = null,
-                                tint = adaptiveContentColors.subtitleColor,
-                                modifier = Modifier.size(17.dp),
-                            )
+                            Box(
+                                modifier = Modifier.size(cornerActionSize),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AppIcon(
+                                    imageVector = Icons.Outlined.MoreVert,
+                                    contentDescription = null,
+                                    tint = adaptiveContentColors.subtitleColor,
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
                         }
                     }
                 }

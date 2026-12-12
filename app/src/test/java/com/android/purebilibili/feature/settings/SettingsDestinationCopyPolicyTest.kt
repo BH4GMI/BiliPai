@@ -24,7 +24,7 @@ class SettingsDestinationCopyPolicyTest {
 
     @Test
     fun knownDestinations_keepUnifiedTitles() {
-        assertEquals("界面外观", settingsDestinationCopy(SettingsSearchTarget.APPEARANCE).title)
+        assertEquals("外观设置", settingsDestinationCopy(SettingsSearchTarget.APPEARANCE).title)
         assertEquals("播放器与画质", settingsDestinationCopy(SettingsSearchTarget.PLAYBACK).title)
         assertEquals("导航设置", settingsDestinationCopy(SettingsSearchTarget.BOTTOM_BAR).title)
         assertEquals("WebDAV 云备份", settingsDestinationCopy(SettingsSearchTarget.WEBDAV_BACKUP).title)

@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.video.policy
 
+import com.android.purebilibili.core.ui.resolveCollapseScrollOffset
 import kotlin.math.abs
 
 internal data class VideoDetailScrollUpdate(
@@ -91,13 +92,11 @@ private fun reduceVideoDetailScrollOffset(
     currentOffsetPx: Float,
     deltaPx: Float,
     minOffsetPx: Float,
-    maxOffsetPx: Float = 0f,
     minUpdateDeltaPx: Float
 ): VideoDetailScrollUpdate? {
-    if (abs(deltaPx) < minUpdateDeltaPx) return null
-    val nextOffset = (currentOffsetPx + deltaPx).coerceIn(minOffsetPx, maxOffsetPx)
+    val nextOffset = resolveCollapseScrollOffset(currentOffsetPx, deltaPx, minOffsetPx, minUpdateDeltaPx)
     val consumedDelta = nextOffset - currentOffsetPx
-    if (abs(consumedDelta) < minUpdateDeltaPx) return null
+    if (consumedDelta == 0f) return null
     return VideoDetailScrollUpdate(
         nextOffsetPx = nextOffset,
         consumedDeltaPx = consumedDelta

@@ -1,6 +1,7 @@
 // 文件路径: feature/watchlater/WatchLaterScreen.kt
 package com.android.purebilibili.feature.watchlater
 
+import com.android.purebilibili.core.ui.AppChromeSizeTokens
 import com.android.purebilibili.app.StatusBarScrollToTopHandler
 
 import com.android.purebilibili.core.util.animateScrollToTop
@@ -2317,10 +2318,11 @@ private fun WatchLaterVideoCard(
                             Spacer(modifier = Modifier.weight(1f))
                         }
                         if (!isBatchMode) {
+                            // 32dp 是旧的视觉尺寸，低于 48dp 触控约定；透明按钮按最小触控目标展开。
                             AppIconButton(
                                 onClick = onRemove,
                                 enabled = enabled,
-                                modifier = Modifier.size(32.dp),
+                                modifier = Modifier.size(AppChromeSizeTokens.MinimumTouchTarget),
                             ) {
                                 AppIcon(
                                     imageVector = Icons.Rounded.Close,

@@ -9,12 +9,14 @@ import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.exoplayer.ExoPlayer
 import com.android.purebilibili.core.lifecycle.BackgroundManager
+import com.android.purebilibili.feature.widget.PlaybackWidgetProvider
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -101,7 +103,7 @@ class BackgroundPausedReleaseTest {
             fixture.pause()
             runCurrent()
             val replacement = mockk<ExoPlayer>(relaxed = true)
-            setField(fixture.manager, "_externalPlayer", replacement)
+            setDelegateState(fixture.manager, "_externalPlayer", replacement)
             advanceTimeBy(BACKGROUND_PAUSED_RELEASE_DELAY_MS)
             runCurrent()
             verify(exactly = 0) { fixture.player.stop() }
@@ -145,8 +147,23 @@ class BackgroundPausedReleaseTest {
         mockkObject(BackgroundManager)
         every { BackgroundManager.isInBackground } returns true
         val context = mockk<Context>(relaxed = true)
+        // 播放器会读取设置（DataStore）与构建媒体通知：纯 JVM 下 mock 的 Context 必须给出
+        // 真实的文件目录，否则 DataStore 会以 null 父目录构造 File 直接 NPE。
+        val appDir = java.nio.file.Files.createTempDirectory("background-paused-release").toFile()
+        every { context.filesDir } returns File(appDir, "files").apply { mkdirs() }
+        every { context.cacheDir } returns File(appDir, "cache").apply { mkdirs() }
+        every { context.applicationContext } returns context
+        every { context.packageName } returns "com.android.purebilibili"
         every { context.getSystemService(Context.NOTIFICATION_SERVICE) } returns mockk<NotificationManager>(relaxed = true)
         every { context.startService(any()) } returns ComponentName("com.android.purebilibili", "PlaybackService")
+        // 媒体通知与播放小组件都会走 PlaybackWidgetProvider，而 requestUpdate/render 通过
+        // AppWidgetManager.getInstance(context) 取系统服务。android.jar 的这个静态方法在纯 JVM
+        // 单测里只返回默认值 null，必然 NPE；因此整体替换 widget 入口为空实现（同
+        // MiniPlayerManagerLeakCleanupTest）。不能改用 mockkStatic(AppWidgetManager)：
+        // 该静态替身会随其它用例的 unmockkAll 失效。
+        mockkObject(PlaybackWidgetProvider.Companion)
+        every { PlaybackWidgetProvider.requestUpdate(any()) } returns Unit
+        every { PlaybackWidgetProvider.publish(any(), any(), any(), any()) } returns Unit
         val constructor = MiniPlayerManager::class.java.getDeclaredConstructor(Context::class.java)
         constructor.isAccessible = true
         val manager = constructor.newInstance(context)
@@ -158,7 +175,9 @@ class BackgroundPausedReleaseTest {
         every { player.playbackState } answers { fixture.playbackState }
         every { player.stop() } answers { fixture.playbackState = Player.STATE_IDLE }
         every { player.trackSelectionParameters } returns TrackSelectionParameters.DEFAULT_WITHOUT_CONTEXT
-        setField(manager, "_externalPlayer", player)
+        // MiniPlayerManager 的 _externalPlayer 是 Compose 委托属性（by mutableStateOf），
+        // 底层字段名为 "_externalPlayer$delegate"，直接反射原字段会抛 NoSuchFieldException。
+        setDelegateState(manager, "_externalPlayer", player)
         setField(manager, "backgroundOptimizationPlayer", player)
         setField(manager, "isLowMemoryMode", true)
         setField(manager, "foregroundResumeIntent", true)
@@ -167,6 +186,10 @@ class BackgroundPausedReleaseTest {
             block(fixture)
         } finally {
             manager.release()
+            // release() 只是取消单例内部作用域；已经排队到测试调度器上的设置收集续体会在
+            // 取消被观察到之前继续跑一轮。必须在 unmockkAll() 之前把它排空，
+            // 否则续体会调用已拆除的 SettingsManager mock，抛成下一个用例开始前的未捕获异常。
+            testScheduler.runCurrent()
             BackgroundManager.removeListener(manager)
             unmockkAll()
             Dispatchers.resetMain()
@@ -179,6 +202,13 @@ class BackgroundPausedReleaseTest {
 
         private fun setField(manager: MiniPlayerManager, name: String, value: Any) {
             MiniPlayerManager::class.java.getDeclaredField(name).apply { isAccessible = true }.set(manager, value)
+        }
+
+        /** 写入 Compose 委托属性（`by mutableStateOf`）的真实底层字段 `${name}$delegate`。 */
+        @Suppress("UNCHECKED_CAST")
+        private fun setDelegateState(manager: MiniPlayerManager, name: String, value: Any?) {
+            val state = getField(manager, "$name\$delegate") as MutableState<Any?>
+            state.value = value
         }
 
         @Suppress("UNCHECKED_CAST")

@@ -6,12 +6,16 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.TweenSpec
 import androidx.compose.ui.geometry.Rect
+import com.android.purebilibili.core.store.CardTransitionCurve
+import com.android.purebilibili.core.store.CardTransitionMotionConfig
 import com.android.purebilibili.core.ui.motion.AppMotionEasing
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -43,7 +47,10 @@ class VideoSharedTransitionPolicyTest {
         assertSame(curve, hero.cancelSpatialSpec)
         assertTrue(hero.returnSpatialSpec.transform(.5f) < curve.transform(.5f))
         assertSame(curve, content.enterAlphaEasing)
-        assertSame(curve, content.returnAlphaEasing)
+        // 「过渡曲线」设置项给返回单独一套缓动：STANDARD 档的返回曲线与进场不同。
+        val standardReturnEasing = resolveCardTransitionReturnEasing(CardTransitionMotionConfig.Standard)
+        assertSame(standardReturnEasing, content.returnAlphaEasing)
+        assertNotSame(content.enterAlphaEasing, content.returnAlphaEasing)
         assertSame(LinearEasing, hero.predictiveSeekSpec)
         assertSame(LinearEasing, hero.effectsEasing)
         val reduced = resolveVideoHeroMotionSpec(360, reducedMotion = true)
@@ -145,7 +152,7 @@ class VideoSharedTransitionPolicyTest {
     }
 
     @Test
-    fun videoSharedTransitionAlphaSharesCardSpatialCurve() {
+    fun videoSharedTransitionAlphaSplitsEnterAndReturnCurves() {
         val motion = resolveVideoCardSharedTransitionMotionSpec(
             sourceRoute = "home",
             transitionEnabled = true
@@ -153,13 +160,29 @@ class VideoSharedTransitionPolicyTest {
         val enter = motion.enterAlphaEasing
         val returning = motion.returnAlphaEasing
 
-        assertSame(enter, returning)
+        // 进场沿用卡片空间曲线，返回改为「过渡曲线」设置项的独立返回档。
+        assertSame(resolveCardTransitionEnterEasing(CardTransitionMotionConfig.Standard), enter)
+        assertSame(resolveCardTransitionReturnEasing(CardTransitionMotionConfig.Standard), returning)
+        assertNotSame(enter, returning)
         assertEquals(
             resolveVideoCardSharedTransitionSpatialEasing().transform(0.5f),
             enter.transform(0.5f),
             0.001f,
         )
         assertTrue(enter.transform(0.5f) > 0.7f)
+        // 返回曲线把更多行程留给中后段：同一进度下的落位更晚（数值更小）。
+        assertTrue(returning.transform(0.5f) < enter.transform(0.5f))
+
+        // LINEAR 档两路都退化为 Linear，说明该设置项确实对返回生效。
+        val linearMotion = resolveVideoCardSharedTransitionMotionSpec(
+            sourceRoute = "home",
+            transitionEnabled = true,
+            speedSettings = VideoSharedTransitionSpeedSettings(
+                motionConfig = CardTransitionMotionConfig(curve = CardTransitionCurve.LINEAR),
+            ),
+        )
+        assertSame(LinearEasing, linearMotion.enterAlphaEasing)
+        assertSame(LinearEasing, linearMotion.returnAlphaEasing)
     }
 
     @Test
@@ -487,13 +510,22 @@ class VideoSharedTransitionPolicyTest {
     }
 
     @Test
-    fun cardShellSharedBoundsHelperUsesCardShellKeyNotCoverKey() {
-        val helperSource = File(
-            "src/main/java/com/android/purebilibili/core/ui/transition/VideoCardShellSharedBounds.kt"
-        ).readText()
+    fun cardShellKeyFactoryLivesInSharedElementKeyFileNotInTheShellGeometryFile() {
+        // 0.13 起 shell 几何文件只保留 resize mode / cover 挂载判定；
+        // 整卡 key 工厂统一在 BiliPaiSharedElementKey.kt，且仍是 CARD_SHELL 元素。
+        val helperSource = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/core/ui/transition/VideoCardShellSharedBounds.kt"
+        )
+        val keySource = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/core/ui/transition/BiliPaiSharedElementKey.kt"
+        )
 
-        assertTrue(helperSource.contains("videoCardShellSharedElementKey("))
-        assertFalse(helperSource.contains("videoCoverSharedElementKey("))
+        assertFalse(helperSource.contains("SharedElementKey("))
+        assertTrue(keySource.contains("fun videoCardShellSharedElementKey("))
+        assertTrue(keySource.contains("element = VideoSharedElement.CARD_SHELL"))
+        assertTrue(keySource.contains("sourceRoute = normalizeSharedElementSourceRoute(sourceRoute)"))
+        // 两路 key 必须区分元素，避免整卡 shell 与封面互相抢戏。
+        assertTrue(keySource.contains("element = VideoSharedElement.COVER"))
     }
 
     @Test
@@ -569,10 +601,16 @@ class VideoSharedTransitionPolicyTest {
         assertEquals(209, motion.contentDurationMillis)
         assertEquals(8, motion.contentSlideOffsetDp)
         assertEquals(1f, motion.contentInitialScale, 0.0001f)
-        assertSame(motion.enterAlphaEasing, motion.returnAlphaEasing)
+        // 默认 STANDARD 档：进场与返回各用一套缓动（返回更靠后段完成）。
+        assertNotSame(motion.enterAlphaEasing, motion.returnAlphaEasing)
         assertEquals(
             resolveVideoCardSharedTransitionSpatialEasing().transform(0.35f),
             motion.enterAlphaEasing.transform(0.35f),
+            0.001f,
+        )
+        assertEquals(
+            resolveCardTransitionReturnEasing(CardTransitionMotionConfig.Standard).transform(0.35f),
+            motion.returnAlphaEasing.transform(0.35f),
             0.001f,
         )
         assertEquals(
@@ -886,12 +924,13 @@ class VideoSharedTransitionPolicyTest {
 
     @Test
     fun homeVideoCardPropagatesClickToPlayPlaybackIntent() {
-        val cardSource = File(
-            "src/main/java/com/android/purebilibili/feature/home/components/cards/VideoCard.kt"
-        ).readText()
+        val cardSource = SourceTextAssertions.read(
+            "app/src/main/java/com/android/purebilibili/feature/home/components/cards/VideoCard.kt"
+        )
 
         assertTrue(cardSource.contains("resolveVideoSharedTransitionPlaybackIntent("))
-        assertTrue(cardSource.contains("SettingsManager.getClickToPlaySync(context)"))
+        // 「点击即播」由组合局部下发，卡片不再每次点击同步读 DataStore。
+        assertTrue(cardSource.contains("LocalClickToPlayEnabled.current"))
         assertTrue(cardSource.contains("playbackIntent = videoSharedPlaybackIntent"))
     }
 
@@ -904,7 +943,7 @@ class VideoSharedTransitionPolicyTest {
     }
 
     @Test
-    fun livePlayerAndExpandedLayoutSharedBoundsDoNotUseUnsynchronizedSpatialSpring() {
+    fun livePlayerAndExpandedLayoutSharedBoundsOnlyFallBackToSpatialSpecWhenDisabled() {
         val playerSource = listOf(
             File("app/src/main/java/com/android/purebilibili/feature/video/ui/section/VideoPlayerSection.kt"),
             File("src/main/java/com/android/purebilibili/feature/video/ui/section/VideoPlayerSection.kt")
@@ -920,9 +959,17 @@ class VideoSharedTransitionPolicyTest {
 
         assertTrue(playerSource.contains("livePlayerSharedTransitionMotionSpec"))
         assertTrue(playerSource.contains("videoSharedElementBoundsTransformSpec("))
-        assertFalse(
-            playerSource.contains("com.android.purebilibili.core.ui.motion.AppMotionTokens.spatialSpec()"),
-            "VideoPlayerSection should not use spatialSpec() for shared bounds"
+        // 未同步的空间 spring 只允许作为「过渡动效关闭」时的兜底，
+        // 开启时必须走视频卡专用 motion spec，避免共享 bounds 与壳落位脱节。
+        SourceTextAssertions.assertContains(
+            playerSource,
+            "if (motionSpec.enabled) { videoSharedElementBoundsTransformSpec(",
+            "Enabled shared bounds must use the explicit card motion spec",
+        )
+        SourceTextAssertions.assertContains(
+            playerSource,
+            "} else { com.android.purebilibili.core.ui.motion.AppMotionTokens.spatialSpec()",
+            "Spatial spring must only be the fallback when the transition is disabled",
         )
 
         assertTrue(tabletSource.contains("videoSharedElementBoundsTransformSpec("))

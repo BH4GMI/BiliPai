@@ -1,5 +1,6 @@
 package com.android.purebilibili.feature.home.components
 
+import com.android.purebilibili.testutil.SourceTextAssertions
 import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -94,29 +95,48 @@ class BottomBarMiuixStructureTest {
             loadSource("app/src/main/java/com/android/purebilibili/feature/home/components/BottomBar.kt")
         )
         val floatingBody = floating.substringAfter("fun FloatingBottomBar(")
-        val baseRow = floatingBody
-            .substringAfter("CompositionLocalProvider(LocalFloatingBottomBarContentColor provides colors.contentColor)")
-            .substringBefore("if (isLiquidGlassMode && backdrop != null)")
+        // Base row = the interactive content row inside the floating dock; it owns touch
+        // observation but never the selection drag modifier, which belongs to the indicator layer.
+        val baseRow = SourceTextAssertions.slice(
+            floating,
+            "LocalFloatingBottomBarContentVerticalPadding provides verticalPadding,",
+            "if (isLiquidGlassMode && materialBackdrop != null) {",
+        )
         val movingIndicator = floatingBody.substringAfter("if (tabWidthPx > 0f)")
 
         assertTrue(floating.contains("vibrancy(liquidGlassTuning.saturation)"))
         assertTrue(floating.contains("liquidGlassTuning.backdropBlurRadius.dp.toPx()"))
-        assertTrue(floating.contains("rememberCombinedBackdrop(backdrop, tabsBackdrop)"))
-        assertTrue(floating.contains(".layerBackdrop(tabsBackdrop)"))
+        SourceTextAssertions.assertContains(floating, "rememberCombinedBackdrop(materialBackdrop, tabsBackdrop")
+        assertTrue(floating.contains(".then(tabsBackdropSource?.modifier ?: Modifier)"))
         // Floating-bar-local interaction stack, not the design-system drag stack.
         assertTrue(floating.contains("DampedDragAnimation("))
         assertFalse(baseRow.contains(".then(dampedDragAnimation.modifier)"))
         assertFalse(baseRow.contains("interactiveHighlight.gestureModifier"))
-        assertTrue(movingIndicator.contains(".then(dampedDragAnimation.modifier)"))
+        SourceTextAssertions.assertContains(movingIndicator, "dampedDragAnimation.modifier")
+        SourceTextAssertions.assertContains(
+            movingIndicator,
+            "(dragSelectionEnabled || longPressDragSelectionEnabled) && safeTabsCount > 1 ->",
+        )
         assertTrue(movingIndicator.contains("interactiveHighlight?.gestureModifier"))
         assertTrue(floating.contains("canDrag = { offset ->"))
-        assertTrue(floating.contains("snapshotFlow { currentIndex }"))
-        assertTrue(floating.contains(".drop(1)"))
-        assertTrue(floating.contains("onSelected(index)"))
+        SourceTextAssertions.assertContains(floating, "if (targetIndex != selected && interactionEnabled)")
+        assertTrue(floating.contains("onSelectedLatest.value(targetIndex)"))
+        // Drag selection is committed once, inside the haptic-suppressed wrapper.
+        SourceTextAssertions.assertContains(
+            floating,
+            "AppActionHaptics.runWithoutAdditionalFeedback { onSelectedLatest.value(targetIndex) }",
+        )
         assertFalse(floating.contains("horizontalDragGesture"))
         assertFalse(floating.contains("rememberDampedDragAnimationState"))
-        assertTrue(floating.contains("homeIndicatorLens("))
-        assertTrue(floating.contains("rememberGravityRotatedHighlight("))
+        // 指示器透镜已并入 miuix `lens(`：折射高度/强度与色散由壳度量驱动，不再有独立的
+        // homeIndicatorLens 包装。
+        SourceTextAssertions.assertContains(
+            floating,
+            "lens( refractionHeight = shellRefractionHeightPx, refractionAmount = shellRefractionAmountPx,",
+        )
+        SourceTextAssertions.assertContains(floating, "chromaticAberration = liquidGlassTuning.shellChromaticAberrationAmount")
+        assertTrue(floating.contains("InteractiveHighlight("))
+        assertTrue(floating.contains("gravityGate"))
 
         // Host must not re-implement the three-layer drawBackdrop path.
         assertFalse(host.contains("miuixDrawBackdrop("))
@@ -137,9 +157,11 @@ class BottomBarMiuixStructureTest {
         assertTrue(layoutStateSource.contains("searchHeight = emptySize"))
         assertTrue(layoutStateSource.contains("BiliPaiBottomBarSearchLayoutState("))
 
-        val disabledBranch = layoutStateSource
-            .substringAfter("if (!searchEnabled) {")
-            .substringBefore("val searchWidth = animateDpAsState(")
+        val disabledBranch = SourceTextAssertions.slice(
+            layoutStateSource,
+            "if (!searchEnabled) {",
+            "// One transition owns all geometry",
+        )
         assertFalse(disabledBranch.contains("label = \"bottomBarSearchWidth\""))
         assertFalse(disabledBranch.contains("label = \"bottomBarSearchGap\""))
         assertFalse(disabledBranch.contains("label = \"bottomBarSearchHeight\""))
@@ -154,7 +176,9 @@ class BottomBarMiuixStructureTest {
         val renderer = biliPaiFloatingBody(source)
 
         assertTrue(renderer.contains("BottomBarSkinDecorativeTrim("))
-        assertTrue(renderer.contains("clipShape = resolveSharedBottomBarCapsuleShape()"))
+        // 装扮饰面注入胶囊壳内部，由壳统一裁剪：壳内不再预先裁剪，否则会切掉 tail_bg。
+        assertTrue(renderer.contains("clipShape = null"))
+        assertTrue(renderer.contains("isFloating = true"))
         assertTrue(renderer.contains("FloatingBottomBar("))
         // Skin is composed first (behind), FloatingBottomBar second (interactive on top).
         assertTrue(
@@ -181,7 +205,10 @@ class BottomBarMiuixStructureTest {
             }
         val renderer = biliPaiFloatingBody(source)
 
-        assertTrue(skinDecorationSource.contains("fun iconPathFor(item: BottomNavItem, selected: Boolean = false): String?"))
+        SourceTextAssertions.assertContains(
+            skinDecorationSource,
+            "fun iconPathFor( item: BottomNavItem, selected: Boolean = false, visibleItems: List<BottomNavItem> = emptyList(), ): String? {",
+        )
         assertTrue(skinDecorationSource.contains("targetState = iconPath"))
         assertTrue(skinDecorationSource.contains("contentKey = { stableIconPath -> stableIconPath }"))
         assertTrue(renderer.contains("uiSkinDecoration?.iconPathFor("))
@@ -299,10 +326,13 @@ class BottomBarMiuixStructureTest {
         assertTrue(collapsedTapSource.contains("currentOnCompactClick()"))
         assertFalse(collapsedTapSource.contains("currentOnExpandChange(true)"))
         assertTrue(searchCapsuleSource.contains("BasicTextField("))
-        assertTrue(searchCapsuleSource.contains("onClick = onSubmit"))
-        assertTrue(searchCapsuleSource.contains("keyboardActions = KeyboardActions(onSearch = { onSubmit() })"))
+        // 点按只请求 IME 并展开，不直接提交搜索。
+        assertTrue(collapsedTapSource.contains("pendingUserImeRequest = true"))
+        assertFalse(searchCapsuleSource.contains("onClick = onSubmit"))
+        assertTrue(searchCapsuleSource.contains("keyboardActions = KeyboardActions(onSearch = { submitWithFeedback() })"))
         assertFalse(searchCapsuleSource.contains("launchSearchFromExpandedBlankQuery"))
-        assertTrue(searchCapsuleSource.contains("contentDescription = \"搜索输入框\""))
+        assertTrue(searchCapsuleSource.contains("contentDescription = searchInputDesc"))
+        assertTrue(searchCapsuleSource.contains("R.string.home_search_input_desc"))
         assertTrue(searchCapsuleSource.contains("animationSpec = bottomBarContentVisibilityMotionSpec()"))
         assertTrue(searchCapsuleSource.contains("pendingUserImeRequest = true"))
         assertTrue(source.contains("resolveBottomBarSearchExpansionOverrideAfterSubmit("))
@@ -383,7 +413,7 @@ class BottomBarMiuixStructureTest {
         assertTrue(source.contains("if (isFloating) {"))
         assertTrue(source.contains("BiliPaiFloatingBottomBar("))
         assertTrue(source.contains("iconStyle = sharedBarIconStyle"))
-        assertTrue(source.contains("private enum class SharedFloatingBottomBarIconStyle"))
+        assertTrue(source.contains("internal enum class SharedFloatingBottomBarIconStyle"))
         assertTrue(source.contains("AppNavigationBar("))
         assertTrue(source.contains("AppPlatformNavigationBar("))
         assertTrue(source.contains("MiuixDockedBottomBarItem("))
@@ -402,10 +432,12 @@ class BottomBarMiuixStructureTest {
         assertTrue(miuixRendererSource.contains("showDivider = !sharedLiquidGlassEnabled"))
         assertTrue(miuixRendererSource.contains("AppPlatformNavigationBar("))
         assertTrue(miuixRendererSource.contains("AppPlatformNavigationBarItem("))
-        assertTrue(miuixRendererSource.contains("colors = MiuixNavigationBarDefaults.navigationBarItemColors("))
+        assertTrue(miuixRendererSource.contains("colors = if (useNativeSelection) {"))
+        assertTrue(miuixRendererSource.contains("MiuixNavigationBarDefaults.navigationBarItemColors()"))
         assertTrue(miuixRendererSource.contains("selectedContentColor = skinItemColors.selectedColor"))
         assertTrue(miuixRendererSource.contains("unselectedContentColor = skinItemColors.unselectedColor"))
-        assertTrue(miuixRendererSource.contains("AppPlatformNavigationBadge {"))
+        assertTrue(miuixRendererSource.contains("badge = reminderBadgeText?.let {"))
+        assertTrue(miuixRendererSource.contains("BottomBarReminderBadge("))
         assertTrue(miuixRendererSource.contains("shouldUseMiuixOfficialNavigationBarItem("))
         assertTrue(miuixRendererSource.contains("MiuixDockedBottomBarItem("))
         assertTrue(miuixRendererSource.contains("resolveSharedBottomBarIcon("))
@@ -433,7 +465,10 @@ class BottomBarMiuixStructureTest {
         assertTrue(materialRendererSource.indexOf("DockedBottomBarSkinContainer(") < materialRendererSource.indexOf("AppNavigationBar("))
         assertTrue(materialRendererSource.contains("AppNavigationBarItem("))
         assertTrue(materialRendererSource.contains("BottomBarReminderBadgeAnchor("))
-        assertTrue(materialRendererSource.contains("val skinIconPath = uiSkinDecoration?.iconPathFor(item, selected = currentItem == item)"))
+        SourceTextAssertions.assertContains(
+            materialRendererSource,
+            "val skinIconPath = uiSkinDecoration?.iconPathFor( item, selected = currentItem == item, visibleItems = bottomBarVisibleItems, )",
+        )
         assertTrue(materialRendererSource.contains("if (skinIconPath != null)"))
         assertTrue(materialRendererSource.contains("BottomBarSkinIcon("))
         assertTrue(materialRendererSource.contains("MaterialBottomBarAnimatedIcon("))
@@ -442,7 +477,7 @@ class BottomBarMiuixStructureTest {
         assertTrue(miuixRendererSource.contains("DockedBottomBarSkinContainer("))
         assertTrue(miuixRendererSource.contains("decoration = uiSkinDecoration"))
         assertTrue(miuixRendererSource.indexOf("DockedBottomBarSkinContainer(") < miuixRendererSource.indexOf("AppPlatformNavigationBar("))
-        assertTrue(miuixRendererSource.contains("AppPlatformNavigationBadge {"))
+        assertTrue(miuixRendererSource.contains("badge = reminderBadgeText?.let {"))
         assertTrue(miuixRendererSource.contains("indicatorColor = dockedIndicatorColor"))
         assertTrue(miuixRendererSource.contains("Modifier.heightIn(min = resolveBottomBarSkinDockHeight())"))
         assertTrue(miuixDockedItemSource.contains("height(resolveMiuixDockedBottomBarItemHeight(skinIconPath != null))"))

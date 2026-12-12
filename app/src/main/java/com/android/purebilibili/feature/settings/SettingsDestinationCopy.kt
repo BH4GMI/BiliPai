@@ -47,7 +47,8 @@ internal fun settingsDestinationCopy(target: SettingsSearchTarget): SettingsDest
 
     // 目的地页面与行入口
     SettingsSearchTarget.APPEARANCE -> SettingsDestinationCopy(
-        title = SettingsRootCategory.APPEARANCE_THEME.title,
+        // 根分类也叫「界面外观」；子页必须用更具体的名称，否则搜索会出现两个同名但去向不同的结果。
+        title = localizedString(R.string.w16a_dest_appearance, "外观设置"),
         summary = localizedString(R.string.w16a_dest_appearance_sub, "选择界面风格、颜色、字体、显示大小和启动画面"),
     )
     SettingsSearchTarget.PLAYBACK -> SettingsDestinationCopy(

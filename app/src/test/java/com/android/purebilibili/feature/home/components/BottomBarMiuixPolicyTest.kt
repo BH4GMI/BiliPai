@@ -170,9 +170,10 @@ class BottomBarMiuixPolicyTest {
             "app/src/main/java/com/android/purebilibili/feature/home/components/FloatingBottomBar.kt"
         )
 
-        assertTrue(floating.contains("val tabsBackdrop = rememberLayerBackdrop()"))
-        assertTrue(floating.contains(".layerBackdrop(tabsBackdrop)"))
-        assertTrue(floating.contains("rememberCombinedBackdrop(backdrop, tabsBackdrop)"))
+        assertTrue(floating.contains("val tabsBackdropSource = if (isLiquidGlassMode && materialBackdrop != null)"))
+        assertTrue(floating.contains("val tabsBackdrop = tabsBackdropSource?.backdrop"))
+        assertTrue(floating.contains(".then(tabsBackdropSource?.modifier ?: Modifier)"))
+        assertTrue(floating.contains("rememberCombinedBackdrop(materialBackdrop, tabsBackdrop"))
         assertTrue(floating.contains("liquidGlassTuning.backdropBlurRadius.dp.toPx()"))
         assertTrue(floating.contains("padding = maxOf("))
         assertTrue(floating.contains("refractionHeight = shellRefractionHeightPx"))
@@ -188,12 +189,15 @@ class BottomBarMiuixPolicyTest {
 
         assertTrue(
             Regex(
-                """rememberCombinedBackdrop\(backdrop, tabsBackdrop\)[\s\S]*?drawBackdrop\([\s\S]*?effects = \{[\s\S]*?lens\(""",
+                """rememberCombinedBackdrop\(materialBackdrop, tabsBackdrop[\s\S]*?drawBackdrop\([\s\S]*?effects = \{[\s\S]*?lens\(""",
                 RegexOption.MULTILINE
             ).containsMatchIn(floating)
         )
-        assertTrue(floating.contains("homeIndicatorLens("))
-        assertTrue(floating.contains("depthEffect = true"))
+        // miuix `lens(` 取代旧的 homeIndicatorLens：深度/折射由壳度量驱动，另带色散。
+        assertTrue(floating.contains("lens("))
+        assertTrue(floating.contains("refractionHeight = shellRefractionHeightPx"))
+        assertTrue(floating.contains("refractionAmount = shellRefractionAmountPx"))
+        assertTrue(floating.contains("chromaticAberration ="))
     }
 
     @Test
@@ -206,8 +210,8 @@ class BottomBarMiuixPolicyTest {
             .substringAfter("private fun BiliPaiFloatingBottomBar(")
             .substringBefore("internal fun BoxScope.BiliPaiMiuixBottomBarIndicatorLayer(")
 
-        assertTrue(floating.contains("rememberCombinedBackdrop(backdrop, tabsBackdrop)"))
-        assertTrue(floating.contains(".layerBackdrop(tabsBackdrop)"))
+        assertTrue(floating.contains("rememberCombinedBackdrop(materialBackdrop, tabsBackdrop"))
+        assertTrue(floating.contains(".then(tabsBackdropSource?.modifier ?: Modifier)"))
         assertTrue(floating.contains("FloatingBottomBarIndicatorHeight: Dp = 56.dp"))
         assertTrue(renderer.contains("FloatingBottomBar("))
         assertTrue(renderer.contains("indicatorHeight = resolveBiliPaiBottomBarIndicatorHeight(dockHeight)"))
@@ -221,7 +225,10 @@ class BottomBarMiuixPolicyTest {
     fun `android native ordinary blur does not redraw raw backdrop over haze`() {
         val source = loadSource("app/src/main/java/com/android/purebilibili/feature/home/components/BottomBar.kt")
 
-        assertTrue(source.contains("if (backdrop != null && !useHazeBlur)"))
+        // 普通模糊档（haze）不再在 haze 之上重画原始 backdrop：hasBackdrop / hasHazeBlur 互斥。
+        assertTrue(source.contains("val hasHazeBlur = !hasBackdrop && useHazeBlur && hazeState != null"))
+        assertTrue(source.contains("if (hasHazeBlur) {"))
+        assertTrue(source.contains("if (hasBackdrop) {"))
         assertTrue(source.contains("Modifier.unifiedBlur("))
     }
 

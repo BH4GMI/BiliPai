@@ -15,7 +15,7 @@ class DynamicVideoCardSharedTransitionStructureTest {
             .readText()
 
         assertTrue(source.contains("val coverBoundsRef = remember"))
-        assertTrue(source.contains("coverBoundsRef.value?.let { bounds ->"))
+        assertTrue(source.contains("val sourceCoverBounds = coverBoundsRef.value"))
         assertTrue(source.contains(".onGloballyPositioned { coordinates ->"))
     }
 
@@ -27,8 +27,9 @@ class DynamicVideoCardSharedTransitionStructureTest {
         assertTrue(source.contains("resolveVideoCardCoverOverlayTextShadow()"))
         assertTrue(source.contains("feedContentTypography().coverBadge"))
         assertFalse(source.contains("MediaContrastPalette.Scrim.copy(alpha = 0.45f)"))
-        assertTrue(source.contains("resolveAppTvIcon()"))
-        assertTrue(source.contains("tint = MaterialTheme.colorScheme.onPrimaryContainer"))
+        // 覆盖层播放角标改用品牌视频图标 + 主题强调色，不再是 TV 图标。
+        assertTrue(source.contains("painterResource(R.drawable.ic_pili_tv_play)"))
+        assertTrue(source.contains("tint = AppContentColors.accent()"))
         assertFalse(source.contains("rememberAppPlayIcon()"))
         assertFalse(source.contains("CircleShape"))
     }

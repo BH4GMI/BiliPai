@@ -27,15 +27,22 @@ class AdaptiveStateRestorationPolicyTest {
         val splitLayout = read("app/src/main/java/com/android/purebilibili/core/ui/SplitLayout.kt")
         val navigation = read("app/src/main/java/com/android/purebilibili/navigation/AppNavigation.kt")
 
-        assertTrue(videoDetail.contains("var userRequestedFullscreen by rememberSaveable"))
+        // 全屏意图现在保存为请求枚举并派生布尔值；键仍锚定在详情路由会话 bvid 上。
+        assertTrue(videoDetail.contains("val fullscreenRequestState = rememberSaveable(bvid)"))
         // 同页切集（下一集 / 合集 / 队列）必须保留手动全屏意图：键控在详情路由会话 bvid 上，
         // 不能回到随 currentBvid 重置，否则方向会回落 SCREEN_ORIENTATION_USER 并退出全屏。
-        assertTrue(videoDetail.contains("var userRequestedFullscreen by rememberSaveable(bvid)"))
         assertTrue(
             videoDetail.contains(
-                "var hasHandledStartFullscreenRequest by rememberSaveable(bvid, startInFullscreen)"
+                "val userRequestedFullscreen = fullscreenRequest != VideoDetailFullscreenRequest.None"
             )
         )
+        // 路由传来的全屏意图只作为本次会话初值，默认非全屏。
+        assertTrue(
+            videoDetail.contains(
+                "if (startInFullscreen) VideoDetailFullscreenRequest.Default"
+            )
+        )
+        assertFalse(videoDetail.contains("val fullscreenRequestState = rememberSaveable(currentBvid)"))
         assertFalse(videoDetail.contains("var userRequestedFullscreen by rememberSaveable(currentBvid)"))
         assertFalse(videoDetail.contains("rememberSaveable(windowSizeClass"))
         assertFalse(videoDetail.contains("rememberSaveable(displayContext"))

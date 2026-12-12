@@ -24,7 +24,10 @@ class BilibiliUrlParserRegressionTest {
 
     @Test
     fun parse_extractsAidFromBilibiliSchemeVideoPath() {
-        val result = BilibiliUrlParser.parse("bilibili://video/170001")
+        // 裸数字 aid 的自定义 scheme 路径由深链入口 parseDeepLink → parseCustomSchemeUri
+        // → resolveAidFromVideoPath 负责；parse() 对自定义 scheme 只取 path 做 BV/AV 匹配。
+        // 真实路由（BilibiliNavigationTargetParser）走的正是 parseDeepLink。
+        val result = BilibiliUrlParser.parseDeepLink("bilibili://video/170001")
 
         assertTrue(result.isValid)
         assertEquals("av170001", result.getVideoId())
@@ -32,7 +35,7 @@ class BilibiliUrlParserRegressionTest {
 
     @Test
     fun parse_treatsLikelyDynamicIdVideoDeepLinkAsDynamicTarget() {
-        val result = BilibiliUrlParser.parse("bilibili://video/1199344045210468386")
+        val result = BilibiliUrlParser.parseDeepLink("bilibili://video/1199344045210468386")
 
         assertTrue(result.isValid)
         assertNull(result.getVideoId())

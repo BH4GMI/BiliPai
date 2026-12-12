@@ -199,41 +199,43 @@ class BottomBarColorBindingPolicyTest {
     fun `bottom bar selected icons use filled symbols`() {
         val source = File("src/main/java/com/android/purebilibili/feature/home/components/BottomBar.kt")
             .readText()
-        val selectedSymbols = listOf(
-            "House",
-            "Bell",
-            "PlayCircle",
-            "Clock",
-            "Person",
-            "Star",
-            "Video",
-            "Gearshape"
+        // 图标解析收口到 resolveMaterialBottomBarIcon：选中态使用 Filled 字形，
+        // 未选中态使用 Outlined 字形，保证整枚图标由主题色着色。
+        val selectedFilledIcons = listOf(
+            "BottomNavItem.HOME -> if (selected) Icons.Filled.Home else Icons.Outlined.Home",
+            "BottomNavItem.DYNAMIC -> if (selected) Icons.Filled.Notifications else Icons.Outlined.NotificationsNone",
+            "BottomNavItem.STORY -> if (selected) Icons.Filled.PlayCircle else Icons.Outlined.PlayCircleOutline",
+            "BottomNavItem.WATCHLATER -> if (selected) Icons.Filled.WatchLater else Icons.Outlined.WatchLater",
+            "BottomNavItem.PROFILE -> if (selected) Icons.Filled.Person else Icons.Outlined.Person",
+            "BottomNavItem.FAVORITE -> if (selected) Icons.Filled.CollectionsBookmark else Icons.Outlined.CollectionsBookmark",
+            "BottomNavItem.LIVE -> if (selected) BottomBarLiveIconFilled else BottomBarLiveIconOutlined",
+            "BottomNavItem.SETTINGS -> if (selected) Icons.Filled.Settings else Icons.Outlined.Settings",
         )
 
         assertTrue(
-            selectedSymbols.all { symbol ->
-                source.contains("{ AppIcon(CupertinoIcons.Filled.$symbol, contentDescription = null) }")
-            },
-            "Bottom bar selected icons should use filled symbols so the whole selected icon is tinted by the theme color."
+            source.contains("internal fun resolveMaterialBottomBarIcon("),
+            "Bottom bar icons must resolve through the shared material icon contract."
         )
+        selectedFilledIcons.forEach { binding ->
+            assertTrue(
+                source.contains(binding),
+                "Bottom bar selected icons should use filled symbols so the whole selected icon is tinted by the theme color: $binding"
+            )
+        }
     }
 
     @Test
     fun `watch later bottom bar icons use clock semantics`() {
         val source = File("src/main/java/com/android/purebilibili/feature/home/components/BottomBar.kt")
             .readText()
-        val watchLaterBlock = source
-            .substringAfter("WATCHLATER(")
-            .substringBefore("    ),")
 
-        assertTrue(watchLaterBlock.contains("CupertinoIcons.Filled.Clock"))
-        assertTrue(watchLaterBlock.contains("CupertinoIcons.Outlined.Clock"))
-        assertFalse(watchLaterBlock.contains("Bookmark"))
+        // WatchLater 语义由 Material WatchLater 字形表达，不再使用 Cupertino Clock 图标。
         assertTrue(
             source.contains(
                 "BottomNavItem.WATCHLATER -> if (selected) Icons.Filled.WatchLater else Icons.Outlined.WatchLater"
             )
         )
+        assertFalse(source.contains("BottomNavItem.WATCHLATER -> if (selected) Icons.Filled.Bookmark"))
     }
 
     @Test

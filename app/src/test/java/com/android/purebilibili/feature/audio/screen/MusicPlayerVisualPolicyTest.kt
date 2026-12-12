@@ -81,7 +81,8 @@ class MusicPlayerVisualPolicyTest {
             resolveMusicSecondaryTransport(PlayMode.REPEAT_ONE, shuffleEnabled = true)
         )
         assertEquals(PlayMode.SEQUENTIAL, resolveRepeatModeAfterToggle(PlayMode.REPEAT_ALL))
-        assertEquals(PlayMode.REPEAT_ONE, resolveRepeatModeAfterToggle(PlayMode.SHUFFLE))
+        // SHUFFLE is treated as REPEAT_ALL by the cycle: one repeat tap turns shuffle off.
+        assertEquals(PlayMode.SEQUENTIAL, resolveRepeatModeAfterToggle(PlayMode.SHUFFLE))
     }
 
     @Test

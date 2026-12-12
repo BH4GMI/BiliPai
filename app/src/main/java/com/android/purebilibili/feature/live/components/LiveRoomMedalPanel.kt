@@ -1,5 +1,7 @@
 package com.android.purebilibili.feature.live.components
 
+import com.android.purebilibili.feature.settings.rememberSettingsSemanticIcon
+import com.android.purebilibili.feature.settings.SettingsIconRole
 import com.android.purebilibili.app.StatusBarScrollableContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -335,6 +337,7 @@ private fun LiveMedalVisibilitySettings(onBack: () -> Unit) {
                 AppSwitchPreference(
                     title = stringResource(R.string.w12_live_medal_show_worn_in_space),
                     checked = !current.hideSpaceMedal,
+                    icon = rememberSettingsSemanticIcon(SettingsIconRole.LIVE_FAN_MEDAL),
                     enabled = !saving,
                     onCheckedChange = { enabled ->
                         save(
@@ -345,6 +348,7 @@ private fun LiveMedalVisibilitySettings(onBack: () -> Unit) {
                 )
                 AppSwitchPreference(
                     title = stringResource(R.string.w12_live_medal_show_wall_public),
+                    icon = rememberSettingsSemanticIcon(SettingsIconRole.LIVE_FAN_MEDAL),
                     subtitle = stringResource(R.string.w12_live_medal_show_wall_subtitle),
                     checked = !current.hideSpaceMedal && !current.showWearingOnly,
                     enabled = !saving && !current.hideSpaceMedal,

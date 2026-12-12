@@ -10,9 +10,11 @@ class HomeHeroFlyoutStructureTest {
     @Test
     fun homeScreenNavigatesImmediatelyAndDoesNotRunSourceFlyout() {
         val source = loadSource("app/src/main/java/com/android/purebilibili/feature/home/HomeScreen.kt")
-        val clickWrapperSource = source
-            .substringAfter("val wrappedOnVideoClick")
-            .substringBefore("val onTodayWatchVideoClick")
+        val clickWrapperSource = com.android.purebilibili.testutil.SourceTextAssertions.slice(
+            source,
+            "val wrappedOnVideoClick: (HomeVideoClickRequest) -> Unit = remember(",
+            "val onTodayWatchVideoClick",
+        )
 
         assertFalse(source.contains("pendingHeroFlyoutRequest"))
         assertFalse(source.contains("shouldRunHomeHeroFlyoutBeforeNavigation(request)"))
@@ -23,7 +25,7 @@ class HomeHeroFlyoutStructureTest {
         assertTrue(source.contains("shouldShowHomeOverlayChromeDuringVideoCardTransition("))
         assertTrue(source.contains("shouldHomeFeedOwnVideoCardTransitionSnapshot("))
         assertTrue(source.contains("videoCardTransitionBackgroundEffect("))
-        assertTrue(clickWrapperSource.contains("onVideoClick(request)"))
+        assertTrue(clickWrapperSource.contains("feedNavigation.onVideoClick(request)"))
     }
 
     @Test
@@ -44,12 +46,19 @@ class HomeHeroFlyoutStructureTest {
     @Test
     fun homeHeroCarouselStatsTextUsesValidChineseUnits() {
         val source = loadSource("app/src/main/java/com/android/purebilibili/feature/home/components/HomeHeroCarousel.kt")
-        // 可见统计文案：分隔符 · + 单位「播放」「弹幕」，禁止损坏字面量。
-        assertTrue(source.contains("\" · \""))
-        assertTrue(source.contains("formatStat(video.stat.view.toLong()) + \"播放\""))
-        assertTrue(source.contains("formatStat(video.stat.danmaku.toLong()) + \"弹幕\""))
-        assertFalse(source.contains("formatStat(video.stat.view.toLong()) + \"??\""))
-        assertFalse(source.contains("formatStat(video.stat.danmaku.toLong()) + \"??\""))
+        // Banner 把播放/弹幕数交给共享统计行渲染；文案单位由 LocalizedFormatUtils 统一产出，
+        // 不再在轮播里手拼「· / 播放 / 弹幕」，这里锁住数字格式化入口并禁止损坏字面量。
+        assertTrue(
+            source.contains(
+                "viewText = com.android.purebilibili.core.util.LocalizedFormatUtils.formatStat(",
+            ),
+        )
+        assertTrue(
+            source.contains(
+                "danmakuText = com.android.purebilibili.core.util.LocalizedFormatUtils.formatStat(",
+            ),
+        )
+        assertFalse(source.contains("??"))
         assertFalse(source.contains("\" \uFFFD \""))
     }
 
@@ -92,13 +101,15 @@ class HomeHeroFlyoutStructureTest {
     @Test
     fun inlinePartitionPageKeepsPartitionVideoSourceInsteadOfHomeFeed() {
         val source = loadSource("app/src/main/java/com/android/purebilibili/feature/home/HomeScreen.kt")
-        val partitionPageSource = source
-            .substringAfter("when (val entry = resolveHomeTopTabEntryOrNull(topTabEntries, page))")
-            .substringAfter("HomeTopTabEntry.Partition ->")
-            .substringBefore("is HomeTopTabEntry.Category ->")
+        val partitionPageSource = com.android.purebilibili.testutil.SourceTextAssertions.slice(
+            source,
+            "HomeTopTabEntry.Partition -> {",
+            "is HomeTopTabEntry.Category ->",
+        )
 
         assertTrue(partitionPageSource.contains("LocalVideoCardSharedElementSourceRoute provides partitionVideoSourceRoute"))
-        assertTrue(partitionPageSource.contains("onVideoClick = onPartitionVideoClick"))
+        // 分区页仍带着分区来源路由：先记启动选择，再以分区来源回调导航。
+        assertTrue(partitionPageSource.contains("onPartitionVideoClick(video)"))
         assertFalse(partitionPageSource.contains("wrappedOnVideoClick("))
     }
 

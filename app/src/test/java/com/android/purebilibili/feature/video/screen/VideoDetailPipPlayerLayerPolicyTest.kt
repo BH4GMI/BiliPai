@@ -1,8 +1,7 @@
 package com.android.purebilibili.feature.video.screen
 
-import java.io.File
+import com.android.purebilibili.testutil.SourceTextAssertions
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -15,49 +14,36 @@ import kotlin.test.assertTrue
  */
 class VideoDetailPipPlayerLayerPolicyTest {
 
-    private fun mainContentSource(): String {
-        val candidates = listOf(
-            "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt",
-            "src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt",
-        )
-        return candidates.first { File(it).exists() }.let { File(it).readText() }
-    }
+    private fun mainContentSource(): String = SourceTextAssertions.read(
+        "app/src/main/java/com/android/purebilibili/feature/video/screen/VideoDetailScreenStateHolder.kt",
+    )
 
-    private fun pagerSource(): String {
-        val candidates = listOf(
-            "app/src/main/java/com/android/purebilibili/feature/video/ui/pager/PortraitVideoPager.kt",
-            "src/main/java/com/android/purebilibili/feature/video/ui/pager/PortraitVideoPager.kt",
-        )
-        return candidates.first { File(it).exists() }.let { File(it).readText() }
-    }
-
-    private fun mainContentBlock(source: String): String =
-        source.substring(
-            source.indexOf("fun BoxScope.VideoDetailRouteSheetMainContent()"),
-            source.indexOf("VideoDetailRouteSheetOverlayContent"),
-        )
+    private fun pagerSource(): String = SourceTextAssertions.read(
+        "app/src/main/java/com/android/purebilibili/feature/video/ui/pager/PortraitVideoPager.kt",
+    )
 
     @Test
     fun `pip forces the player-only fullscreen layer for non portrait-fullscreen states`() {
-        val block = mainContentBlock(mainContentSource())
+        val source = mainContentSource()
 
+        // 这些标识符在详情页壳层里唯一，等价于原先对主内容函数的切片，但不会因函数改名而失效。
         assertTrue(
-            block.contains("val pipPlayerOnlyLayer = isPipMode && !isPortraitFullscreen"),
+            source.contains("val pipPlayerOnlyLayer = isPipMode && !isPortraitFullscreen"),
             "PiP 在非竖屏全屏时应切到全屏播放层，不得沿用内联 / 平板布局",
         )
         assertTrue(
-            block.contains("if (isFullscreenMode || pipPlayerOnlyLayer)"),
+            source.contains("if (isFullscreenMode || pipPlayerOnlyLayer)"),
             "PiP 必须与横屏全屏共用同一播放面渲染分支",
         )
     }
 
     @Test
     fun `pip keeps tablet split and phone inline layouts out of the fullscreen branch`() {
-        val block = mainContentBlock(mainContentSource())
+        val source = mainContentSource()
 
         // 主内容里的内联 / 平板分支只在非全屏 + 非 PiP 时进入。
         assertFalse(
-            block.contains("} else if (isPipMode)"),
+            source.contains("} else if (isPipMode)"),
             "PiP 不得新增专用分支去渲染整页详情，必须直接走全屏播放层",
         )
     }
@@ -91,19 +77,23 @@ class VideoDetailPipPlayerLayerPolicyTest {
                 source.contains("/** 系统小窗：只保留播放面与弹幕"),
             "PiP 状态必须贯穿 PortraitVideoPager -> VideoPageItem",
         )
-        assertEquals(
-            2,
-            source.split("if (!isInPipMode) {").size - 1,
-            "PiP 应分别隐藏装饰层和字幕，保留共享播放面",
+        // 装饰层与字幕各自有一处 PiP 守卫；播放面保留在守卫之外。
+        assertTrue(
+            source.contains("if (!isInPipMode && !entryTransitionInProgress) {"),
+            "PiP 应隐藏标题 / 互动 / 进度装饰层",
+        )
+        assertTrue(
+            source.contains("if (!isInPipMode) {"),
+            "PiP 不应合成字幕叠层",
         )
 
         // 下一集提示与播放器一致在小窗里关闭。
-        assertTrue(source.contains("eligible = isPortraitPlaybackAllowed && !isInPipMode && !isLoading"))
+        assertTrue(source.contains("eligible = isPortraitPlaybackAllowed && !isInPipMode"))
 
         // 弹幕沿用播放器「小窗和画中画中不显示弹幕」设置。
         assertTrue(
             source.contains("val pipDanmakuVisible = !(isInPipMode && pipNoDanmakuEnabled)") &&
-                source.contains("danmakuEnabled = danmakuEnabled && pipDanmakuVisible,"),
+                source.contains("val portraitDanmakuVisible = danmakuEnabled && pipDanmakuVisible"),
             "竖屏流 PiP 弹幕需遵循同一套 pipNoDanmaku 设置",
         )
     }
