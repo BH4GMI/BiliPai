@@ -33,7 +33,7 @@ import com.android.purebilibili.data.model.response.AiAudioInfo
 import com.android.purebilibili.data.model.response.AiAudioItem
 import com.android.purebilibili.data.model.response.Page
 import com.android.purebilibili.data.model.response.ViewPoint
-import com.android.purebilibili.feature.plugin.Anime4KPlugin
+import com.android.purebilibili.feature.plugin.VideoEnhancementPlugin
 import com.android.purebilibili.plugin.sdk.VideoEnhancementPluginApi
 import com.android.purebilibili.feature.video.subtitle.SubtitleDisplayMode
 import com.android.purebilibili.feature.video.subtitle.SubtitleTrackOption
@@ -76,7 +76,7 @@ class PlayerParityTestActivity : ComponentActivity() {
         uiStyle = AppUiStyle.entries.firstOrNull {
             it.name.equals(intent.getStringExtra("style"), ignoreCase = true)
         } ?: AppUiStyle.MATERIAL3
-        enhancement = Anime4KPlugin()
+        enhancement = VideoEnhancementPlugin()
         runBlocking { enhancement.onEnable() }
         player = ExoPlayer.Builder(this).build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
@@ -147,9 +147,9 @@ class PlayerParityTestActivity : ComponentActivity() {
                                             selected = subtitleSelected, likelyAi = false,
                                         )),
                                     ),
-                                    anime4kAvailable = richCapabilities,
-                                    anime4kEnabled = config.rememberedEnabled,
-                                    anime4kPreset = config.preset, videoEnhancementAlgorithm = config.algorithm,
+                                    enhancementAvailable = richCapabilities,
+                                    enhancementEnabled = config.rememberedEnabled,
+                                    videoEnhancementAlgorithm = config.algorithm,
                                     playerDiagnosticLoggingEnabled = false,
                                 ),
                                 actions = VideoPlayerOverlayActions(
@@ -181,10 +181,9 @@ class PlayerParityTestActivity : ComponentActivity() {
                                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, mode == SubtitleDisplayMode.OFF).build()
                                         },
                                     ),
-                                    onAnime4kToggle = {
+                                    onEnhancementToggle = {
                                         enhancement.setRememberAcrossVideos(true, currentVideoEnabled = it)
                                     },
-                                    onAnime4kPresetChange = enhancement::setPreset,
                                     onVideoEnhancementAlgorithmChange = enhancement::setAlgorithm,
                                 ),
                             )

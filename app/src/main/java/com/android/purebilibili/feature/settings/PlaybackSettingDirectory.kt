@@ -2,6 +2,8 @@ package com.android.purebilibili.feature.settings
 
 import android.content.Context
 import com.android.purebilibili.R
+import com.android.purebilibili.core.plugin.BuiltinPluginIds
+import com.android.purebilibili.core.plugin.PluginManager
 import com.android.purebilibili.core.store.ContentFilterRules
 import com.android.purebilibili.core.store.SettingsManager
 import kotlinx.coroutines.flow.Flow
@@ -55,6 +57,8 @@ internal fun settingItemTitle(settingId: String, context: Context): String = whe
 
 internal val playbackSettingDirectory: List<PlaybackSettingItem>
     get() = listOf(
+    PlaybackSettingItem("playback.video_enhancement_enabled", localizedString(R.string.enhancement_upscale_title, "画质增强（超分）"), SettingsRootCategory.PLAYBACK_QUALITY, SettingsSearchFocusIds.PLAYBACK_ENHANCEMENT, { context -> PluginManager.pluginsFlow.map { plugins -> if (plugins.any { it.plugin.id == BuiltinPluginIds.VIDEO_ENHANCEMENT && it.enabled }) localizedString(R.string.vp_ov_enable, "开启") else localizedString(R.string.w15_off, "关闭") } }),
+    PlaybackSettingItem("playback.itm_hdr_enabled", localizedString(R.string.itm_hdr_title, "NPU SDR 转 HDR（实验）"), SettingsRootCategory.PLAYBACK_QUALITY, SettingsSearchFocusIds.PLAYBACK_ENHANCEMENT, { context -> SettingsManager.getItmHdrEnabled(context).map { if (it) localizedString(R.string.vp_ov_enable, "开启") else localizedString(R.string.w15_off, "关闭") } }),
     PlaybackSettingItem("playback.hw_decode", localizedString(R.string.pb_title_hw_decode, "优先硬件解码"), SettingsRootCategory.VIDEO_DECODER, SettingsSearchFocusIds.PLAYBACK_DECODER, null, aliases = listOf("启用硬件解码", "软解", "软件解码", "硬解")),
     PlaybackSettingItem("playback.remember_last_playback_speed", localizedString(R.string.pb_title_remember_last_playback_speed, "记住上次倍速"), SettingsRootCategory.PLAYBACK_QUALITY, SettingsSearchFocusIds.PLAYBACK_SPEED, { context -> com.android.purebilibili.core.store.SettingsManager .getRememberLastPlaybackSpeed(context).map { if (it) localizedString(R.string.vp_ov_enable, "开启") else localizedString(R.string.w15_off, "关闭") } }),
     PlaybackSettingItem("playback.long_press_speed_hint_hidden", localizedString(R.string.pb_title_long_press_speed_hint_hidden, "隐藏长按倍速提示"), SettingsRootCategory.PLAYBACK_QUALITY, SettingsSearchFocusIds.PLAYBACK_SPEED, { context -> com.android.purebilibili.core.store.SettingsManager .getLongPressSpeedHintHidden(context).map { if (it) localizedString(R.string.vp_ov_enable, "开启") else localizedString(R.string.w15_off, "关闭") } }),
@@ -212,6 +216,8 @@ internal fun playbackSettingTitle(settingId: String, context: Context): String =
     playbackSettingTitleResMap[settingId]?.let(context::getString) ?: playbackSettingTitle(settingId)
 
 private val playbackSettingTitleResMap: Map<String, Int> = mapOf(
+    "playback.video_enhancement_enabled" to R.string.enhancement_upscale_title,
+    "playback.itm_hdr_enabled" to R.string.itm_hdr_title,
     "playback.app_gesture_screenshot_enabled" to R.string.pb_title_app_gesture_screenshot_enabled,
     "playback.app_screenshot_capture_mode" to R.string.pb_title_app_screenshot_capture_mode,
     "playback.app_screenshot_gesture_mode" to R.string.pb_title_app_screenshot_gesture_mode,

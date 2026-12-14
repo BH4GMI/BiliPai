@@ -142,12 +142,12 @@ internal fun supportsPlayerPageGlass(
     fullscreen: Boolean,
     portraitFullscreen: Boolean,
     hdr: Boolean,
-    anime4k: Boolean,
+    enhancement: Boolean,
     audioOnly: Boolean,
     pip: Boolean,
     detailInline: Boolean = false,
 ): Boolean = liquidGlassEnabled && (fullscreen || portraitFullscreen || detailInline) &&
-    !hdr && !anime4k && !audioOnly && !pip
+    !hdr && !enhancement && !audioOnly && !pip
 
 internal fun shouldUsePlayerPageTexture(
     glassSupported: Boolean,

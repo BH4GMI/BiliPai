@@ -35,7 +35,7 @@ import com.android.purebilibili.core.util.HapticType
 import com.android.purebilibili.core.util.LocalTabletopVideoHostHeightDp
 import com.android.purebilibili.core.util.resolvePlayerTabletopLayoutPolicy
 import com.android.purebilibili.core.util.toUserFriendlyMessage
-import com.android.purebilibili.feature.anime4k.Anime4KBypassReason
+import com.android.purebilibili.feature.enhancement.VideoEnhancementBypassReason
 import com.android.purebilibili.feature.audio.player.SleepTimerFinishedEvent
 import com.android.purebilibili.feature.video.danmaku.DanmakuExportFormat
 import com.android.purebilibili.feature.video.danmaku.DanmakuManager
@@ -65,7 +65,7 @@ import com.android.purebilibili.feature.video.viewmodel.CommentSubjectKey
 import com.android.purebilibili.feature.video.viewmodel.VideoPlaybackUiState
 import com.android.purebilibili.feature.video.viewmodel.resolveReplyCount
 import com.android.purebilibili.feature.video.viewmodel.withEngagementUiState
-import com.android.purebilibili.plugin.sdk.Anime4KConfig
+import com.android.purebilibili.plugin.sdk.VideoEnhancementConfig
 import com.android.purebilibili.plugin.sdk.VideoEnhancementPluginApi
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.CoroutineScope
@@ -122,12 +122,12 @@ internal class VideoPlayerSuccessOverlayRuntime(
     val sharedSeekSessionState: MutableState<PlaybackSeekSessionState>,
     val commitExplicitSeek: (Long, Boolean) -> Unit,
     val videoEnhancementEnabled: Boolean,
-    val anime4kGlesAvailable: Boolean,
-    val anime4kBypassReason: Anime4KBypassReason,
-    val anime4kConfig: Anime4KConfig,
-    val anime4kPluginInfo: PluginInfo?,
-    val anime4kPlugin: VideoEnhancementPluginApi?,
-    val onAnime4kToggle: (Boolean) -> Unit,
+    val enhancementGlesAvailable: Boolean,
+    val enhancementBypassReason: VideoEnhancementBypassReason,
+    val enhancementConfig: VideoEnhancementConfig,
+    val enhancementPluginInfo: PluginInfo?,
+    val enhancementPlugin: VideoEnhancementPluginApi?,
+    val onEnhancementToggle: (Boolean) -> Unit,
     val showEndDrawer: Boolean,
     val endDrawerInitialTab: Int,
     val endDrawerReservedWidthDp: Int,
@@ -414,12 +414,10 @@ private fun VideoPlayerOverlayContentBridge(
         currentAudioQuality = state.currentAudioQuality,
         selectedAudioQuality = uiState.selectedAudioQuality,
         availableAudioQualities = uiState.availableAudioQualities,
-        anime4kEnabled = runtime.videoEnhancementEnabled,
-        anime4kAvailable = runtime.anime4kGlesAvailable,
-        anime4kBypassReason = runtime.anime4kBypassReason,
-        videoEnhancementAlgorithm = runtime.anime4kConfig.algorithm,
-        anime4kPreset = runtime.anime4kConfig.preset,
-        fsrSharpness = runtime.anime4kConfig.fsrSharpness,
+        enhancementEnabled = runtime.videoEnhancementEnabled,
+        enhancementAvailable = runtime.enhancementGlesAvailable,
+        enhancementBypassReason = runtime.enhancementBypassReason,
+        videoEnhancementAlgorithm = runtime.enhancementConfig.algorithm,
         aiAudioInfo = uiState.aiAudio,
         currentAudioLang = uiState.currentAudioLang,
         onlineCount = uiState.onlineCount,
@@ -594,23 +592,17 @@ private fun VideoPlayerOverlayContentBridge(
         onCodecChange = actions.onCodecChange,
         onSecondCodecChange = actions.onSecondCodecChange,
         onAudioQualityChange = actions.onAudioQualityChange,
-        onAnime4kToggle = { enabled ->
-            runtime.onAnime4kToggle(enabled)
+        onEnhancementToggle = { enabled ->
+            runtime.onEnhancementToggle(enabled)
             runtime.settingsScope.launch {
-                if (enabled && runtime.anime4kPluginInfo?.enabled != true) {
+                if (enabled && runtime.enhancementPluginInfo?.enabled != true) {
                     PluginManager.setEnabled(BuiltinPluginIds.VIDEO_ENHANCEMENT, true)
                 }
-                runtime.anime4kPlugin?.rememberCurrentVideoEnabled(enabled)
+                runtime.enhancementPlugin?.rememberCurrentVideoEnabled(enabled)
             }
         },
         onVideoEnhancementAlgorithmChange = { algorithm ->
-            runtime.anime4kPlugin?.setAlgorithm(algorithm)
-        },
-        onAnime4kPresetChange = { preset ->
-            runtime.anime4kPlugin?.setPreset(preset)
-        },
-        onFsrSharpnessChange = { sharpness ->
-            runtime.anime4kPlugin?.setFsrSharpness(sharpness)
+            runtime.enhancementPlugin?.setAlgorithm(algorithm)
         },
         onAudioLangChange = actions.onAudioLangChange,
         onSaveCover = actions.onSaveCover,

@@ -1420,8 +1420,8 @@ private fun FullscreenPlayerOverlayContent(
         // 控制层
         AnimatedVisibility(
             visible = showControls && gestureMode == FullscreenGestureMode.None,
-            enter = fadeIn(tween(200)),
-            exit = fadeOut(tween(300))
+            enter = fadeIn(tween(140)),
+            exit = fadeOut(tween(140))
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 // 顶部渐变 + 返回按钮和标题

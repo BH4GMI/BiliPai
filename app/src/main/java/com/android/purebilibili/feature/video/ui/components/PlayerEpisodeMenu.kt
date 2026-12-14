@@ -377,6 +377,9 @@ internal fun PlayerDetailPanel(title: String, isFullscreen: Boolean, playerBound
     compactHeight: Boolean = false, useGlassSurface: Boolean = false,
     draggable: Boolean = false,
     allowUserDismiss: () -> Boolean = { true },
+    // 画质增强预览页把面板浮在完整画面上：不再为面板让出播放区域，并允许半透明底板。
+    reservePlayerViewport: Boolean = true,
+    surfaceColor: androidx.compose.ui.graphics.Color? = null,
     content: @Composable ColumnScope.(requestDismiss: () -> Unit) -> Unit) {
     if (!rememberPlayerPopupHostActive(onDismiss)) return
     val density = LocalDensity.current
@@ -397,7 +400,7 @@ internal fun PlayerDetailPanel(title: String, isFullscreen: Boolean, playerBound
     val dismissAction = remember { mutableStateOf<(() -> Unit)?>(null) }
     ReservePlayerPanelViewport(
         bounds,
-        enabled = isFullscreen && landscape,
+        enabled = isFullscreen && landscape && reservePlayerViewport,
         dragDistancePx = dragDistancePx,
         closeProgressProvider = { closeProgress.floatValue },
     )
@@ -424,12 +427,12 @@ internal fun PlayerDetailPanel(title: String, isFullscreen: Boolean, playerBound
             com.android.purebilibili.core.ui.AppPopupSurface(
                 type = com.android.purebilibili.core.ui.AppPopupSurfaceType.SHEET,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                containerColor = surfaceColor ?: MaterialTheme.colorScheme.surfaceContainerLow,
                 content = panelContent,
             )
         } else {
             androidx.compose.material3.Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = surfaceColor ?: MaterialTheme.colorScheme.surface,
                 contentColor = MaterialTheme.colorScheme.onSurface,
                 content = panelContent,
             )

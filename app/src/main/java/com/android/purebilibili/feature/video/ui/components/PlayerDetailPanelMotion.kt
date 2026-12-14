@@ -62,7 +62,7 @@ internal fun PlayerDetailPanelMotion(
             if (motionEnabled && remaining > 0.001f) {
                 animate(closeProgress.floatValue, target,
                     animationSpec = tween(
-                        ((if (dismiss) 180 else 220) * remaining).roundToInt().coerceAtLeast(1),
+                        ((if (dismiss) 110 else 130) * remaining).roundToInt().coerceAtLeast(1),
                         easing = AppMotionEasing.M1Standard,
                     ),
                 ) { value, _ -> closeProgress.floatValue = value }

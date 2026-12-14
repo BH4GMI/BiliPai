@@ -86,7 +86,7 @@ internal fun currentAdpfClockNanos(): Long =
 
 /**
  * Android 12+ ADPF（`PerformanceHintManager.Session`）轻量控制器，专用于 HWUI 未纳管的应用自建渲染线程
- * （例如 `Anime4KPipelineRenderer` 的 GL 渲染线程）：
+ * （例如 `VideoEnhancementPipelineRenderer` 的 GL 渲染线程）：
  * - 校验线程 TID 变化（Android 14+ 走 `setThreads`，低版本关闭重建）；
  * - 缓存设备不支持状态，避免反复发起失败的 Binder IPC；
  * - 未采集可靠独立 CPU/GPU 经过时间分项前，统一按实际经过总时长上报 `reportActualWorkDuration(long)`；

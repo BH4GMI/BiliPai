@@ -32,11 +32,10 @@ import androidx.media3.ui.PlayerView
 import com.android.purebilibili.R
 import com.android.purebilibili.core.plugin.PluginManager
 import com.android.purebilibili.core.util.Logger
-import com.android.purebilibili.feature.anime4k.*
-import com.android.purebilibili.feature.anime4k.gl.Anime4KDisplayScaleMode
-import com.android.purebilibili.feature.anime4k.gl.Anime4KGLSurfaceView
-import com.android.purebilibili.plugin.sdk.Anime4KConfig
-import com.android.purebilibili.plugin.sdk.Anime4KPreset
+import com.android.purebilibili.feature.enhancement.*
+import com.android.purebilibili.feature.enhancement.gl.VideoEnhancementDisplayScaleMode
+import com.android.purebilibili.feature.enhancement.gl.VideoEnhancementGLSurfaceView
+import com.android.purebilibili.plugin.sdk.VideoEnhancementConfig
 import com.android.purebilibili.plugin.sdk.VideoEnhancementAlgorithm
 import com.android.purebilibili.plugin.sdk.VideoEnhancementPluginApi
 import com.android.purebilibili.feature.video.ui.section.VideoOutputRouter
@@ -58,9 +57,9 @@ internal class PortraitVideoEnhancementSession internal constructor(
         internal set
     var enabled by mutableStateOf(false)
         internal set
-    var config by mutableStateOf(Anime4KConfig())
+    var config by mutableStateOf(VideoEnhancementConfig())
         internal set
-    var bypassReason by mutableStateOf(Anime4KBypassReason.DISABLED)
+    var bypassReason by mutableStateOf(VideoEnhancementBypassReason.DISABLED)
         internal set
     internal var requested by mutableStateOf<Boolean?>(null)
     internal var failed by mutableStateOf(false)
@@ -71,7 +70,7 @@ internal class PortraitVideoEnhancementSession internal constructor(
     private var expectedMediaIds = entryMediaIds
     private var mediaStartTimeMs = 0L
     internal var nativeView by mutableStateOf<PlayerView?>(null)
-    internal var glView by mutableStateOf<Anime4KGLSurfaceView?>(null)
+    internal var glView by mutableStateOf<VideoEnhancementGLSurfaceView?>(null)
     internal var videoSize by mutableStateOf(VideoSize.UNKNOWN)
     internal val router = VideoOutputRouter(player)
     internal var changeEnabled: (Boolean) -> Unit = {}
@@ -101,11 +100,6 @@ internal class PortraitVideoEnhancementSession internal constructor(
         failed = false
         plugin?.setAlgorithm(value)
     }
-    fun setPreset(value: Anime4KPreset) {
-        failed = false
-        plugin?.setPreset(value)
-    }
-    fun setFsrSharpness(value: Float) { plugin?.setFsrSharpness(value) }
 
     /** Read the visible GL output, not the detached PlayerView's stale decoder surface. */
     suspend fun captureScreenshot(width: Int, height: Int): Bitmap? = withContext(Dispatchers.Main.immediate) {
@@ -147,8 +141,8 @@ internal fun rememberPortraitVideoEnhancementSession(
     val plugins by PluginManager.pluginsFlow.collectAsStateWithLifecycle()
     val info = plugins.firstOrNull { it.plugin.id == BuiltinPluginIds.VIDEO_ENHANCEMENT }
     val plugin = PluginManager.getPlugin(VideoEnhancementPluginApi::class)
-    val config = if (plugin != null) plugin.configState.collectAsStateWithLifecycle().value else Anime4KConfig()
-    val glesAvailable = remember(context) { isAnime4KGles3Available(context) }
+    val config = if (plugin != null) plugin.configState.collectAsStateWithLifecycle().value else VideoEnhancementConfig()
+    val glesAvailable = remember(context) { isVideoEnhancementGles3Available(context) }
     var inputFormat by remember(player) { mutableStateOf(player.videoFormat) }
     DisposableEffect(session) {
         val frameListener = object : AnalyticsListener {
@@ -186,7 +180,7 @@ internal fun rememberPortraitVideoEnhancementSession(
     }
     val requested = session.requested ?: resolveInitialVideoEnhancementEnabled(info?.enabled == true, config)
     val enabled = info?.enabled == true && requested
-    val decision = resolveAnime4KOutputDecision(
+    val decision = resolveVideoEnhancementOutputDecision(
         pluginEnabled = enabled,
         glAvailable = glesAvailable && !session.failed,
         colorTransfer = if (requiresHdrSurfaceOutput) C.COLOR_TRANSFER_ST2084 else inputFormat?.colorInfo?.colorTransfer ?: 0,
@@ -196,7 +190,7 @@ internal fun rememberPortraitVideoEnhancementSession(
         hostLifecycleStarted = started,
     )
     val available = plugin != null && glesAvailable && !session.failed &&
-        !requiresHdrSurfaceOutput && !isAnime4kHdrOrDolbyVision(
+        !requiresHdrSurfaceOutput && !isHdrOrDolbyVisionStream(
             inputFormat?.colorInfo?.colorTransfer ?: 0, inputFormat?.sampleMimeType,
         ) && !isInPipMode && !isAudioOnly
     SideEffect {
@@ -243,7 +237,7 @@ internal fun rememberPortraitVideoEnhancementSession(
             }
             val now = android.os.SystemClock.elapsedRealtime()
             val beginning = startedAt ?: now.also { startedAt = it }
-            if (shouldFallbackAnime4KBeforeFirstFrame(true, session.inputSurface != null,
+            if (shouldFallbackEnhancementBeforeFirstFrame(true, session.inputSurface != null,
                     session.firstFrame, player.playWhenReady, player.mediaItemCount, now - beginning)) {
                 session.failed = true
                 break
@@ -269,9 +263,9 @@ internal fun PortraitVideoEnhancementSurface(
 ) {
     val latestViewChanged by rememberUpdatedState(onPlayerViewChanged)
     val scaleMode = when (resizeMode) {
-        AspectRatioFrameLayout.RESIZE_MODE_FILL -> Anime4KDisplayScaleMode.STRETCH
-        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> Anime4KDisplayScaleMode.CROP
-        else -> Anime4KDisplayScaleMode.FIT
+        AspectRatioFrameLayout.RESIZE_MODE_FILL -> VideoEnhancementDisplayScaleMode.STRETCH
+        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> VideoEnhancementDisplayScaleMode.CROP
+        else -> VideoEnhancementDisplayScaleMode.FIT
     }
     com.android.purebilibili.core.ui.foldable.ReportActiveFoldableSurfaceView(
         active = !preferTexture || session.usePipeline,
@@ -371,7 +365,7 @@ internal fun PortraitVideoEnhancementSurface(
         if (session.usePipeline) key(session) {
             AndroidView(
                 factory = { ctx ->
-                    Anime4KGLSurfaceView(ctx, initialConfig = session.config).apply {
+                    VideoEnhancementGLSurfaceView(ctx, initialConfig = session.config).apply {
                         session.firstFrame = false
                         session.glView = this
                         onInputSurfaceChanged = { surface ->

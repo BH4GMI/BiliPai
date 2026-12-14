@@ -111,7 +111,7 @@
     <string name="w15_ad_filtered_count_fmt">已过滤 %1$d 条</string>
     <string name="w15_remove_item_fmt">移除%1$s</string>
     <string name="w15_a4k_plugin_name">画质增强</string>
-    <string name="w15_a4k_plugin_desc">提供 Anime4K 与 AMD FSR 1.0 实时画质增强</string>
+    <string name="w15_a4k_plugin_desc">提供 CuNNy 2×8 与 RAVU Zoom R2 实时画质增强</string>
     <string name="w15_a4k_algo">增强算法</string>
     <string name="w15_a4k_algo_anime4k">Anime4K（动漫）</string>
     <string name="w15_a4k_algo_fsr">AMD FSR 1.0（通用）</string>

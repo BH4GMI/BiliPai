@@ -29,11 +29,11 @@ class PlayerPageBackdropPolicyTest {
             fullscreen: Boolean = true,
             portrait: Boolean = false,
             hdr: Boolean = false,
-            anime4k: Boolean = false,
+            enhancement: Boolean = false,
             audio: Boolean = false,
             pip: Boolean = false,
             inline: Boolean = false,
-        ) = supportsPlayerPageGlass(enabled, fullscreen, portrait, hdr, anime4k, audio, pip, inline)
+        ) = supportsPlayerPageGlass(enabled, fullscreen, portrait, hdr, enhancement, audio, pip, inline)
 
         assertTrue(supported())
         assertTrue(supported(fullscreen = false, inline = true))
@@ -44,7 +44,7 @@ class PlayerPageBackdropPolicyTest {
         assertFalse(supported(fullscreen = false))
         assertTrue(supported(portrait = true))
         assertFalse(supported(hdr = true))
-        assertFalse(supported(anime4k = true))
+        assertFalse(supported(enhancement = true))
         assertFalse(supported(audio = true))
         assertFalse(supported(pip = true))
     }

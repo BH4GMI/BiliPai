@@ -86,6 +86,7 @@
         tools:targetApi="31">
         <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
         <!-- 已内置折叠屏与平板自适应多栏布局，声明禁止系统强行覆盖平行视窗，避免外内屏切屏误入兼容多窗口并丢失折痕信息。 -->
+        <uses-native-library android:name="libcdsprpc.so" android:required="false" />
         <property
             android:name="android.window.PROPERTY_ACTIVITY_EMBEDDING_ALLOW_SYSTEM_OVERRIDE"
             android:value="false" />

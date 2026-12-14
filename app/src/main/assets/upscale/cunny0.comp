@@ -1,0 +1,85 @@
+#version 310 es
+precision highp float;
+precision highp int;
+layout(local_size_x=8,local_size_y=8) in;
+uniform ivec2 uOffset;
+uniform ivec2 uLimit;
+layout(binding=0) uniform highp sampler2D rgb;
+layout(binding=1) uniform highp sampler2D features;
+// CuNNy 2x8 BOX
+// Copyright (c) 2024 funnyplanter
+
+// This program is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 3.0 of the License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public
+// License along with this program.  If not, see <https://www.gnu.org/licenses/>.
+/* ------------------------------------------------------------------- */
+
+
+// GLES 3.1 adaptation for BiliPai. Input is RGB, reconstruct chroma after pixel shuffle.
+#define F float
+#define V4 vec4
+#define M4 mat4
+#define LUMA_size vec2(textureSize(rgb,0))
+#define LUMA_pt (1.0/LUMA_size)
+#define LUMA_tex(p) vec4(dot(textureLod(rgb,p,0.0).rgb,vec3(0.2126,0.7152,0.0722)))
+layout(binding=0,rgba16f) writeonly uniform highp image2D out_image;
+#define l0(x, y) F(LUMA_tex((vec2(clamp(pos + ivec2(x, y), ivec2(0), sz) * ivec2(1, 1) + ivec2(0, 0)) + vec2(0.5)) * LUMA_pt).r)
+shared F G[1][10][10];
+void main() {
+	ivec2 xy = ivec2(gl_LocalInvocationID.xy);
+	ivec2 pos = uOffset + ivec2(gl_WorkGroupID.xy) * ivec2(8, 8) + xy;
+	ivec2 opos = pos * ivec2(2, 1);
+	ivec2 sz = ivec2(LUMA_size) - ivec2(1);
+	for (int y = 0; y < 10; y += 8) {
+		int ay = xy.y + y;
+		if (ay >= 10) break;
+		for (int x = 0; x < 10; x += 8) {
+			int ax = xy.x + x;
+			if (ax >= 10) break;
+			G[0][ay][ax] = l0(x - 1, y - 1);
+		}
+	}
+	barrier();
+    if(any(greaterThanEqual(pos,uLimit))) return;
+	F s0_0_0, s0_0_1, s0_0_2, s0_1_0, s0_1_1, s0_1_2, s0_2_0, s0_2_1, s0_2_2;
+	V4 r0, r1;
+	r0 = V4(0.0); r1 = V4(0.0);
+	s0_0_0 = G[0][xy.y+0][xy.x+0]; s0_0_1 = G[0][xy.y+0][xy.x+1];
+	s0_0_2 = G[0][xy.y+0][xy.x+2]; s0_1_0 = G[0][xy.y+1][xy.x+0];
+	s0_1_1 = G[0][xy.y+1][xy.x+1]; s0_1_2 = G[0][xy.y+1][xy.x+2];
+	s0_2_0 = G[0][xy.y+2][xy.x+0]; s0_2_1 = G[0][xy.y+2][xy.x+1];
+	s0_2_2 = G[0][xy.y+2][xy.x+2];
+	r0 += V4(5.154e-05, -1.935e-03, 1.973e-01, -2.929e-02) * s0_0_0;
+	r1 += V4(-6.666e-02, -8.325e-02, 3.798e-01, 1.959e-02) * s0_0_0;
+	r0 += V4(4.362e-02, -2.906e-02, -1.335e-02, 1.800e-02) * s0_0_1;
+	r1 += V4(-1.323e-01, 2.610e-01, -9.861e-02, -6.627e-03) * s0_0_1;
+	r0 += V4(-3.431e-02, 3.523e-02, -1.558e-01, 1.251e-02) * s0_0_2;
+	r1 += V4(-1.253e-01, 8.636e-02, 1.752e-02, -1.206e-02) * s0_0_2;
+	r0 += V4(-1.481e-02, 4.860e-02, -2.928e-02, 7.353e-01) * s0_1_0;
+	r1 += V4(-2.282e-02, 2.046e-01, -5.510e+00, 1.166e-02) * s0_1_0;
+	r0 += V4(-7.485e-01, -3.357e-01, -6.341e-01, -7.090e-01) * s0_1_1;
+	r1 += V4(-3.708e-02, -4.620e-01, 5.799e-01, 7.162e-01) * s0_1_1;
+	r0 += V4(7.520e-01, -5.645e-01, 2.007e-02, -2.537e-02) * s0_1_2;
+	r1 += V4(3.037e-01, 6.818e-02, -2.219e-02, -3.961e-02) * s0_1_2;
+	r0 += V4(2.445e-02, -1.191e-02, -1.657e-01, 2.784e-03) * s0_2_0;
+	r1 += V4(5.231e-02, -2.019e-02, 2.491e-01, -3.070e-02) * s0_2_0;
+	r0 += V4(-7.319e-03, 7.129e-01, 2.614e-01, -1.460e-02) * s0_2_1;
+	r1 += V4(3.452e-01, 2.844e-01, 5.344e-02, -7.012e-01) * s0_2_1;
+	r0 += V4(-9.293e-03, 1.483e-01, 5.158e-01, 2.001e-02) * s0_2_2;
+	r1 += V4(3.685e-02, 2.581e-02, 1.138e-02, 4.516e-02) * s0_2_2;
+	r0 += V4(2.979e-03, 7.334e-04, 1.524e-03, -3.258e-04);
+	r0 = max(r0, V4(0.0));
+	imageStore(out_image, opos + ivec2(0, 0), vec4(r0));
+	r1 += V4(2.117e-02, 1.515e-02, 3.821e-02, 1.041e-03);
+	r1 = max(r1, V4(0.0));
+	imageStore(out_image, opos + ivec2(1, 0), vec4(r1));
+}

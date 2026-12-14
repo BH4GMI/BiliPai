@@ -59,16 +59,16 @@ internal fun VideoPlayerOutputRebindEffects(
     playerState: VideoPlayerState,
     playerViewState: State<PlayerView?>,
     videoOutputRouter: VideoOutputRouter,
-    anime4kInputSurfaceState: State<Surface?>,
+    enhancementInputSurfaceState: State<Surface?>,
     shouldBindInlinePlayerView: Boolean,
-    shouldUseAnime4kPipeline: Boolean,
+    shouldUseEnhancementPipeline: Boolean,
     isFullscreen: Boolean,
     isInPipMode: Boolean,
     isPortraitFullscreen: Boolean,
     landscapeFullscreenViewport: State<IntSize>?,
 ) {
     val playerViewRef by playerViewState
-    val anime4kInputSurface by anime4kInputSurfaceState
+    val enhancementInputSurface by enhancementInputSurfaceState
     // 小窗或输出宿主变化时恢复绑定。横竖屏只修改视口，由现有 PlayerView 保持输出。
     LaunchedEffect(
         isInPipMode,
@@ -101,7 +101,7 @@ internal fun VideoPlayerOutputRebindEffects(
     // 退出竖屏全屏：内联 PlayerView 保留实例、不经 key 重建，退出瞬间直接重绑
     // surface 恢复画面。注意不能用 router.rebindDirectSurfaceIfNeeded——router 的
     // shouldBindDirectPlayerView 由其它 effect 更新，与本 effect 无顺序保证，会 no-op
-    // 导致黑屏；Anime4K 管线激活时仍走 router，避免与它的 surface 接管冲突。
+    // 导致黑屏；Enhancement 管线激活时仍走 router，避免与它的 surface 接管冲突。
     var wasPortraitFullscreenForSurfaceRebind by remember { mutableStateOf(false) }
     LaunchedEffect(
         isPortraitFullscreen,
@@ -117,7 +117,7 @@ internal fun VideoPlayerOutputRebindEffects(
         wasPortraitFullscreenForSurfaceRebind = isPortraitFullscreen
         if (!shouldRebind) return@LaunchedEffect
         playerViewRef?.let { playerView ->
-            if (shouldUseAnime4kPipeline) {
+            if (shouldUseEnhancementPipeline) {
                 videoOutputRouter.rebindDirectSurfaceIfNeeded()
             } else {
                 rebindPlayerSurfaceIfNeeded(
@@ -131,9 +131,8 @@ internal fun VideoPlayerOutputRebindEffects(
         }
     }
 
-    // 内联与全屏宿主通过 movableContentOf 原地迁移同一 PlayerView：
-    // 脱离旧宿主会清空 ExoPlayer 输出，重新挂载后 playerView.player 仍为同一引用导致 update 跳过。
-    // 待新宿主完成当前帧布局、挂载与全屏缩放落定后再显式重绑 surface，避免退出/切换全屏后黑屏或停在旧尺寸。
+    // 同一 PlayerView 的 Surface 生命周期由 Media3 跟踪。全屏布局变化只刷新尺寸，
+    // 避免清空仍在播放的输出；丢失绑定时才恢复。
     val fullscreenMotion = LocalLargeScreenInWindowFullscreenMotion.current
     var wasFullscreenForSurfaceRebind by remember { mutableStateOf(isFullscreen) }
     LaunchedEffect(
@@ -176,16 +175,19 @@ internal fun VideoPlayerOutputRebindEffects(
         val activeView = playerViewState.value ?: return@LaunchedEffect
         val expectedViewport = landscapeFullscreenViewport?.value ?: IntSize.Zero
         wasFullscreenForSurfaceRebind = isFullscreen
-        if (shouldUseAnime4kPipeline) {
-            videoOutputRouter.rebindDirectSurfaceIfNeeded(expectedViewport)
-        } else {
-            rebindPlayerSurfaceIfNeeded(
-                playerView = activeView,
-                player = playerState.player,
-                expectedViewport = expectedViewport,
-            )
-        }
         val player = playerState.player
+        if (!shouldUseEnhancementPipeline && activeView.player !== player) {
+            activeView.player = player
+        }
+        schedulePlayerViewViewportRefresh(
+            playerView = activeView,
+            resizeMode = activeView.resizeMode,
+            expectedWidth = expectedViewport.width,
+            expectedHeight = expectedViewport.height,
+            videoWidth = player.videoSize.width,
+            videoHeight = player.videoSize.height,
+            force = true,
+        )
         if (shouldKickPlaybackAfterSurfaceRecovery(
                 playWhenReady = player.playWhenReady,
                 isPlaying = player.isPlaying,
@@ -196,7 +198,7 @@ internal fun VideoPlayerOutputRebindEffects(
             player.play()
         }
         Logger.d("VideoPlayerSection") {
-            "🎬 Fullscreen transition surface rebind: $previousFullscreen -> $isFullscreen, " +
+            "🎬 Fullscreen viewport refresh: $previousFullscreen -> $isFullscreen, " +
                 "surface=${activeView.videoSurfaceView?.javaClass?.simpleName}, viewport=$expectedViewport"
         }
     }
@@ -245,9 +247,9 @@ internal fun VideoPlayerOutputRebindEffects(
         val player = playerState.player
         videoOutputRouter.update(
             playerView = playerViewRef,
-            inputSurface = anime4kInputSurface,
+            inputSurface = enhancementInputSurface,
             shouldBindDirectPlayerView = shouldBindInlinePlayerView,
-            shouldUseAnime4K = shouldUseAnime4kPipeline
+            shouldUseEnhancement = shouldUseEnhancementPipeline
         )
         videoOutputRouter.rebindDirectSurfaceIfNeeded()
         if (
@@ -292,9 +294,9 @@ internal fun VideoPlayerOutputRebindEffects(
             }
             videoOutputRouter.update(
                 playerView = playerViewRef,
-                inputSurface = anime4kInputSurface,
+                inputSurface = enhancementInputSurface,
                 shouldBindDirectPlayerView = shouldBindInlinePlayerView,
-                shouldUseAnime4K = shouldUseAnime4kPipeline
+                shouldUseEnhancement = shouldUseEnhancementPipeline
             )
             videoOutputRouter.rebindDirectSurfaceIfNeeded()
             Logger.w(

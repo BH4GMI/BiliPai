@@ -34,7 +34,7 @@ import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.ui.foldable.ReportActiveFoldableSurfaceView
 import com.android.purebilibili.core.ui.transition.LocalVideoCardTransitionBackgroundState
 import com.android.purebilibili.core.ui.transition.VideoCardTransitionBackgroundPhase
-import com.android.purebilibili.feature.anime4k.gl.Anime4KGLSurfaceView
+import com.android.purebilibili.feature.enhancement.gl.VideoEnhancementGLSurfaceView
 import com.android.purebilibili.feature.video.ambient.AmbientPresentation
 import com.android.purebilibili.feature.video.ambient.BindPlayerAmbient
 import com.android.purebilibili.feature.video.ambient.PlayerAmbientGlow
@@ -46,12 +46,12 @@ import com.android.purebilibili.feature.video.ui.components.resolvePlayerHandoff
 import com.android.purebilibili.feature.video.ui.components.resolvePlayerViewportAspectRatio
 import com.android.purebilibili.feature.video.ui.components.resolveVideoViewportLayout
 import com.android.purebilibili.feature.video.ui.components.shouldUseFillMaxPlayerViewport
-import com.android.purebilibili.feature.video.ui.components.toAnime4KDisplayScaleMode
+import com.android.purebilibili.feature.video.ui.components.toVideoEnhancementDisplayScaleMode
 import com.android.purebilibili.feature.video.ui.overlay.InlineVideoStatusBarState
 import com.android.purebilibili.feature.video.ui.overlay.LocalVideoMiniPlayerMotion
 import com.android.purebilibili.feature.video.ui.overlay.LocalVideoWindowReturnCapture
 import com.android.purebilibili.feature.video.viewmodel.VideoPlaybackUiState
-import com.android.purebilibili.plugin.sdk.Anime4KConfig
+import com.android.purebilibili.plugin.sdk.VideoEnhancementConfig
 
 @Stable
 internal class VideoPlayerOutputStageParams(
@@ -76,7 +76,7 @@ internal class VideoPlayerOutputStageParams(
     val hasCurrentOutputFrameState: MutableState<Boolean>,
     val outputHandoffFrame: ImageBitmap?,
     val outputHandoffFrameState: MutableState<ImageBitmap?>,
-    val shouldUseAnime4kPipeline: Boolean,
+    val shouldUseEnhancementPipeline: Boolean,
     val shouldBindDirectPlayerView: Boolean,
     val shouldBindInlinePlayerView: Boolean,
     val forceCoverDuringReturnAnimation: Boolean,
@@ -99,18 +99,19 @@ internal class VideoPlayerOutputStageParams(
     val measuredPlayerViewportSize: MutableState<IntSize>,
     val landscapeFullscreenViewport: MutableState<IntSize>?,
     val keepVideoPlaybackAwakeState: State<Boolean>,
-    val anime4kFrameVisible: Boolean,
+    val enhancementFrameVisible: Boolean,
     val keepCoverForManualStart: Boolean,
     val scaleProvider: () -> Float,
     val panXProvider: () -> Float,
     val panYProvider: () -> Float,
-    val anime4kConfig: Anime4KConfig,
-    val currentAnime4kSurfaceViewRef: () -> Anime4KGLSurfaceView?,
-    val onAnime4kSurfaceViewRefChange: (Anime4KGLSurfaceView?) -> Unit,
-    val onAnime4kInputSurfaceChanged: (Surface?) -> Unit,
-    val onAnime4kFirstFrameRendered: () -> Unit,
-    val onAnime4kPipelineFailed: () -> Unit,
-    val onReleaseAnime4kSurfaceView: (Anime4KGLSurfaceView) -> Unit,
+    val enhancementConfig: VideoEnhancementConfig,
+    val hdrOutput: Boolean = false,
+    val currentEnhancementSurfaceViewRef: () -> VideoEnhancementGLSurfaceView?,
+    val onEnhancementSurfaceViewRefChange: (VideoEnhancementGLSurfaceView?) -> Unit,
+    val onEnhancementInputSurfaceChanged: (Surface?) -> Unit,
+    val onEnhancementFirstFrameRendered: () -> Unit,
+    val onEnhancementPipelineFailed: () -> Unit,
+    val onReleaseEnhancementSurfaceView: (VideoEnhancementGLSurfaceView) -> Unit,
 )
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
@@ -124,7 +125,7 @@ internal fun VideoPlayerOutputStage(
     val fullscreenMotion = LocalLargeScreenInWindowFullscreenMotion.current
     SideEffect {
         fullscreenMotion?.surfaceTransformSupported =
-            params.useTextureSurface && !params.shouldUseAnime4kPipeline
+            params.useTextureSurface && !params.shouldUseEnhancementPipeline
     }
 
     // 诊断日志开关变化频率极低；在此局部收集，只影响本区域的重组。
@@ -137,7 +138,7 @@ internal fun VideoPlayerOutputStage(
     val miniMotionCoordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val miniMotionSource = playerViewRef?.takeIf {
         params.playerVisualWorkActive && params.hasCurrentOutputFrame && !params.requiresHdrSurface &&
-            !params.shouldUseAnime4kPipeline && !params.isInPipMode && !params.isAudioOnly
+            !params.shouldUseEnhancementPipeline && !params.isInPipMode && !params.isAudioOnly
     }
     val miniHandoff = miniPlayerMotion?.handoff?.takeIf { it.ownsSource(playerViewRef) }
     val handingOffToMiniPlayer = miniHandoff != null && miniHandoff.preview == null
@@ -174,7 +175,7 @@ internal fun VideoPlayerOutputStage(
         excluded = params.isInPipMode || params.isPortraitFullscreen || params.isAudioOnly ||
             MiniPlayerManager.getInstance(context).isMiniMode,
         hdr = params.requiresHdrSurface,
-        anime4k = params.shouldUseAnime4kPipeline,
+        enhancement = params.shouldUseEnhancementPipeline,
         transitioning = params.forceCoverDuringReturnAnimation || params.liveBackPreview ||
             params.ambientFlipSettling,
         firstFrameReady = params.isFirstFrameRendered && params.hasStartedSmoothReveal,
@@ -266,7 +267,7 @@ internal fun VideoPlayerOutputStage(
             )
 
             ReportActiveFoldableSurfaceView(
-                active = params.isPlayerSurfaceReady && (!params.useTextureSurface || params.shouldUseAnime4kPipeline),
+                active = params.isPlayerSurfaceReady && (!params.useTextureSurface || params.shouldUseEnhancementPipeline),
             )
 
             // Keep the viewport and cover mounted while the persisted surface choice loads.
@@ -288,7 +289,7 @@ internal fun VideoPlayerOutputStage(
                 effectiveSharedSurfaceVisible = params.effectiveSharedSurfaceVisible,
                 miniPlayerPreviewCoversVideo = miniPlayerPreviewCoversVideo,
                 handingOffToMiniPlayer = handingOffToMiniPlayer,
-                anime4kFrameVisible = params.anime4kFrameVisible,
+                enhancementFrameVisible = params.enhancementFrameVisible,
                 keepCoverForManualStart = params.keepCoverForManualStart,
                 modifier = run {
                     val sizeModifier = if (fillMaxViewport) {
@@ -336,26 +337,27 @@ internal fun VideoPlayerOutputStage(
                 )
             }
 
-            if (params.isPlayerSurfaceReady && params.shouldUseAnime4kPipeline) {
-                VideoPlayerAnime4kSurfaceHost(
+            if (params.isPlayerSurfaceReady && params.shouldUseEnhancementPipeline) {
+                VideoPlayerEnhancementSurfaceHost(
                     playerState = playerState,
-                    anime4kConfig = params.anime4kConfig,
+                    enhancementConfig = params.enhancementConfig,
+                    hdrOutput = params.hdrOutput,
                     videoSizeState = params.videoSizeState,
                     effectiveFlippedHorizontal = params.effectiveFlippedHorizontal,
                     effectiveFlippedVertical = params.effectiveFlippedVertical,
-                    displayScaleMode = viewportAspectRatio.toAnime4KDisplayScaleMode(),
+                    displayScaleMode = viewportAspectRatio.toVideoEnhancementDisplayScaleMode(),
                     sharedSurfaceVisible = params.sharedSurfaceVisible,
                     viewportWidthPx = viewportLayout.width,
                     viewportHeightPx = viewportLayout.height,
                     scaleProvider = params.scaleProvider,
                     panXProvider = params.panXProvider,
                     panYProvider = params.panYProvider,
-                    currentSurfaceViewRef = params.currentAnime4kSurfaceViewRef,
-                    onSurfaceViewRefChange = params.onAnime4kSurfaceViewRefChange,
-                    onInputSurfaceChanged = params.onAnime4kInputSurfaceChanged,
-                    onFirstFrameRendered = params.onAnime4kFirstFrameRendered,
-                    onPipelineFailed = params.onAnime4kPipelineFailed,
-                    onReleaseSurfaceView = params.onReleaseAnime4kSurfaceView,
+                    currentSurfaceViewRef = params.currentEnhancementSurfaceViewRef,
+                    onSurfaceViewRefChange = params.onEnhancementSurfaceViewRefChange,
+                    onInputSurfaceChanged = params.onEnhancementInputSurfaceChanged,
+                    onFirstFrameRendered = params.onEnhancementFirstFrameRendered,
+                    onPipelineFailed = params.onEnhancementPipelineFailed,
+                    onReleaseSurfaceView = params.onReleaseEnhancementSurfaceView,
                 )
             }
         }

@@ -3,7 +3,7 @@ package com.android.purebilibili.core.plugin
 internal object BuiltinPluginIds {
     const val SPONSOR_BLOCK = "sponsor_block"
     const val AD_FILTER = "adfilter"
-    const val VIDEO_ENHANCEMENT = "anime4k"
+    const val VIDEO_ENHANCEMENT = "enhancement"
     const val DANMAKU_ENHANCE = "danmaku_enhance"
     const val EYE_PROTECTION = "eye_protection"
     const val TODAY_WATCH = "today_watch"

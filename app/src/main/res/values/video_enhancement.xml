@@ -1,0 +1,32 @@
+<resources>
+    <string name="cunny_label" translatable="false">CuNNy 2×8</string>
+    <string name="ravu_label" translatable="false">RAVU Zoom R2</string>
+    <string name="enhancement_active">运行中</string>
+    <string name="enhancement_waiting">等待可处理画面</string>
+    <string name="enhancement_paused_thermal">已暂停 · 温控</string>
+    <string name="spatial_status">GPU 超分 · %1$s</string>
+    <string name="spatial_detail">运行中 · 细节锐化</string>
+    <string name="spatial_paused_speed">已暂停 · 倍速播放</string>
+    <string name="spatial_npu_status">NPU 超分 · %1$s</string>
+    <string name="npu_player_usage">NPU 占用率约 %1$d%% · 本播放器近 1 秒推理用时</string>
+    <string name="w15_a4k_plugin_desc_npu">CuNNy 2×8、RAVU Zoom R2 与 NPU SDR 转 HDR，可单独开启，也可叠加使用。</string>
+    <string name="pb_section_enhancement">画质增强</string>
+    <string name="pb_jump_enhancement">画质增强</string>
+    <string name="enhancement_upscale_title">画质增强（超分）</string>
+    <string name="enhancement_upscale_sub">启用 CuNNy 2×8 / RAVU Zoom R2 实时超分，HDR 或小窗场景自动跳过</string>
+    <string name="itm_hdr_title">NPU SDR 转 HDR（实验）</string>
+    <string name="itm_hdr_hint">使用 NPU HDRTVNet++（AGCM 3D LUT + 空间局部增强）将 SDR 片源实时映射为 10-bit BT.2020 PQ 真 HDR，并按负载动态调节精度；原生 HDR 片源自动跳过。</string>
+    <string name="itm_hdr_status">NPU · BT.2020 PQ · %1$s</string>
+    <string name="itm_hdr_waiting">正在准备 HDRTVNet++（直通 PQ）</string>
+    <string name="itm_hdr_error">当前输出不支持 10-bit PQ</string>
+    <string name="itm_hdr_res_title">NPU 推理分辨率</string>
+    <string name="itm_hdr_strength_title">HDR 映射强度</string>
+    <string name="itm_hdr_strength_sub">控制标准 PQ 与 HDRTVNet++ 的融合比例</string>
+    <string name="itm_hdr_local_title">局部增强强度</string>
+    <string name="itm_hdr_local_sub">调节暗部与高光区域的空间局部反差</string>
+    <string name="itm_hdr_sat_title">广色域饱和度</string>
+    <string name="itm_hdr_sat_sub">在 BT.2020 空间微调色彩鲜艳度</string>
+    <string name="itm_hdr_highlight_title">高光峰值增益</string>
+    <string name="itm_hdr_highlight_sub">抬升或收敛画面高光区峰值亮度</string>
+    <string name="itm_hdr_reset">恢复默认参数</string>
+</resources>

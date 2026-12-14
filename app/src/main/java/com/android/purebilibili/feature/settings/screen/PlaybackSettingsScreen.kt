@@ -559,6 +559,20 @@ SettingsSingleChoicePreference(
 
             }
             if (page == PlaybackSettingsPage.PLAYBACK) {
+            item(key = SettingsSearchFocusIds.PLAYBACK_ENHANCEMENT + "_title") {
+                Box(modifier = Modifier.entrance()) {
+                    AppPreferenceSectionTitle(stringResource(R.string.pb_section_enhancement))
+                }
+            }
+            item(key = SettingsSearchFocusIds.PLAYBACK_ENHANCEMENT) {
+                Box(modifier = Modifier.entrance()) {
+                    AppPreferenceGroup {
+                        com.android.purebilibili.feature.video.ui.components.VideoEnhancementSettingsSection(
+                            showPluginToggle = true,
+                        )
+                    }
+                }
+            }
             item(key = SettingsSearchFocusIds.PLAYBACK_DATA_SAVER + "_title") {
                 Box(modifier = Modifier.entrance()) {
                     AppPreferenceSectionTitle(stringResource(R.string.pb_section_data_saver))
@@ -4358,6 +4372,7 @@ private fun PlaybackSectionQuickJumpBar(
 ) {
     val entries = listOf(
         SettingsSearchFocusIds.PLAYBACK_NETWORK to stringResource(R.string.pb_jump_network),
+        SettingsSearchFocusIds.PLAYBACK_ENHANCEMENT to stringResource(R.string.pb_jump_enhancement),
         SettingsSearchFocusIds.PLAYBACK_DATA_SAVER to stringResource(R.string.pb_jump_data_saver),
         SettingsSearchFocusIds.PLAYBACK_SPEED to stringResource(R.string.pb_jump_speed),
         SettingsSearchFocusIds.PLAYBACK_INTERACTION to stringResource(R.string.pb_jump_interaction),

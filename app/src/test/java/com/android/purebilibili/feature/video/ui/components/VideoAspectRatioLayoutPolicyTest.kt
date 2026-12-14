@@ -2,7 +2,7 @@ package com.android.purebilibili.feature.video.ui.components
 
 import androidx.compose.ui.layout.ContentScale
 import androidx.media3.ui.AspectRatioFrameLayout
-import com.android.purebilibili.feature.anime4k.gl.Anime4KDisplayScaleMode
+import com.android.purebilibili.feature.enhancement.gl.VideoEnhancementDisplayScaleMode
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -167,17 +167,17 @@ class VideoAspectRatioLayoutPolicyTest {
             VideoAspectRatio.ORIGINAL, VideoAspectRatio.SCALE_DOWN).forEach { ratio ->
             assertFalse(shouldUseFillMaxPlayerViewport(ratio))
             assertEquals(AspectRatioFrameLayout.RESIZE_MODE_FIT, ratio.playerResizeMode)
-            assertEquals(Anime4KDisplayScaleMode.FIT, ratio.toAnime4KDisplayScaleMode())
+            assertEquals(VideoEnhancementDisplayScaleMode.FIT, ratio.toVideoEnhancementDisplayScaleMode())
         }
     }
 
     @Test
-    fun `video ratio modes map to matching Anime4K display modes`() {
-        assertEquals(Anime4KDisplayScaleMode.FIT, VideoAspectRatio.FIT.toAnime4KDisplayScaleMode())
-        assertEquals(Anime4KDisplayScaleMode.CROP, VideoAspectRatio.FILL.toAnime4KDisplayScaleMode())
-        assertEquals(Anime4KDisplayScaleMode.FIT, VideoAspectRatio.RATIO_16_9.toAnime4KDisplayScaleMode())
-        assertEquals(Anime4KDisplayScaleMode.FIT, VideoAspectRatio.RATIO_4_3.toAnime4KDisplayScaleMode())
-        assertEquals(Anime4KDisplayScaleMode.STRETCH, VideoAspectRatio.STRETCH.toAnime4KDisplayScaleMode())
+    fun `video ratio modes map to matching Enhancement display modes`() {
+        assertEquals(VideoEnhancementDisplayScaleMode.FIT, VideoAspectRatio.FIT.toVideoEnhancementDisplayScaleMode())
+        assertEquals(VideoEnhancementDisplayScaleMode.CROP, VideoAspectRatio.FILL.toVideoEnhancementDisplayScaleMode())
+        assertEquals(VideoEnhancementDisplayScaleMode.FIT, VideoAspectRatio.RATIO_16_9.toVideoEnhancementDisplayScaleMode())
+        assertEquals(VideoEnhancementDisplayScaleMode.FIT, VideoAspectRatio.RATIO_4_3.toVideoEnhancementDisplayScaleMode())
+        assertEquals(VideoEnhancementDisplayScaleMode.STRETCH, VideoAspectRatio.STRETCH.toVideoEnhancementDisplayScaleMode())
     }
 
     @Test

@@ -658,7 +658,7 @@ internal fun Modifier.foldableUnfoldFrostedEffect(
 }
 
 /**
- * 供 HDR / Anime4K SurfaceView 视频页的非播放器侧栏使用：
+ * 供 HDR / Enhancement SurfaceView 视频页的非播放器侧栏使用：
  * 当根级 AGSL 磨砂因 SurfaceView 让位时，对评论/简介面板施加局部磨砂折射，播放器本身零遮挡。
  */
 @Composable

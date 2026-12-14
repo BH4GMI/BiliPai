@@ -219,7 +219,7 @@ internal val settingsStaticDescriptionIndex: Map<String, String>
     "playback.tablet_secondary_default_tab" to localizedString(R.string.pb_tablet_default_tab_on, "选择首次打开时，右栏显示推荐还是评论"),
     "playback.tablet_secondary_danmaku_actions_enabled" to localizedString(R.string.w16a_sdesc_tab_dm_bar, "在平板右侧分栏显示发送弹幕和弹幕开关；关闭后可为分栏标签腾出更多空间"),
     "playback.video_ai_summary_entry_enabled" to localizedString(R.string.w16a_sdesc_ai_summary, "视频简介区展示 AI 总结按钮，点按后展开内容；关闭后隐藏视频简介区的 AI 总结入口"),
-    "playback.video_ambient_settings.enabled" to localizedString(R.string.pb_ambient_subtitle, "在横竖屏播放器留白处显示随画面变化的柔和光晕；HDR、Anime4K 和小窗下不启用"),
+    "playback.video_ambient_settings.enabled" to localizedString(R.string.pb_ambient_subtitle, "在横竖屏播放器留白处显示随画面变化的柔和光晕；HDR、Enhancement 和小窗下不启用"),
     "playback.video_ambient_settings.power_saving" to localizedString(R.string.pb_ambient_power_subtitle, "自动调节流畅度；省电模式减少刷新"),
     "playback.video_ambient_settings.strength" to localizedString(R.string.pb_ambient_strength_subtitle, "共用横屏和竖屏留白的光晕亮度，不改变视频画面"),
     "playback.video_argue_msg_shown" to localizedString(R.string.w16a_sdesc_argue_msg, "显示视频警告、争议信息及禁止转载声明；视频页不显示警告与争议提示"),

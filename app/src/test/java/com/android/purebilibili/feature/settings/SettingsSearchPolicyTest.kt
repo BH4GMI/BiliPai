@@ -650,4 +650,22 @@ class SettingsSearchPolicyTest {
         }
     }
 
+    @Test
+    fun deviceHiddenSettingsAreExcludedFromSearchResults() {
+        val query = "HDR"
+        assertTrue(
+            resolveSettingsSearchResults(query, Int.MAX_VALUE).any { it.settingId == ITM_HDR_ENABLED_SETTING_ID },
+            "Expected '$query' to be searchable when the entry is available",
+        )
+        val filtered = resolveSettingsSearchResults(
+            query = query,
+            maxResults = Int.MAX_VALUE,
+            unavailableSettingIds = setOf(ITM_HDR_ENABLED_SETTING_ID),
+        )
+        assertTrue(
+            filtered.none { it.settingId == ITM_HDR_ENABLED_SETTING_ID },
+            "Device-hidden SDR-to-HDR entries must not be returned, got $filtered",
+        )
+    }
+
 }

@@ -154,9 +154,7 @@ import com.android.purebilibili.feature.video.share.buildVideoSharePayload
 import com.android.purebilibili.core.util.WindowWidthSizeClass
 import com.android.purebilibili.core.util.Logger
 import com.android.purebilibili.core.util.NetworkUtils
-import com.android.purebilibili.feature.anime4k.Anime4KBypassReason
-import com.android.purebilibili.plugin.sdk.Anime4KPreset
-import com.android.purebilibili.plugin.sdk.DEFAULT_FSR_SHARPNESS
+import com.android.purebilibili.feature.enhancement.VideoEnhancementBypassReason
 
 import androidx.compose.foundation.lazy.LazyListState
 import com.android.purebilibili.core.ui.components.AppLazyColumn as LazyColumn
@@ -633,16 +631,12 @@ private fun VideoPlayerOverlayContent(
     val selectedAudioQuality = state.selectedAudioQuality
     val availableAudioQualities = state.availableAudioQualities
     val onAudioQualityChange = actions.onAudioQualityChange
-    val anime4kEnabled = state.anime4kEnabled
-    val anime4kAvailable = state.anime4kAvailable
-    val anime4kBypassReason = state.anime4kBypassReason
+    val enhancementEnabled = state.enhancementEnabled
+    val enhancementAvailable = state.enhancementAvailable
+    val enhancementBypassReason = state.enhancementBypassReason
     val videoEnhancementAlgorithm = state.videoEnhancementAlgorithm
-    val anime4kPreset = state.anime4kPreset
-    val fsrSharpness = state.fsrSharpness
-    val onAnime4kToggle = actions.onAnime4kToggle
+    val onEnhancementToggle = actions.onEnhancementToggle
     val onVideoEnhancementAlgorithmChange = actions.onVideoEnhancementAlgorithmChange
-    val onAnime4kPresetChange = actions.onAnime4kPresetChange
-    val onFsrSharpnessChange = actions.onFsrSharpnessChange
     val aiAudioInfo = state.aiAudioInfo
     val currentAudioLang = state.currentAudioLang
     val onAudioLangChange = actions.onAudioLangChange
@@ -1776,15 +1770,13 @@ private fun VideoPlayerOverlayContent(
                             aiAudioInfo = aiAudioInfo,
                             currentAudioLang = currentAudioLang,
                             onAudioLangChange = onAudioLangChange,
-                            anime4kEnabled = anime4kEnabled,
+                            enhancementEnabled = enhancementEnabled,
                             // This detail/pager entry hosts UGC. PiliPlus reserves the footer
                             // shader shortcut for animated PGC (types 1/4); UGC keeps it in More.
-                            anime4kAvailable = false,
+                            enhancementAvailable = false,
                             videoEnhancementAlgorithm = videoEnhancementAlgorithm,
-                            anime4kPreset = anime4kPreset,
-                            onAnime4kToggle = onAnime4kToggle,
+                            onEnhancementToggle = onEnhancementToggle,
                             onVideoEnhancementAlgorithmChange = onVideoEnhancementAlgorithmChange,
-                            onAnime4kPresetChange = onAnime4kPresetChange,
                             currentQualityLabel = currentQualityLabel,
                             onQualityClick = openQualityMenu,
                             showFullscreenQualityAction = !qualityOnlyInMore,
@@ -2933,16 +2925,12 @@ private fun OverlayVideoSettingsPanelHost(
                 actions.onAudioQualityChange(quality)
                 onDismiss()
             },
-            anime4kEnabled = state.anime4kEnabled,
-            anime4kAvailable = state.anime4kAvailable,
-            anime4kBypassReason = state.anime4kBypassReason,
+            enhancementEnabled = state.enhancementEnabled,
+            enhancementAvailable = state.enhancementAvailable,
+            enhancementBypassReason = state.enhancementBypassReason,
             videoEnhancementAlgorithm = state.videoEnhancementAlgorithm,
-            anime4kPreset = state.anime4kPreset,
-            fsrSharpness = state.fsrSharpness,
-            onAnime4kToggle = actions.onAnime4kToggle,
+            onEnhancementToggle = actions.onEnhancementToggle,
             onVideoEnhancementAlgorithmChange = actions.onVideoEnhancementAlgorithmChange,
-            onAnime4kPresetChange = actions.onAnime4kPresetChange,
-            onFsrSharpnessChange = actions.onFsrSharpnessChange,
             aiAudioInfo = state.aiAudioInfo,
             currentAudioLang = state.currentAudioLang,
             onAudioLangChange = { lang ->

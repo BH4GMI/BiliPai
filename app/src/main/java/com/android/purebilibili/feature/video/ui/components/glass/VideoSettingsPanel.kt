@@ -1,6 +1,8 @@
 // 文件路径: feature/video/ui/components/VideoSettingsPanel.kt
 package com.android.purebilibili.feature.video.ui.components.glass
 
+import com.android.purebilibili.feature.video.ui.components.PlayerNpuEnhancementSettings
+import com.android.purebilibili.feature.video.ui.components.PlayerSpatialStatus
 import com.android.purebilibili.feature.video.ui.components.*
 
 import com.android.purebilibili.core.ui.components.AppSegmentOption
@@ -73,9 +75,7 @@ import com.android.purebilibili.core.ui.components.AppSwitchPreference
 import com.android.purebilibili.core.ui.components.formatPlaybackSpeed
 import com.android.purebilibili.data.model.response.AiAudioInfo
 import com.android.purebilibili.plugin.sdk.CdnLineDiagnostic
-import com.android.purebilibili.feature.anime4k.Anime4KBypassReason
-import com.android.purebilibili.plugin.sdk.Anime4KPreset
-import com.android.purebilibili.plugin.sdk.DEFAULT_FSR_SHARPNESS
+import com.android.purebilibili.feature.enhancement.VideoEnhancementBypassReason
 import com.android.purebilibili.plugin.sdk.VideoEnhancementAlgorithm
 import com.android.purebilibili.feature.video.playback.audio.AudioQualityOption
 import com.android.purebilibili.core.ui.AppSurfaceTokens
@@ -335,16 +335,12 @@ fun VideoSettingsPanel(
     currentAudioQuality: Int = -1,
     availableAudioQualities: List<AudioQualityOption> = emptyList(),
     onAudioQualityChange: (Int) -> Unit = {},
-    anime4kEnabled: Boolean = false,
-    anime4kAvailable: Boolean = false,
-    anime4kBypassReason: Anime4KBypassReason = Anime4KBypassReason.DISABLED,
-    videoEnhancementAlgorithm: VideoEnhancementAlgorithm = VideoEnhancementAlgorithm.ANIME4K,
-    anime4kPreset: Anime4KPreset = Anime4KPreset.FAST,
-    fsrSharpness: Float = DEFAULT_FSR_SHARPNESS,
-    onAnime4kToggle: (Boolean) -> Unit = {},
+    enhancementEnabled: Boolean = false,
+    enhancementAvailable: Boolean = false,
+    enhancementBypassReason: VideoEnhancementBypassReason = VideoEnhancementBypassReason.DISABLED,
+    videoEnhancementAlgorithm: VideoEnhancementAlgorithm = VideoEnhancementAlgorithm.CUNNY_2X8,
+    onEnhancementToggle: (Boolean) -> Unit = {},
     onVideoEnhancementAlgorithmChange: (VideoEnhancementAlgorithm) -> Unit = {},
-    onAnime4kPresetChange: (Anime4KPreset) -> Unit = {},
-    onFsrSharpnessChange: (Float) -> Unit = {},
     // [New] 音频语言 (AI Translation)
     aiAudioInfo: AiAudioInfo? = null,
     currentAudioLang: String? = null,
@@ -812,18 +808,18 @@ fun VideoSettingsPanel(
                     VideoSettingsSwitchRow(
                         icon = qualityIcon,
                         title = stringResource(R.string.w9v_entry_enhancement),
-                        subtitle = resolveAnime4KSettingsSubtitle(
-                            enabled = anime4kEnabled,
-                            available = anime4kAvailable,
-                            bypassReason = anime4kBypassReason
+                        subtitle = resolveVideoEnhancementSettingsSubtitle(
+                            enabled = enhancementEnabled,
+                            available = enhancementAvailable,
+                            bypassReason = enhancementBypassReason
                         ),
-                        checked = anime4kEnabled && anime4kAvailable,
+                        checked = enhancementEnabled && enhancementAvailable,
                         onCheckedChange = { enabled ->
-                            if (anime4kAvailable) onAnime4kToggle(enabled)
+                            if (enhancementAvailable) onEnhancementToggle(enabled)
                         }
                     )
                     AnimatedVisibility(
-                        visible = anime4kEnabled && anime4kAvailable
+                        visible = enhancementEnabled && enhancementAvailable
                     ) {
                         Column(
                             modifier = Modifier.padding(
@@ -836,19 +832,10 @@ fun VideoSettingsPanel(
                                 algorithm = videoEnhancementAlgorithm,
                                 onAlgorithmChange = onVideoEnhancementAlgorithmChange
                             )
-                            if (videoEnhancementAlgorithm == VideoEnhancementAlgorithm.ANIME4K) {
-                                Anime4KPresetOptions(
-                                    preset = anime4kPreset,
-                                    onPresetChange = onAnime4kPresetChange
-                                )
-                            } else {
-                                FsrSharpnessOptions(
-                                    sharpness = fsrSharpness,
-                                    onSharpnessChange = onFsrSharpnessChange
-                                )
-                            }
+                            PlayerSpatialStatus()
                         }
                     }
+                    PlayerNpuEnhancementSettings(speedIcon, spatialEnabled = enhancementEnabled && enhancementAvailable)
                 }
                 SettingsDivider()
             }

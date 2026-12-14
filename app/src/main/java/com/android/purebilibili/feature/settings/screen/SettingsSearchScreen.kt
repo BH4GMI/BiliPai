@@ -144,12 +144,16 @@ fun SettingsSearchScreen(
                 )
             }
         }
-        val searchResults = remember(searchQuery, foldableUnfoldEffectSupported, localizedAliasesBySettingId) {
+        val unavailableSettingIds = remember(context) {
+            com.android.purebilibili.feature.settings.unavailableSettingsSearchSettingIds(context)
+        }
+        val searchResults = remember(searchQuery, foldableUnfoldEffectSupported, localizedAliasesBySettingId, unavailableSettingIds) {
             resolveSettingsSearchResults(
                 query = searchQuery,
                 maxResults = Int.MAX_VALUE,
                 includeFoldableUnfoldSettings = foldableUnfoldEffectSupported,
                 localizedAliasesBySettingId = localizedAliasesBySettingId,
+                unavailableSettingIds = unavailableSettingIds,
             )
         }
         AppLazyColumn(

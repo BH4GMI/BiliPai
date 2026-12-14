@@ -73,9 +73,7 @@ import com.android.purebilibili.core.ui.components.AppSwitchPreference
 import com.android.purebilibili.core.ui.components.formatPlaybackSpeed
 import com.android.purebilibili.data.model.response.AiAudioInfo
 import com.android.purebilibili.plugin.sdk.CdnLineDiagnostic
-import com.android.purebilibili.feature.anime4k.Anime4KBypassReason
-import com.android.purebilibili.plugin.sdk.Anime4KPreset
-import com.android.purebilibili.plugin.sdk.DEFAULT_FSR_SHARPNESS
+import com.android.purebilibili.feature.enhancement.VideoEnhancementBypassReason
 import com.android.purebilibili.plugin.sdk.VideoEnhancementAlgorithm
 import com.android.purebilibili.feature.video.playback.audio.AudioQualityOption
 import com.android.purebilibili.feature.video.viewmodel.normalizeCodecFamilyKey
@@ -304,16 +302,12 @@ internal fun VideoSettingsPanel(
     audioQualityValue: String? = null,
     availableAudioQualities: List<AudioQualityOption> = emptyList(),
     onAudioQualityChange: (Int) -> Unit = {},
-    anime4kEnabled: Boolean = false,
-    anime4kAvailable: Boolean = false,
-    anime4kBypassReason: Anime4KBypassReason = Anime4KBypassReason.DISABLED,
-    videoEnhancementAlgorithm: VideoEnhancementAlgorithm = VideoEnhancementAlgorithm.ANIME4K,
-    anime4kPreset: Anime4KPreset = Anime4KPreset.FAST,
-    fsrSharpness: Float = DEFAULT_FSR_SHARPNESS,
-    onAnime4kToggle: (Boolean) -> Unit = {},
+    enhancementEnabled: Boolean = false,
+    enhancementAvailable: Boolean = false,
+    enhancementBypassReason: VideoEnhancementBypassReason = VideoEnhancementBypassReason.DISABLED,
+    videoEnhancementAlgorithm: VideoEnhancementAlgorithm = VideoEnhancementAlgorithm.CUNNY_2X8,
+    onEnhancementToggle: (Boolean) -> Unit = {},
     onVideoEnhancementAlgorithmChange: (VideoEnhancementAlgorithm) -> Unit = {},
-    onAnime4kPresetChange: (Anime4KPreset) -> Unit = {},
-    onFsrSharpnessChange: (Float) -> Unit = {},
     // [New] 音频语言 (AI Translation)
     aiAudioInfo: AiAudioInfo? = null,
     currentAudioLang: String? = null,
@@ -525,6 +519,8 @@ internal fun VideoSettingsPanel(
         allowUserDismiss = { page != "editMenu" || editorExitGuard.allowDismiss(onDismiss) },
         isFullscreen = isFullscreen,
         playerBounds = playerBounds,
+        // 画质增强页用于实时对比增强效果：播放区域不缩小，面板半透明。
+        previewMode = page == "enhancement",
     ) {
         val dispatchAfterDismiss = com.android.purebilibili.core.ui.components.LocalAppGlassPanelDismissAction.current
         fun dismissWithAction(action: () -> Unit) {
@@ -595,7 +591,7 @@ internal fun VideoSettingsPanel(
                 put(ENHANCEMENT) {
                     PlayerSettingsRow(
                         ENHANCEMENT.localizedTitle(),
-                        resolveAnime4KSettingsSubtitle(anime4kEnabled, anime4kAvailable, anime4kBypassReason),
+                        resolveVideoEnhancementSettingsSubtitle(enhancementEnabled, enhancementAvailable, enhancementBypassReason),
                     ) { page = "enhancement" }
                 }
                 if (canOpenAudioDialog) {
@@ -1001,14 +997,14 @@ internal fun VideoSettingsPanel(
                             VideoSettingsSwitchRow(
                                 icon = qualityIcon,
                                 title = stringResource(R.string.w9v_entry_enhancement),
-                                subtitle = resolveAnime4KSettingsSubtitle(anime4kEnabled, anime4kAvailable, anime4kBypassReason),
-                                checked = anime4kEnabled && anime4kAvailable,
-                                enabled = anime4kAvailable,
+                                subtitle = resolveVideoEnhancementSettingsSubtitle(enhancementEnabled, enhancementAvailable, enhancementBypassReason),
+                                checked = enhancementEnabled && enhancementAvailable,
+                                enabled = enhancementAvailable,
                                 onCheckedChange = { enabled ->
-                                    if (anime4kAvailable) onAnime4kToggle(enabled)
+                                    if (enhancementAvailable) onEnhancementToggle(enabled)
                                 },
                             )
-                            if (anime4kEnabled && anime4kAvailable) {
+                            if (enhancementEnabled && enhancementAvailable) {
                                 Column(
                                     modifier = Modifier.padding(
                                         horizontal = AppSpacingTokens.Large,
@@ -1017,13 +1013,10 @@ internal fun VideoSettingsPanel(
                                     verticalArrangement = Arrangement.spacedBy(AppSpacingTokens.Small),
                                 ) {
                                     VideoEnhancementAlgorithmOptions(videoEnhancementAlgorithm, onVideoEnhancementAlgorithmChange)
-                                    if (videoEnhancementAlgorithm == VideoEnhancementAlgorithm.ANIME4K) {
-                                        Anime4KPresetOptions(anime4kPreset, onAnime4kPresetChange)
-                                    } else {
-                                        FsrSharpnessOptions(fsrSharpness, onFsrSharpnessChange)
-                                    }
                                 }
                             }
+                            if (enhancementEnabled && enhancementAvailable) PlayerSpatialStatus()
+                            PlayerNpuEnhancementSettings(speedIcon, spatialEnabled = enhancementEnabled && enhancementAvailable)
                         }
                         "sleep" -> PlayerSleepTimerSettings(
                             sleepTimerMinutes, onSleepTimerChange,

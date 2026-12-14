@@ -7,11 +7,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
- * 追踪当前 Activity 内容树内是否真实挂载了可见的硬件 SurfaceView / GLSurfaceView（如 HDR 直出或 Anime4K）。
+ * 追踪当前 Activity 内容树内是否真实挂载了可见的硬件 SurfaceView / GLSurfaceView（如 HDR 直出或 Enhancement）。
  *
  * 与按路由一刀切禁用的旧方案相比：
  * - SDR 视频走 TextureView 时计数为 0，根级 AGSL 折叠磨砂可直接对实时播放的视频画面生效；
- * - HDR / Anime4K 走 SurfaceView 时计数 > 0，根级 graphicsLayer 在绘制阶段惰性让位（零根重组、零 Shader 重编），
+ * - HDR / Enhancement 走 SurfaceView 时计数 > 0，根级 graphicsLayer 在绘制阶段惰性让位（零根重组、零 Shader 重编），
  *   大屏非播放器侧栏可自动接管局部磨砂与 3D 视差。
  */
 @Stable

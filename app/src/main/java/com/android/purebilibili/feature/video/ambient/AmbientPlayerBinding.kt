@@ -28,7 +28,7 @@ internal fun BindPlayerAmbient(
     foreground: Boolean,
     excluded: Boolean,
     hdr: Boolean,
-    anime4k: Boolean,
+    enhancement: Boolean,
     transitioning: Boolean,
     firstFrameReady: Boolean,
     statusBar: Boolean,
@@ -93,7 +93,7 @@ internal fun BindPlayerAmbient(
     var textureIdentity by remember(surface) { mutableStateOf((surface as? TextureView)?.surfaceTexture) }
     // Observe existing draws; never install over Media3's SurfaceTextureListener and
     // never schedule a timer/draw just to rediscover the same texture.
-    val glowAllowed = settings.enabled && !hdr && !anime4k && !environment.severe
+    val glowAllowed = settings.enabled && !hdr && !enhancement && !environment.severe
     val motionAllowed = com.android.purebilibili.core.ui.LocalComponentMotionEnabled.current &&
         !com.android.purebilibili.core.ui.LocalSystemReduceMotion.current
     val visualActive = com.android.purebilibili.core.ui.rememberVisualWorkActive()

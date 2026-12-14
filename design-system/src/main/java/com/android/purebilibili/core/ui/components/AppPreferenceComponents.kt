@@ -104,6 +104,7 @@ fun AppSliderPreference(
     textColor: Color = AppContentColors.primaryText(),
     subtitleColor: Color = AppContentColors.secondaryText(),
     valueColor: Color = AppContentColors.primaryText(),
+    onValueChangeFinished: (() -> Unit)? = null,
 ) = AdaptiveSliderPreferenceRenderer(
     icon = icon,
     title = title,
@@ -117,6 +118,7 @@ fun AppSliderPreference(
     textColor = textColor,
     subtitleColor = subtitleColor,
     valueColor = valueColor,
+    onValueChangeFinished = onValueChangeFinished,
 )
 
 /** [contentModifier] wraps the row content inside its click feedback for shared transitions. */

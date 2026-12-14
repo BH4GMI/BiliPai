@@ -61,8 +61,8 @@ import com.android.purebilibili.core.util.toUserFriendlyMessage
 import com.android.purebilibili.data.model.response.SponsorSegment
 import com.android.purebilibili.data.repository.DanmakuRepository
 import com.android.purebilibili.data.repository.DynamicVoteRepository
-import com.android.purebilibili.feature.anime4k.gl.Anime4KDisplayScaleMode
-import com.android.purebilibili.feature.anime4k.gl.Anime4KGLSurfaceView
+import com.android.purebilibili.feature.enhancement.gl.VideoEnhancementDisplayScaleMode
+import com.android.purebilibili.feature.enhancement.gl.VideoEnhancementGLSurfaceView
 import com.android.purebilibili.feature.audio.player.SleepTimerFinishedEvent
 import com.android.purebilibili.feature.video.danmaku.CommandDanmakuItem
 import com.android.purebilibili.feature.video.ambient.LocalAmbientPresentation
@@ -98,7 +98,7 @@ import com.android.purebilibili.feature.video.viewmodel.SponsorContributionUiSta
 import com.android.purebilibili.feature.video.viewmodel.VideoPlaybackUiState
 import com.android.purebilibili.danmaku.parser.AdvancedDanmakuData
 import com.android.purebilibili.danmaku.parser.bas.BasDanmaku
-import com.android.purebilibili.plugin.sdk.Anime4KConfig
+import com.android.purebilibili.plugin.sdk.VideoEnhancementConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -106,7 +106,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
 /**
- * 拆出手柄/键盘事件分发、Anime4K 独立渲染面、弹幕复合层与尾部浮层宿主，
+ * 拆出手柄/键盘事件分发、Enhancement 独立渲染面、弹幕复合层与尾部浮层宿主，
  * 降低 VideoPlayerSectionContent 单方法 DEX 指令规模以稳定落在 ART 16,384 上限内。
  */
 @Composable
@@ -472,33 +472,34 @@ internal fun handleVideoPlayerKeyEvent(
 }
 
 @Composable
-internal fun VideoPlayerAnime4kSurfaceHost(
+internal fun VideoPlayerEnhancementSurfaceHost(
     playerState: VideoPlayerState,
-    anime4kConfig: Anime4KConfig,
+    enhancementConfig: VideoEnhancementConfig,
+    hdrOutput: Boolean = false,
     videoSizeState: Pair<Int, Int>,
     effectiveFlippedHorizontal: Boolean,
     effectiveFlippedVertical: Boolean,
-    displayScaleMode: Anime4KDisplayScaleMode,
+    displayScaleMode: VideoEnhancementDisplayScaleMode,
     sharedSurfaceVisible: Boolean,
     viewportWidthPx: Int,
     viewportHeightPx: Int,
     scaleProvider: () -> Float,
     panXProvider: () -> Float,
     panYProvider: () -> Float,
-    currentSurfaceViewRef: () -> Anime4KGLSurfaceView?,
-    onSurfaceViewRefChange: (Anime4KGLSurfaceView?) -> Unit,
+    currentSurfaceViewRef: () -> VideoEnhancementGLSurfaceView?,
+    onSurfaceViewRefChange: (VideoEnhancementGLSurfaceView?) -> Unit,
     onInputSurfaceChanged: (Surface?) -> Unit,
     onFirstFrameRendered: () -> Unit,
     onPipelineFailed: () -> Unit,
-    onReleaseSurfaceView: (Anime4KGLSurfaceView) -> Unit,
+    onReleaseSurfaceView: (VideoEnhancementGLSurfaceView) -> Unit,
 ) {
     val density = LocalDensity.current
-    val lastAnime4kDisplayState = remember(playerState.player) {
+    val lastEnhancementDisplayState = remember(playerState.player) {
         arrayOfNulls<Any>(6)
     }
     AndroidView(
         factory = { ctx ->
-            Anime4KGLSurfaceView(ctx, initialConfig = anime4kConfig).apply {
+            VideoEnhancementGLSurfaceView(ctx, initialConfig = enhancementConfig, hdrOutput = hdrOutput).apply {
                 onSurfaceViewRefChange(this)
                 this.onInputSurfaceChanged = { surface ->
                     if (currentSurfaceViewRef() === this) {
@@ -510,46 +511,46 @@ internal fun VideoPlayerAnime4kSurfaceHost(
                 }
                 this.onPipelineError = { error ->
                     if (currentSurfaceViewRef() === this) {
-                        Logger.e("VideoPlayerSection", "Anime4K 管线不可用，已回退原始视频输出", error)
+                        Logger.e("VideoPlayerSection", "Enhancement 管线不可用，已回退原始视频输出", error)
                         onPipelineFailed()
                     }
                 }
-                updateConfig(anime4kConfig)
+                updateConfig(enhancementConfig)
                 updateInputSize(videoSizeState.first, videoSizeState.second)
                 updateFlip(effectiveFlippedHorizontal, effectiveFlippedVertical)
                 updateDisplayScaleMode(displayScaleMode)
-                lastAnime4kDisplayState[0] = anime4kConfig
-                lastAnime4kDisplayState[1] = videoSizeState.first
-                lastAnime4kDisplayState[2] = videoSizeState.second
-                lastAnime4kDisplayState[3] = effectiveFlippedHorizontal
-                lastAnime4kDisplayState[4] = effectiveFlippedVertical
-                lastAnime4kDisplayState[5] = displayScaleMode
+                lastEnhancementDisplayState[0] = enhancementConfig
+                lastEnhancementDisplayState[1] = videoSizeState.first
+                lastEnhancementDisplayState[2] = videoSizeState.second
+                lastEnhancementDisplayState[3] = effectiveFlippedHorizontal
+                lastEnhancementDisplayState[4] = effectiveFlippedVertical
+                lastEnhancementDisplayState[5] = displayScaleMode
                 visibility = View.VISIBLE
             }
         },
         update = { surfaceView ->
             onSurfaceViewRefChange(surfaceView)
-            if (lastAnime4kDisplayState[0] != anime4kConfig) {
-                surfaceView.updateConfig(anime4kConfig)
-                lastAnime4kDisplayState[0] = anime4kConfig
+            if (lastEnhancementDisplayState[0] != enhancementConfig) {
+                surfaceView.updateConfig(enhancementConfig)
+                lastEnhancementDisplayState[0] = enhancementConfig
             }
-            if (lastAnime4kDisplayState[1] != videoSizeState.first ||
-                lastAnime4kDisplayState[2] != videoSizeState.second
+            if (lastEnhancementDisplayState[1] != videoSizeState.first ||
+                lastEnhancementDisplayState[2] != videoSizeState.second
             ) {
                 surfaceView.updateInputSize(videoSizeState.first, videoSizeState.second)
-                lastAnime4kDisplayState[1] = videoSizeState.first
-                lastAnime4kDisplayState[2] = videoSizeState.second
+                lastEnhancementDisplayState[1] = videoSizeState.first
+                lastEnhancementDisplayState[2] = videoSizeState.second
             }
-            if (lastAnime4kDisplayState[3] != effectiveFlippedHorizontal ||
-                lastAnime4kDisplayState[4] != effectiveFlippedVertical
+            if (lastEnhancementDisplayState[3] != effectiveFlippedHorizontal ||
+                lastEnhancementDisplayState[4] != effectiveFlippedVertical
             ) {
                 surfaceView.updateFlip(effectiveFlippedHorizontal, effectiveFlippedVertical)
-                lastAnime4kDisplayState[3] = effectiveFlippedHorizontal
-                lastAnime4kDisplayState[4] = effectiveFlippedVertical
+                lastEnhancementDisplayState[3] = effectiveFlippedHorizontal
+                lastEnhancementDisplayState[4] = effectiveFlippedVertical
             }
-            if (lastAnime4kDisplayState[5] != displayScaleMode) {
+            if (lastEnhancementDisplayState[5] != displayScaleMode) {
                 surfaceView.updateDisplayScaleMode(displayScaleMode)
-                lastAnime4kDisplayState[5] = displayScaleMode
+                lastEnhancementDisplayState[5] = displayScaleMode
             }
             val targetVisibility = if (sharedSurfaceVisible) View.VISIBLE else View.INVISIBLE
             if (surfaceView.visibility != targetVisibility) {
@@ -595,7 +596,7 @@ internal fun VideoPlayerDanmakuLayerHost(
     observedIsPlaying: Boolean,
     videoSurfaceView: View? = null,
     useTextureVideoSurface: Boolean,
-    anime4kActive: Boolean,
+    enhancementActive: Boolean,
     currentAspectRatio: VideoAspectRatio,
     videoSizeState: Pair<Int, Int>,
     playerContentModifier: Modifier,
@@ -644,7 +645,7 @@ internal fun VideoPlayerDanmakuLayerHost(
         LocalAmbientPresentation.current?.layoutEnabled == true
     val useIndependentSurface = shouldUseIndependentDanmakuSurface(
         useTextureVideoSurface = useTextureVideoSurface,
-        anime4kActive = anime4kActive,
+        enhancementActive = enhancementActive,
         capturePlayerPage = pageBackdropCapture?.activePage != null,
         isInPipMode = isInPipMode,
         fullscreenAmbientGlowEnabled = fullscreenAmbientGlowEnabled,

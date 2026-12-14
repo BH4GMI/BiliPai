@@ -1,0 +1,95 @@
+#version 310 es
+precision highp float;
+precision highp int;
+layout(local_size_x=8,local_size_y=8) in;
+uniform ivec2 uOffset;
+uniform ivec2 uLimit;
+layout(binding=0) uniform highp sampler2D rgb;
+layout(binding=1) uniform highp sampler2D features;
+// CuNNy 2x8 BOX
+// Copyright (c) 2024 funnyplanter
+
+// This program is free software; you can redistribute it and/or
+// modify it under the terms of the GNU Lesser General Public
+// License as published by the Free Software Foundation; either
+// version 3.0 of the License, or (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+// Lesser General Public License for more details.
+//
+// You should have received a copy of the GNU Lesser General Public
+// License along with this program.  If not, see <https://www.gnu.org/licenses/>.
+/* ------------------------------------------------------------------- */
+
+
+// GLES 3.1 adaptation for BiliPai. Input is RGB, reconstruct chroma after pixel shuffle.
+#define F float
+#define V4 vec4
+#define M4 mat4
+#define LUMA_size vec2(textureSize(rgb,0))
+#define LUMA_pt (1.0/LUMA_size)
+#define LUMA_tex(p) vec4(dot(textureLod(rgb,p,0.0).rgb,vec3(0.2126,0.7152,0.0722)))
+#define conv2_tex(p) textureLod(features,p,0.0)
+#define conv2_pt (1.0/vec2(textureSize(features,0)))
+layout(binding=0,rgba8) writeonly uniform highp image2D out_image;
+#define l0(x, y) V4(conv2_tex((vec2(clamp(pos + ivec2(x, y), ivec2(0), sz) * ivec2(2, 1) + ivec2(0, 0)) + vec2(0.5)) * conv2_pt))
+#define l1(x, y) V4(conv2_tex((vec2(clamp(pos + ivec2(x, y), ivec2(0), sz) * ivec2(2, 1) + ivec2(1, 0)) + vec2(0.5)) * conv2_pt))
+shared V4 G[2][10][10];
+void main() {
+	ivec2 xy = ivec2(gl_LocalInvocationID.xy);
+	ivec2 pos = uOffset + ivec2(gl_WorkGroupID.xy) * ivec2(8, 8) + xy;
+	ivec2 opos = pos * ivec2(2, 2);
+	ivec2 sz = ivec2(LUMA_size) - ivec2(1);
+	for (int y = 0; y < 10; y += 8) {
+		int ay = xy.y + y;
+		if (ay >= 10) break;
+		for (int x = 0; x < 10; x += 8) {
+			int ax = xy.x + x;
+			if (ax >= 10) break;
+			G[0][ay][ax] = l0(x - 1, y - 1);
+			G[1][ay][ax] = l1(x - 1, y - 1);
+		}
+	}
+	barrier();
+    if(any(greaterThanEqual(pos,uLimit))) return;
+	V4 s0_0_0, s0_0_1, s0_0_2, s0_1_0, s0_1_1, s0_1_2, s0_2_0, s0_2_1, s0_2_2, s1_0_0, s1_0_1, s1_0_2, s1_1_0, s1_1_1, s1_1_2, s1_2_0, s1_2_1, s1_2_2;
+	V4 r0;
+	r0 = V4(0.0);
+	s0_0_0 = G[0][xy.y+0][xy.x+0]; s0_0_1 = G[0][xy.y+0][xy.x+1];
+	s0_0_2 = G[0][xy.y+0][xy.x+2]; s0_1_0 = G[0][xy.y+1][xy.x+0];
+	s0_1_1 = G[0][xy.y+1][xy.x+1]; s0_1_2 = G[0][xy.y+1][xy.x+2];
+	s0_2_0 = G[0][xy.y+2][xy.x+0]; s0_2_1 = G[0][xy.y+2][xy.x+1];
+	s0_2_2 = G[0][xy.y+2][xy.x+2]; s1_0_0 = G[1][xy.y+0][xy.x+0];
+	s1_0_1 = G[1][xy.y+0][xy.x+1]; s1_0_2 = G[1][xy.y+0][xy.x+2];
+	s1_1_0 = G[1][xy.y+1][xy.x+0]; s1_1_1 = G[1][xy.y+1][xy.x+1];
+	s1_1_2 = G[1][xy.y+1][xy.x+2]; s1_2_0 = G[1][xy.y+2][xy.x+0];
+	s1_2_1 = G[1][xy.y+2][xy.x+1]; s1_2_2 = G[1][xy.y+2][xy.x+2];
+	r0 += M4(2.935e-02, -3.379e-02, -5.450e-03, -1.037e-02, -4.698e-02, 9.684e-03, 1.341e-02, 2.130e-02, -2.708e-02, -6.246e-03, 2.144e-03, 1.875e-02, -4.926e-03, 3.220e-03, 1.573e-03, -3.730e-04) * s0_0_0;
+	r0 += M4(-4.070e-03, -6.567e-02, 6.974e-03, 3.662e-02, -8.921e-02, 2.280e-01, -1.568e-02, 6.458e-03, -5.848e-02, -6.860e-02, 1.770e-02, 2.221e-02, 3.186e-02, 8.616e-03, -1.065e-02, -3.549e-03) * s0_0_1;
+	r0 += M4(-1.993e-02, 2.616e-02, -1.124e-02, -1.459e-02, 3.596e-02, -6.271e-02, 2.018e-02, 1.640e-02, 2.619e-03, -2.600e-02, -4.684e-03, 7.551e-03, -5.327e-03, 3.680e-02, -1.089e-02, -1.230e-02) * s0_0_2;
+	r0 += M4(-9.057e-02, 2.449e-02, 5.849e-02, -7.367e-03, 1.399e-01, -4.089e-02, 3.573e-02, -5.971e-02, 3.627e-02, -2.539e-02, 3.631e-02, -8.375e-02, 4.732e-02, -2.391e-02, 1.267e-02, 1.130e-03) * s0_1_0;
+	r0 += M4(4.116e-01, -2.803e-01, 3.018e-01, -4.717e-01, -1.489e-01, 1.339e-02, -2.744e-01, 4.361e-01, -8.659e-02, 3.838e-01, -1.495e-01, 1.268e-01, -3.950e-01, 1.016e-02, 2.118e-01, 9.643e-02) * s0_1_1;
+	r0 += M4(-7.945e-03, -1.672e-02, -4.627e-02, 1.067e-01, 4.977e-03, 5.818e-02, 1.973e-02, -9.394e-02, 1.108e-02, -3.922e-02, 1.048e-02, -3.242e-02, 2.646e-02, -2.920e-01, 4.101e-02, 1.860e-01) * s0_1_2;
+	r0 += M4(2.593e-02, 2.676e-02, -8.033e-02, -2.406e-04, -4.431e-02, 1.748e-02, 2.183e-03, 1.852e-02, -4.552e-02, 1.648e-02, -6.964e-02, 6.744e-03, -2.871e-03, 8.069e-03, -2.530e-02, 6.256e-06) * s0_2_0;
+	r0 += M4(-1.338e-03, -5.764e-02, 8.081e-02, 1.434e-03, 9.375e-03, 4.824e-02, 2.270e-02, -9.592e-02, -9.334e-03, -4.602e-02, -2.033e-02, 9.976e-02, -8.801e-03, -2.411e-02, 7.199e-02, -4.395e-03) * s0_2_1;
+	r0 += M4(-2.708e-03, 2.157e-02, 6.719e-03, -3.080e-02, -1.287e-02, -3.994e-03, -6.385e-03, 2.161e-02, 4.623e-03, -2.611e-03, 1.294e-03, -1.138e-02, -7.766e-03, -6.089e-03, -3.292e-02, 4.545e-02) * s0_2_2;
+	r0 += M4(-2.144e-01, 1.929e-01, -8.715e-02, 6.349e-02, 1.501e-02, -1.263e-02, 1.273e-02, 4.694e-03, 2.106e-03, -6.026e-03, 1.258e-02, 1.728e-02, -2.284e-03, -2.412e-02, 2.487e-03, -4.750e-03) * s1_0_0;
+	r0 += M4(1.362e-01, -1.194e-01, -2.720e-02, 5.564e-02, 5.178e-02, 5.363e-02, 1.123e-02, 1.112e-02, 2.644e-01, 6.898e-02, -2.738e-02, -3.138e-02, 5.701e-02, 4.773e-02, 4.325e-02, 2.945e-02) * s1_0_1;
+	r0 += M4(1.799e-03, 1.988e-02, 1.334e-03, -6.307e-03, -1.715e-02, -1.603e-02, 1.060e-02, -2.167e-03, -5.905e-03, 1.038e-01, 1.455e-02, -2.313e-02, -1.065e-02, 7.196e-03, -9.029e-03, 1.462e-02) * s1_0_2;
+	r0 += M4(1.140e-01, -3.696e-02, -5.833e-02, 8.862e-02, 7.298e-02, -6.207e-03, -8.520e-02, 4.423e-02, -1.309e-02, 1.254e-02, -3.845e-02, -1.895e-02, -6.562e-03, 5.334e-02, -1.125e-02, 1.516e-02) * s1_1_0;
+	r0 += M4(1.571e-01, -2.192e-01, 3.257e-01, -3.564e-01, 3.018e-01, 3.877e-01, -4.287e-01, -4.418e-01, 8.577e-02, -7.003e-02, 3.890e-01, 1.429e-01, -4.399e-01, -3.611e-01, -2.495e-01, -2.188e-01) * s1_1_1;
+	r0 += M4(-3.821e-02, 7.690e-02, -5.313e-03, 1.788e-03, 2.832e-03, 3.936e-04, 5.195e-02, -7.245e-02, -2.203e-02, 3.436e-02, -2.765e-02, 1.036e-01, 9.053e-03, -8.384e-02, 2.871e-02, -3.137e-02) * s1_1_2;
+	r0 += M4(-1.219e-02, 5.523e-03, 4.395e-02, -2.571e-02, -9.926e-03, 1.319e-03, 2.264e-02, 7.464e-03, 4.506e-03, -4.982e-03, 1.389e-02, 1.084e-02, 7.219e-03, -6.238e-03, -6.849e-03, -6.611e-03) * s1_2_0;
+	r0 += M4(1.128e-03, 4.430e-02, -7.007e-02, 1.805e-02, -4.367e-02, -4.575e-02, 5.529e-02, 4.230e-02, 1.363e-02, 1.683e-02, 9.153e-04, -3.699e-02, 1.027e-02, 4.407e-02, -1.321e-01, -2.539e-02) * s1_2_1;
+	r0 += M4(-2.088e-03, -6.977e-03, -2.545e-02, 4.194e-02, 3.411e-03, 7.472e-04, -5.579e-03, 2.203e-02, -3.222e-03, 1.791e-03, 2.558e-03, 3.369e-03, 2.810e-02, -4.148e-04, 2.089e-02, -4.504e-02) * s1_2_2;
+	r0 += V4(-2.972e-08, -1.074e-08, -2.944e-08, -1.583e-08);
+	r0 = tanh(r0);
+	vec2 opt = 0.5 * LUMA_pt;
+	vec2 fpos = (vec2(opos) + vec2(0.5)) * opt;
+	imageStore(out_image, opos + ivec2(0, 0), vec4(clamp(textureLod(rgb,fpos + vec2(0.0, 0.0) * opt,0.0).rgb + r0.x,0.0,1.0),1.0));
+	imageStore(out_image, opos + ivec2(1, 0), vec4(clamp(textureLod(rgb,fpos + vec2(1.0, 0.0) * opt,0.0).rgb + r0.y,0.0,1.0),1.0));
+	imageStore(out_image, opos + ivec2(0, 1), vec4(clamp(textureLod(rgb,fpos + vec2(0.0, 1.0) * opt,0.0).rgb + r0.z,0.0,1.0),1.0));
+	imageStore(out_image, opos + ivec2(1, 1), vec4(clamp(textureLod(rgb,fpos + vec2(1.0, 1.0) * opt,0.0).rgb + r0.w,0.0,1.0),1.0));
+}

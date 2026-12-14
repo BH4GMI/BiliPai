@@ -93,6 +93,13 @@ internal fun shouldShowCollapsedPlayerPlayToolbar(
 internal fun canInteractWithCollapsedPlayerPlayToolbar(collapseProgress: Float): Boolean =
     collapseProgress >= 0.98f
 
+internal fun canCollapseInlineVideo(
+    collapseMode: PortraitPlayerCollapseMode,
+    isVerticalVideo: Boolean,
+    isPlaybackPaused: Boolean,
+): Boolean = collapseMode.enablesVideoOrientation(isVerticalVideo) &&
+    (collapseMode != PortraitPlayerCollapseMode.PAUSED_ONLY || isPlaybackPaused)
+
 internal fun shouldEnableInlinePortraitScrollTransform(
     collapseMode: PortraitPlayerCollapseMode,
     selectedTabIndex: Int,
@@ -111,8 +118,7 @@ internal fun shouldEnableInlinePortraitScrollTransform(
     ) {
         return true
     }
-    if (!collapseMode.enablesVideoOrientation(isVerticalVideo)) return false
-    if (collapseMode == PortraitPlayerCollapseMode.PAUSED_ONLY && !isPlaybackPaused) return false
+    if (!canCollapseInlineVideo(collapseMode, isVerticalVideo, isPlaybackPaused)) return false
     return when (selectedTabIndex) {
         0 -> collapseMode.enablesIntro
         1 -> collapseMode.enablesComment
@@ -197,8 +203,7 @@ internal fun shouldUseCompactInlinePortraitPlayerForIntroScroll(
     introScrollThresholdPx: Int = 56
 ): Boolean {
     if (!useOfficialInlinePortraitDetailExperience || isPortraitFullscreen) return false
-    if (!collapseMode.enablesVideoOrientation(isVerticalVideo)) return false
-    if (collapseMode == PortraitPlayerCollapseMode.PAUSED_ONLY && !isPlaybackPaused) return false
+    if (!canCollapseInlineVideo(collapseMode, isVerticalVideo, isPlaybackPaused)) return false
     if (!collapseMode.enablesIntro) return false
     if (selectedTabIndex != 0) return false
     return isVideoDetailIntroScrollPastCollapseThreshold(

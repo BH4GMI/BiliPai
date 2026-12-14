@@ -30,8 +30,7 @@ import com.android.purebilibili.feature.bangumi.resolveBangumiOverlaySwitchableQ
 import com.android.purebilibili.feature.bangumi.resolveBangumiUnsupportedOverlayActionMessage
 import com.android.purebilibili.feature.bangumi.shouldShowBangumiOverlayDislikeAction
 import com.android.purebilibili.core.util.ShareUtils
-import com.android.purebilibili.feature.anime4k.Anime4KBypassReason
-import com.android.purebilibili.plugin.sdk.Anime4KPreset
+import com.android.purebilibili.feature.enhancement.VideoEnhancementBypassReason
 import com.android.purebilibili.plugin.sdk.VideoEnhancementAlgorithm
 import com.android.purebilibili.feature.video.ui.components.VideoAspectRatio
 import com.android.purebilibili.feature.video.ui.overlay.PlaybackDebugInfo
@@ -116,16 +115,12 @@ internal fun BangumiPlayerOverlayHost(
     onCoin: () -> Unit,
     onCaptureScreenshot: () -> Unit,
     onReloadVideo: () -> Unit,
-    anime4kEnabled: Boolean,
-    anime4kAvailable: Boolean,
-    anime4kBypassReason: Anime4KBypassReason,
+    enhancementEnabled: Boolean,
+    enhancementAvailable: Boolean,
+    enhancementBypassReason: VideoEnhancementBypassReason,
     videoEnhancementAlgorithm: VideoEnhancementAlgorithm,
-    anime4kPreset: Anime4KPreset,
-    fsrSharpness: Float,
-    onAnime4kToggle: (Boolean) -> Unit,
+    onEnhancementToggle: (Boolean) -> Unit,
     onVideoEnhancementAlgorithmChange: (VideoEnhancementAlgorithm) -> Unit,
-    onAnime4kPresetChange: (Anime4KPreset) -> Unit,
-    onFsrSharpnessChange: (Float) -> Unit,
     onShowMessage: (String) -> Unit,
     gestureSeekPositionProvider: () -> Long? = { null },
 ) {
@@ -265,12 +260,10 @@ internal fun BangumiPlayerOverlayHost(
             currentAspectRatio = currentAspectRatio,
             showDislikeAction = shouldShowBangumiOverlayDislikeAction(),
             coverUrl = coverUrl,
-            anime4kEnabled = anime4kEnabled,
-            anime4kAvailable = anime4kAvailable,
-            anime4kBypassReason = anime4kBypassReason,
+            enhancementEnabled = enhancementEnabled,
+            enhancementAvailable = enhancementAvailable,
+            enhancementBypassReason = enhancementBypassReason,
             videoEnhancementAlgorithm = videoEnhancementAlgorithm,
-            anime4kPreset = anime4kPreset,
-            fsrSharpness = fsrSharpness,
             pages = pages,
             currentPageIndex = currentPageIndex,
         ),
@@ -408,10 +401,8 @@ internal fun BangumiPlayerOverlayHost(
                 }
             },
             onReloadVideo = onReloadVideo,
-            onAnime4kToggle = onAnime4kToggle,
+            onEnhancementToggle = onEnhancementToggle,
             onVideoEnhancementAlgorithmChange = onVideoEnhancementAlgorithmChange,
-            onAnime4kPresetChange = onAnime4kPresetChange,
-            onFsrSharpnessChange = onFsrSharpnessChange,
             onQualityChange = onQualityChange,
             onPipClick = features.onPipClick,
             onCaptureScreenshot = onCaptureScreenshot,

@@ -15,9 +15,7 @@ import com.android.purebilibili.feature.video.playback.audio.AudioQualityOption
 import com.android.purebilibili.feature.video.progress.PbpRidgeSample
 import com.android.purebilibili.plugin.sdk.VideoEnhancementAlgorithm
 import com.android.purebilibili.core.store.player.PlayerSettingsStore
-import com.android.purebilibili.feature.anime4k.Anime4KBypassReason
-import com.android.purebilibili.plugin.sdk.Anime4KPreset
-import com.android.purebilibili.plugin.sdk.DEFAULT_FSR_SHARPNESS
+import com.android.purebilibili.feature.enhancement.VideoEnhancementBypassReason
 import com.android.purebilibili.feature.video.playback.session.PendingPlaybackUserAction
 import dev.chrisbanes.haze.HazeState
 
@@ -149,12 +147,10 @@ data class VideoPlayerOverlayState(
     val currentAudioQuality: Int = -1,
     val selectedAudioQuality: Int = -1,
     val availableAudioQualities: List<AudioQualityOption> = emptyList(),
-    val anime4kEnabled: Boolean = false,
-    val anime4kAvailable: Boolean = false,
-    val anime4kBypassReason: Anime4KBypassReason = Anime4KBypassReason.DISABLED,
-    val videoEnhancementAlgorithm: VideoEnhancementAlgorithm = VideoEnhancementAlgorithm.ANIME4K,
-    val anime4kPreset: Anime4KPreset = Anime4KPreset.FAST,
-    val fsrSharpness: Float = DEFAULT_FSR_SHARPNESS,
+    val enhancementEnabled: Boolean = false,
+    val enhancementAvailable: Boolean = false,
+    val enhancementBypassReason: VideoEnhancementBypassReason = VideoEnhancementBypassReason.DISABLED,
+    val videoEnhancementAlgorithm: VideoEnhancementAlgorithm = VideoEnhancementAlgorithm.CUNNY_2X8,
     val aiAudioInfo: com.android.purebilibili.data.model.response.AiAudioInfo? = null,
     val currentAudioLang: String? = null,
     val onlineCount: String = "",
@@ -276,10 +272,8 @@ data class VideoPlayerOverlayActions(
     val onCodecChange: (String) -> Unit = {},
     val onSecondCodecChange: (String) -> Unit = {},
     val onAudioQualityChange: (Int) -> Unit = {},
-    val onAnime4kToggle: (Boolean) -> Unit = {},
+    val onEnhancementToggle: (Boolean) -> Unit = {},
     val onVideoEnhancementAlgorithmChange: (VideoEnhancementAlgorithm) -> Unit = {},
-    val onAnime4kPresetChange: (Anime4KPreset) -> Unit = {},
-    val onFsrSharpnessChange: (Float) -> Unit = {},
     val onAudioLangChange: (String) -> Unit = {},
     val onSaveCover: () -> Unit = {},
     val onCaptureScreenshot: () -> Unit = {},

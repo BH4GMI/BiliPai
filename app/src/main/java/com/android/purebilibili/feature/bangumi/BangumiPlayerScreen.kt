@@ -138,6 +138,7 @@ import com.android.purebilibili.core.store.PortraitPlayerCollapseMode
 import com.android.purebilibili.feature.bangumi.ui.player.BangumiCollapsedPlayerBar
 import com.android.purebilibili.feature.video.policy.reduceVideoDetailPostScroll
 import com.android.purebilibili.feature.video.policy.reduceVideoDetailPreScroll
+import com.android.purebilibili.feature.video.screen.canCollapseInlineVideo
 import com.android.purebilibili.feature.video.screen.rememberInlinePortraitPlayerCollapseState
 import com.android.purebilibili.feature.video.screen.shouldAutoPauseOnPlayerCollapse
 import com.android.purebilibili.feature.video.screen.shouldAutoResumeOnPlayerExpand
@@ -229,6 +230,7 @@ fun BangumiPlayerScreen(
     var hasManualStartPlaybackIntent by remember(exoPlayer, currentEpisodeIdForDebug) {
         mutableStateOf(exoPlayer.playWhenReady)
     }
+    var playbackVideoSize by remember(exoPlayer) { mutableStateOf(exoPlayer.videoSize) }
     var observedPlayWhenReady by remember(exoPlayer) {
         mutableStateOf(exoPlayer.playWhenReady)
     }
@@ -460,6 +462,10 @@ fun BangumiPlayerScreen(
 
     DisposableEffect(exoPlayer, currentEpisodeIdForDebug) {
         val listener = object : androidx.media3.common.Player.Listener {
+            override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                playbackVideoSize = videoSize
+            }
+
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
                 observedPlayWhenReady = playWhenReady
                 if (playWhenReady) hasManualStartPlaybackIntent = true
@@ -470,6 +476,7 @@ fun BangumiPlayerScreen(
             }
         }
         exoPlayer.addListener(listener)
+        playbackVideoSize = exoPlayer.videoSize
         observedPlayWhenReady = exoPlayer.playWhenReady
         if (exoPlayer.playWhenReady) hasManualStartPlaybackIntent = true
         onDispose { exoPlayer.removeListener(listener) }
@@ -1345,7 +1352,7 @@ fun BangumiPlayerScreen(
         val inlinePlayerCollapseState = rememberInlinePortraitPlayerCollapseState("bangumi:$seasonId")
         val portraitPlayerCollapseMode by com.android.purebilibili.core.store.SettingsManager
             .getPortraitPlayerCollapseMode(context)
-            .collectAsStateWithLifecycle(initialValue = PortraitPlayerCollapseMode.BOTH)
+            .collectAsStateWithLifecycle(initialValue = PortraitPlayerCollapseMode.OFF)
         val pauseOnPlayerCollapseEnabled by com.android.purebilibili.core.store.SettingsManager
             .getPauseOnPlayerCollapseEnabled(context)
             .collectAsStateWithLifecycle(initialValue = true)
@@ -1356,8 +1363,14 @@ fun BangumiPlayerScreen(
             horizontalAdaptationEnabled = effectiveHorizontalAdaptation,
             isFoldableCoverWindow = displayContext.isFoldableCoverWindow,
         )
+        // 以片源显示比例判断方向。缓冲时保持播放意图，避免暂时停帧开启暂停折叠。
         val inlineCollapseEnabled = !isFullscreen && !useLargeScreenLayout && !appWindowAdaptiveInfo.shouldAvoidHinge &&
-            portraitPlayerCollapseMode != PortraitPlayerCollapseMode.OFF
+            playbackVideoSize.width > 0 && playbackVideoSize.height > 0 &&
+            canCollapseInlineVideo(
+                collapseMode = portraitPlayerCollapseMode,
+                isVerticalVideo = playbackVideoSize.height > playbackVideoSize.width * playbackVideoSize.pixelWidthHeightRatio,
+                isPlaybackPaused = !observedPlayWhenReady,
+            )
 
         val density = LocalDensity.current
         val playerHeight = resolvePhoneInlineVideoViewportHeightDp(

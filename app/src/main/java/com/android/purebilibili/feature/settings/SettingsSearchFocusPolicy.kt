@@ -20,6 +20,7 @@ object SettingsSearchFocusIds {
     const val PLAYBACK_COMMENTS = "playback_comments"
     const val PLAYBACK_FULLSCREEN = "playback_fullscreen"
     const val PLAYBACK_NETWORK = "playback_network"
+    const val PLAYBACK_ENHANCEMENT = "playback_enhancement"
     const val PLAYBACK_DATA_SAVER = "playback_data_saver"
 
     const val BOTTOM_BAR_BEHAVIOR = "bottom_bar_behavior"
@@ -194,6 +195,7 @@ internal fun resolveHomeSettingsScrollIndex(focusId: String): Int? = when (focus
 /** Ordered section keys shared by search positioning and the merged playback page. */
 internal val playbackSettingsSectionKeys = listOf(
     SettingsSearchFocusIds.PLAYBACK_NETWORK,
+    SettingsSearchFocusIds.PLAYBACK_ENHANCEMENT,
     SettingsSearchFocusIds.PLAYBACK_DATA_SAVER,
     SettingsSearchFocusIds.PLAYBACK_SPEED,
     SettingsSearchFocusIds.PLAYBACK_INTERACTION,

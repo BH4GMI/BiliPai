@@ -1739,7 +1739,7 @@ fun OfflineVideoPlayerScreen(
                 val sharedDanmakuVisible = com.android.purebilibili.navigation3.LocalNavigationSharedSurfaceVisible.current
                 val useIndependentDanmakuSurface = shouldUseIndependentDanmakuSurface(
                     useTextureVideoSurface = useTextureSurface,
-                    anime4kActive = false,
+                    enhancementActive = false,
                     capturePlayerPage = false,
                     isInPipMode = false,
                 )

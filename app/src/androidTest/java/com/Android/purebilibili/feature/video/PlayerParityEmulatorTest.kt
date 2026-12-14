@@ -22,9 +22,8 @@ import com.android.purebilibili.core.plugin.PluginStore
 import com.android.purebilibili.core.plugin.PluginManager
 import com.android.purebilibili.core.store.SettingsManager
 import com.android.purebilibili.core.theme.AppUiStyle
-import com.android.purebilibili.plugin.sdk.Anime4KPreset
 import com.android.purebilibili.plugin.sdk.VideoEnhancementAlgorithm
-import com.android.purebilibili.feature.anime4k.decodeVideoEnhancementConfig
+import com.android.purebilibili.feature.enhancement.decodeVideoEnhancementConfig
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -177,32 +176,28 @@ class PlayerParityEmulatorTest {
                 rule.onNodeWithTag("player_progress_seek_area").performTouchInput { click(percentOffset(0.6f, 0.5f)) }
                 awaitPlayer { it.player.currentPosition in 1400L..2200L }
 
-                val preset = if (fullscreen) Anime4KPreset.QUALITY else Anime4KPreset.FAST
+                val algorithm = if (fullscreen) VideoEnhancementAlgorithm.RAVU_ZOOM_R2 else VideoEnhancementAlgorithm.CUNNY_2X8
                 scenario.onActivity {
-                    it.enhancement.setPreset(preset)
-                    it.enhancement.setAlgorithm(VideoEnhancementAlgorithm.FSR_1_0)
+                    it.enhancement.setAlgorithm(algorithm)
                     it.enhancement.setRememberAcrossVideos(true, currentVideoEnabled = true)
                 }
                 awaitPlayer {
-                    it.enhancement.configState.value.algorithm == VideoEnhancementAlgorithm.FSR_1_0 &&
-                        it.enhancement.configState.value.preset == preset &&
+                    it.enhancement.configState.value.algorithm == algorithm &&
                         it.enhancement.configState.value.rememberedEnabled
                 }
                 rule.onNode(hasContentDescription("更多", substring = true)).performClick()
                 rule.onNodeWithText("超分辨率").performScrollTo().performClick()
-                rule.onNodeWithText(if (preset == Anime4KPreset.FAST) "效率" else "画质", useUnmergedTree = true)
+                rule.onNodeWithText(if (algorithm == VideoEnhancementAlgorithm.CUNNY_2X8) "CuNNy 2×8" else "RAVU Zoom R2", useUnmergedTree = true)
                     .performScrollTo().performClick()
                 awaitPlayer {
-                    it.enhancement.configState.value.algorithm == VideoEnhancementAlgorithm.ANIME4K &&
-                        it.enhancement.configState.value.preset == preset &&
+                    it.enhancement.configState.value.algorithm == VideoEnhancementAlgorithm.CUNNY_2X8 &&
                         it.enhancement.configState.value.rememberedEnabled
                 }
                 rule.waitUntil(10_000) {
                     runBlocking {
                         val json = PluginStore.getConfigJson(context, BuiltinPluginIds.VIDEO_ENHANCEMENT) ?: return@runBlocking false
                         val stored = decodeVideoEnhancementConfig(json)
-                        stored.algorithm == VideoEnhancementAlgorithm.ANIME4K &&
-                            stored.preset == preset && stored.rememberedEnabled
+                        stored.algorithm == VideoEnhancementAlgorithm.CUNNY_2X8 && stored.rememberedEnabled
                     }
                 }
                 pressBack()

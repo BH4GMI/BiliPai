@@ -43,7 +43,7 @@ class AmbientStandaloneBindingUiTest {
                     BindPlayerAmbient(
                         player = player, playerView = null, identity = "video", quality = 80,
                         width = 160, height = 90, foreground = true, excluded = false,
-                        hdr = false, anime4k = false, transitioning = false,
+                        hdr = false, enhancement = false, transitioning = false,
                         firstFrameReady = false, statusBar = false, diagnosticLogging = false,
                     )
                 }

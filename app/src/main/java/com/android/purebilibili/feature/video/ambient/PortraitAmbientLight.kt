@@ -19,7 +19,7 @@ internal fun rememberPortraitAmbientPresentation(
     enabled: Boolean,
     firstFrameReady: Boolean,
     hdr: Boolean,
-    anime4k: Boolean,
+    enhancement: Boolean,
 ): AmbientPresentation? {
     if (!enabled) return null
     val presentation = remember(player, identity) { AmbientPresentation() }
@@ -38,7 +38,7 @@ internal fun rememberPortraitAmbientPresentation(
             foreground = true,
             excluded = false,
             hdr = hdr,
-            anime4k = anime4k,
+            enhancement = enhancement,
             transitioning = false,
             firstFrameReady = firstFrameReady,
             statusBar = false,

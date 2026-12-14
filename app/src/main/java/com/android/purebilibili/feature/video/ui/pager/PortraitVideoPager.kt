@@ -2935,7 +2935,7 @@ private fun VideoPageItem(
             currentQualityId = selectedQualityId,
             colorTransfer = exoPlayer.videoFormat?.colorInfo?.colorTransfer ?: 0,
         ),
-        anime4k = enhancement.pipelineActive,
+        enhancement = enhancement.pipelineActive,
         audioOnly = isAudioOnly,
         pip = isInPipMode,
     )
@@ -3642,7 +3642,7 @@ private fun VideoPageItem(
             currentQualityId = selectedQualityId,
             colorTransfer = exoPlayer.videoFormat?.colorInfo?.colorTransfer ?: 0,
         ),
-        anime4k = enhancement.pipelineActive,
+        enhancement = enhancement.pipelineActive,
     )
 
     val danmakuTapCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -4033,7 +4033,7 @@ private fun VideoPageItem(
         val useIndependentPortraitDanmakuSurface = com.android.purebilibili.feature.video.danmaku
             .shouldUseIndependentDanmakuSurface(
                 useTextureVideoSurface = preferTexture,
-                anime4kActive = enhancement.pipelineActive,
+                enhancementActive = enhancement.pipelineActive,
                 capturePlayerPage = capturePortraitPage,
                 isInPipMode = isInPipMode,
                 fullscreenAmbientGlowEnabled = portraitAmbient != null,
@@ -4615,12 +4615,10 @@ private fun VideoPageItem(
                 totalCoinCount = pageEngagementState.totalCoinCount.toLong(),
                 shareCount = portraitDetailInfo?.stat?.share?.toLong() ?: 0L,
                 coinCount = pageEngagementState.coinCount,
-                anime4kAvailable = enhancement.available,
-                anime4kEnabled = enhancement.enabled,
-                anime4kBypassReason = enhancement.bypassReason,
+                enhancementAvailable = enhancement.available,
+                enhancementEnabled = enhancement.enabled,
+                enhancementBypassReason = enhancement.bypassReason,
                 videoEnhancementAlgorithm = enhancement.config.algorithm,
-                anime4kPreset = enhancement.config.preset,
-                fsrSharpness = enhancement.config.fsrSharpness,
             )
         val portraitOverlayActions = com.android.purebilibili.feature.video.ui.overlay.VideoPlayerOverlayActions(
                 onToggleVisible = null,
@@ -4699,10 +4697,8 @@ private fun VideoPageItem(
                     }
                 },
                 onReloadVideo = onReloadPlayback,
-                onAnime4kToggle = enhancement::setEnabled,
+                onEnhancementToggle = enhancement::setEnabled,
                 onVideoEnhancementAlgorithmChange = enhancement::setAlgorithm,
-                onAnime4kPresetChange = enhancement::setPreset,
-                onFsrSharpnessChange = enhancement::setFsrSharpness,
                 menuActions = menuActions.copy(
                     onWatchLater = null,
                     onShowNotes = menuActions.onShowNotes.takeIf { hasMatchingPageState },

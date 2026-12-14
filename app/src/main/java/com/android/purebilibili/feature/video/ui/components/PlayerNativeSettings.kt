@@ -75,6 +75,8 @@ internal fun PlayerNativeSettingsHost(
     playerBounds: androidx.compose.ui.unit.IntRect? = null,
     title: String = stringResource(R.string.w9v_more_actions),
     allowUserDismiss: () -> Boolean = { true },
+    // 画质增强预览：播放区域保持原尺寸，面板半透明浮在画面上，便于直接对比增强效果。
+    previewMode: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val uiStyle = LocalAppUiStyle.current
@@ -132,6 +134,10 @@ internal fun PlayerNativeSettingsHost(
             PlayerDetailPanel(
                 title, isFullscreen, playerBounds, onDismiss,
                 allowUserDismiss = allowUserDismiss,
+                reservePlayerViewport = !previewMode,
+                surfaceColor = if (previewMode) {
+                    MaterialTheme.colorScheme.surface.copy(alpha = PLAYER_PANEL_PREVIEW_SURFACE_ALPHA)
+                } else null,
             ) { requestDismiss ->
                 Row(
                     modifier = Modifier
@@ -157,12 +163,17 @@ internal fun PlayerNativeSettingsHost(
                     .padding(bottom = bottomPaddingDp.dp)
                     .width(menuWidth)
                     .heightIn(max = policy.maxHeightDp.dp),
-                color = MaterialTheme.colorScheme.surface,
+                color = if (previewMode) {
+                    MaterialTheme.colorScheme.surface.copy(alpha = PLAYER_PANEL_PREVIEW_SURFACE_ALPHA)
+                } else MaterialTheme.colorScheme.surface,
                 shape = RoundedCornerShape(12.dp),
             ) { content() }
         }
     }
 }
+
+/** 预览态底板透明度：既要看清画面，又要保证文字对比度。 */
+internal const val PLAYER_PANEL_PREVIEW_SURFACE_ALPHA = 0.62f
 
 @Composable
 internal fun PlayerSettingsRow(

@@ -140,6 +140,13 @@ val buildReleaseTag = providers.gradleProperty("bili.build.releaseTag")
 
 android {
     namespace = "com.android.purebilibili"
+    providers.gradleProperty("npuBundle").orNull?.let { path ->
+        val bundle = rootProject.file(path)
+        sourceSets.getByName("main") {
+            jniLibs.srcDir(bundle.resolve("jniLibs"))
+            assets.srcDir(bundle.resolve("assets"))
+        }
+    }
     androidResources {
         generateLocaleConfig = true
         // localeFilters is forwarded to aapt2's -c option; use Android resource qualifier syntax.

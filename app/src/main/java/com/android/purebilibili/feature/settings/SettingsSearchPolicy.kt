@@ -1102,10 +1102,14 @@ internal fun resolveSettingsSearchResults(
     maxResults: Int = 20,
     includeFoldableUnfoldSettings: Boolean = true,
     localizedAliasesBySettingId: Map<String, List<String>> = emptyMap(),
+    unavailableSettingIds: Set<String> = emptySet(),
 ): List<SettingsSearchResult> {
     val normalizedQuery = normalizeSettingsSearchText(query)
     if (normalizedQuery.isBlank() || maxResults <= 0) return emptyList()
     return settingsSearchCatalog(includeFoldableUnfoldSettings, localizedAliasesBySettingId)
+        .asSequence()
+        // 设置页按设备能力隐藏的条目不能出现在搜索结果里，否则点击后无处可跳。
+        .filter { it.settingId !in unavailableSettingIds }
         .mapNotNull { document -> scorePreparedSettingsSearch(document, normalizedQuery)?.let { it to document } }
         .sortedWith(compareByDescending<Pair<SettingsMatch, PreparedSettingsSearchDocument>> { it.first.tier }
             .thenByDescending { it.first.coverage }
@@ -1113,6 +1117,7 @@ internal fun resolveSettingsSearchResults(
         .distinctBy { it.second.settingId }
         .take(maxResults)
         .map { it.second.result }
+        .toList()
 }
 
 private data class SettingsSearchCatalogKey(

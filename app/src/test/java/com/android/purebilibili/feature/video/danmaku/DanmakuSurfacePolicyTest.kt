@@ -14,7 +14,7 @@ class DanmakuSurfacePolicyTest {
         assertTrue(
             shouldUseIndependentDanmakuSurface(
                 useTextureVideoSurface = false,
-                anime4kActive = false,
+                enhancementActive = false,
                 capturePlayerPage = false,
                 isInPipMode = false,
                 sdkInt = Build.VERSION_CODES.R,
@@ -24,11 +24,11 @@ class DanmakuSurfacePolicyTest {
     }
 
     @Test
-    fun `disables independent SurfaceView when incompatible with TextureView, Anime4K, backdrop capture, PiP, or older SDK`() {
+    fun `disables independent SurfaceView when incompatible with TextureView, Enhancement, backdrop capture, PiP, or older SDK`() {
         assertFalse(
             shouldUseIndependentDanmakuSurface(
                 useTextureVideoSurface = true,
-                anime4kActive = false,
+                enhancementActive = false,
                 capturePlayerPage = false,
                 isInPipMode = false,
                 sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
@@ -38,7 +38,7 @@ class DanmakuSurfacePolicyTest {
         assertFalse(
             shouldUseIndependentDanmakuSurface(
                 useTextureVideoSurface = false,
-                anime4kActive = true,
+                enhancementActive = true,
                 capturePlayerPage = false,
                 isInPipMode = false,
                 sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
@@ -48,7 +48,7 @@ class DanmakuSurfacePolicyTest {
         assertFalse(
             shouldUseIndependentDanmakuSurface(
                 useTextureVideoSurface = false,
-                anime4kActive = false,
+                enhancementActive = false,
                 capturePlayerPage = true,
                 isInPipMode = false,
                 sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
@@ -58,7 +58,7 @@ class DanmakuSurfacePolicyTest {
         assertFalse(
             shouldUseIndependentDanmakuSurface(
                 useTextureVideoSurface = false,
-                anime4kActive = false,
+                enhancementActive = false,
                 capturePlayerPage = false,
                 isInPipMode = true,
                 sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,
@@ -68,7 +68,7 @@ class DanmakuSurfacePolicyTest {
         assertFalse(
             shouldUseIndependentDanmakuSurface(
                 useTextureVideoSurface = false,
-                anime4kActive = false,
+                enhancementActive = false,
                 capturePlayerPage = false,
                 isInPipMode = false,
                 sdkInt = Build.VERSION_CODES.Q,
@@ -78,7 +78,7 @@ class DanmakuSurfacePolicyTest {
         assertFalse(
             shouldUseIndependentDanmakuSurface(
                 useTextureVideoSurface = false,
-                anime4kActive = false,
+                enhancementActive = false,
                 capturePlayerPage = false,
                 isInPipMode = false,
                 sdkInt = Build.VERSION_CODES.TIRAMISU,
@@ -92,7 +92,7 @@ class DanmakuSurfacePolicyTest {
         assertFalse(
             shouldUseIndependentDanmakuSurface(
                 useTextureVideoSurface = false,
-                anime4kActive = false,
+                enhancementActive = false,
                 capturePlayerPage = false,
                 isInPipMode = false,
                 sdkInt = Build.VERSION_CODES.UPSIDE_DOWN_CAKE,

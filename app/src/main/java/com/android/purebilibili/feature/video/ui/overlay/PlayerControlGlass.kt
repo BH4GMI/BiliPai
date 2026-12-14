@@ -60,7 +60,7 @@ internal fun PlayerControlsBackdropHost(
     }
 }
 
-internal const val PLAYER_GLASS_VISIBILITY_DURATION_MS = 300
+internal const val PLAYER_GLASS_VISIBILITY_DURATION_MS = 140
 
 /** The progress track retains pointer ownership; this thumb is visual only. */
 @Composable

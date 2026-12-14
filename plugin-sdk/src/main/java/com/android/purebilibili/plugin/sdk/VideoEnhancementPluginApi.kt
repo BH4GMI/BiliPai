@@ -5,34 +5,21 @@ import kotlinx.serialization.Serializable
 
 /** Persisted enhancement configuration; the plugin's global switch is managed by the host. */
 @Serializable
-data class Anime4KConfig(
-    val algorithm: VideoEnhancementAlgorithm = VideoEnhancementAlgorithm.ANIME4K,
-    val preset: Anime4KPreset = Anime4KPreset.FAST,
-    /** User-facing sharpness from 0 to 1; the renderer converts it to RCAS stops. */
-    val fsrSharpness: Float = DEFAULT_FSR_SHARPNESS,
+data class VideoEnhancementConfig(
+    val algorithm: VideoEnhancementAlgorithm = VideoEnhancementAlgorithm.CUNNY_2X8,
     val rememberAcrossVideos: Boolean = false,
     val rememberedEnabled: Boolean = false
 )
 
 @Serializable
 enum class VideoEnhancementAlgorithm {
-    ANIME4K,
-    FSR_1_0
+    CUNNY_2X8,
+    RAVU_ZOOM_R2
 }
-
-@Serializable
-enum class Anime4KPreset {
-    FAST,
-    QUALITY
-}
-
-const val DEFAULT_FSR_SHARPNESS: Float = 0.9f
 
 interface VideoEnhancementPluginApi : Plugin {
-    val configState: StateFlow<Anime4KConfig>
-    fun setPreset(preset: Anime4KPreset)
+    val configState: StateFlow<VideoEnhancementConfig>
     fun setAlgorithm(algorithm: VideoEnhancementAlgorithm)
-    fun setFsrSharpness(strength: Float)
     fun setRememberAcrossVideos(enabled: Boolean, currentVideoEnabled: Boolean)
     fun rememberCurrentVideoEnabled(enabled: Boolean)
 }

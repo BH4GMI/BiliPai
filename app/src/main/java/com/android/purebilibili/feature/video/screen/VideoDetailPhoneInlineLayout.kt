@@ -323,7 +323,7 @@ internal fun BoxScope.VideoDetailPhoneInlineLayout(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .nestedScroll(nestedScrollConnection),
+            .then(if (params.isFullscreenMode) Modifier else Modifier.nestedScroll(nestedScrollConnection)),
     ) {
         // 安卓共享容器负责来源卡片的交接，播放器以当前视口参与形变。
         val miuixReturnState = LocalMiuixVideoCardTransitionState.current
@@ -475,7 +475,7 @@ internal fun BoxScope.VideoDetailPhoneInlineLayout(
             miuixLandingState = miuixLandingState,
         )
 
-        VideoDetailPhoneBodyRevealContainer(
+        if (!params.isFullscreenMode) VideoDetailPhoneBodyRevealContainer(
             params = params,
             phonePlayerCollapse = phonePlayerCollapse,
             isPhoneTheaterActive = isPhoneTheaterActive,
@@ -485,7 +485,7 @@ internal fun BoxScope.VideoDetailPhoneInlineLayout(
         )
     }
 
-    VideoDetailPhoneReturnSourceCardChrome(
+    if (!params.isFullscreenMode) VideoDetailPhoneReturnSourceCardChrome(
         uiState = params.uiState,
         miuixVisualAssetsActive = params.miuixVisualAssetsActive,
         suppressPhoneDetailBodyForDirectPortrait = params.suppressPhoneDetailBodyForDirectPortrait,
@@ -690,7 +690,7 @@ private fun VideoDetailPhonePlayerAmbientHost(
     PlayerAmbientLayout(
         modifier = Modifier.fillMaxWidth(),
         fullscreen = params.isFullscreenMode,
-        playerModifier = playerContainerModifier
+        playerModifier = if (params.isFullscreenMode) Modifier.fillMaxSize() else playerContainerModifier
             .fillMaxWidth()
             .then(
                 if (params.isVerticalVideo ||
@@ -763,7 +763,7 @@ private fun VideoDetailPhonePlayerAmbientHost(
                 params.videoPlayerBounds.value = nextBounds
             },
     ) {
-        VideoDetailPhoneReturnCover(
+        if (!params.isFullscreenMode) VideoDetailPhoneReturnCover(
             residentCoverImageRequest = residentCoverImageRequest,
             phoneReturnGeometry = phoneReturnGeometry,
             returnMediaFrameProvider = returnMediaFrameProvider,
@@ -777,7 +777,7 @@ private fun VideoDetailPhonePlayerAmbientHost(
                 .videoDetailTopOverscrollZoom(topOverscrollZoomState),
         )
         Box(
-            modifier = Modifier
+            modifier = if (params.isFullscreenMode) Modifier.fillMaxSize() else Modifier
                 .fillMaxSize()
                 .videoDetailPhoneReturnPlayerLayout(phoneReturnGeometry)
                 .zIndex(0f)
@@ -791,20 +791,20 @@ private fun VideoDetailPhonePlayerAmbientHost(
             ) {
                 params.continuousPlayerContent(
                     ContinuousPlayerHostLayout(
-                        modifier = Modifier.align(
+                        modifier = if (params.isFullscreenMode) Modifier.fillMaxSize() else Modifier.align(
                             if (isPhoneTheaterActive) Alignment.Center else Alignment.TopCenter
                         ),
                         viewportWidth = screenWidthDp,
-                        viewportWidthProvider = if (params.continuousFullscreenTransitionEnabled) {
+                        viewportWidthProvider = if (params.isFullscreenMode || params.continuousFullscreenTransitionEnabled) {
                             null
                         } else {
                             { inlineViewportWidth.value }
                         },
                         alpha = params.inlinePlayerAlpha,
                         scale = params.inlinePlayerScale,
-                        isFullscreen = false,
-                        contentTopInset = playerTopInset,
-                        statusBarBackdrop = statusBarBackdrop,
+                        isFullscreen = params.isFullscreenMode,
+                        contentTopInset = if (params.isFullscreenMode) 0.dp else playerTopInset,
+                        statusBarBackdrop = statusBarBackdrop.takeUnless { params.isFullscreenMode },
                     )
                 )
             }
@@ -829,7 +829,7 @@ private fun VideoDetailPhonePlayerAmbientHost(
                     .graphicsLayer { alpha = params.videoCardDetailChromeAlphaProvider() },
             )
         }
-        VideoDetailPhoneReturnCoverChrome(
+        if (!params.isFullscreenMode) VideoDetailPhoneReturnCoverChrome(
             miuixVisualAssetsActive = params.miuixVisualAssetsActive,
             miuixLandingState = miuixLandingState,
             videoCardDepthBackgroundState = params.videoCardDepthBackgroundState,

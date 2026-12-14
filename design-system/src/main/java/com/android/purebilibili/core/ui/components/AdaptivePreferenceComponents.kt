@@ -881,7 +881,8 @@ fun AdaptiveSliderPreferenceRenderer(
     iconTint: Color = AppContentColors.secondaryText(),
     textColor: Color = AppContentColors.primaryText(),
     subtitleColor: Color = AppContentColors.secondaryText(),
-    valueColor: Color = AppContentColors.primaryText()
+    valueColor: Color = AppContentColors.primaryText(),
+    onValueChangeFinished: (() -> Unit)? = null,
 ) {
     val visualSpec = rememberAdaptiveListComponentVisualSpec()
     val rowSpec = rememberAdaptiveListRowVisualSpec()
@@ -957,7 +958,8 @@ fun AdaptiveSliderPreferenceRenderer(
             value = value,
             onValueChange = onValueChange,
             valueRange = valueRange,
-            steps = steps
+            steps = steps,
+            onValueChangeFinished = onValueChangeFinished,
         )
     }
 }

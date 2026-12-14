@@ -1253,7 +1253,7 @@ internal fun VideoDetailScreenStateHolder(
             horizontalAdaptationEnabled = horizontalAdaptationEnabled.value,
             appOrientationPolicy = appOrientationPolicy,
         )
-    val useTabletLayout = appWindowAdaptiveInfo.shouldAvoidHinge || (
+    val windowUsesTabletLayout = appWindowAdaptiveInfo.shouldAvoidHinge || (
         effectiveHorizontalAdaptation && shouldUseLargeScreenVideoLayout(
             windowWidthDp = effectiveLayoutWidthDp,
             windowHeightDp = effectiveLayoutHeightDp,
@@ -1341,6 +1341,17 @@ internal fun VideoDetailScreenStateHolder(
         manualPortraitHoldActive = manualPortraitHoldActive,
         isPortraitFullscreen = isPortraitFullscreen,
     )
+
+    // 横屏手机的宽高比也可能命中分栏断点，旋转时沿用进入全屏前的播放器宿主。
+    var inlineTabletLayout by remember { mutableStateOf(windowUsesTabletLayout) }
+    if (!isFullscreenMode && !isPipMode) {
+        SideEffect { inlineTabletLayout = windowUsesTabletLayout }
+    }
+    val useTabletLayout = if (isFullscreenMode) {
+        appWindowAdaptiveInfo.shouldAvoidHinge || inlineTabletLayout
+    } else {
+        windowUsesTabletLayout
+    }
 
     VideoDetailFullscreenWindowEffects(
         activity = activity,
@@ -3231,7 +3242,10 @@ internal fun VideoDetailScreenStateHolder(
             geometry = largeScreenGeometry,
         )
         val fullscreenMotion = largeScreenInWindowFullscreenMotion.takeIf { usesLargeScreenFullscreenHost }
-        if (isFullscreenMode || pipPlayerOnlyLayer) {
+        // 手机横屏只改变原位置的约束，避免迁移 AndroidView 触发 GL 线程退出和解码面重建。
+        val fullscreenInPhoneLayout = isFullscreenMode && !useTabletLayout &&
+            !isPipMode && !isPortraitFullscreen && !fullscreenOccludingHingePresent
+        if ((isFullscreenMode && !fullscreenInPhoneLayout) || pipPlayerOnlyLayer) {
                 // 视图复用不受动画、设备方向策略或分屏开关影响。
                 // 只移动现有播放器；避免 BoxWithConstraints 子组合边界导致 movableContentOf 卸载重建。
                 // 无可用上下分区的物理遮挡铰链：媒体收进首个安全区，不跨缝。
@@ -3293,30 +3307,6 @@ internal fun VideoDetailScreenStateHolder(
                         }
                     }
                 }
-                val success = landscapeCommentContent
-                if (landscapeCommentPanelVisible && success != null) {
-                    VideoDetailLandscapeCommentPanelHost(
-                        success = success,
-                        playerState = playerState,
-                        commentStateHandle = commentStateHandle,
-                        subReplyStateHandle = subReplyStateHandle,
-                        landscapeCommentListState = landscapeCommentListState,
-                        commentMemberDecorationsEnabled = detailSettingsState.commentMemberDecorationsEnabled,
-                        commentActions = commentActions,
-                        playbackActions = playbackActions,
-                        navigateToUserSpaceFromVideo = navigateToUserSpaceFromVideo,
-                        openCommentUrl = openCommentUrl,
-                        isOnLeft = landscapeCommentPanelOnLeft,
-                        closeProgress = landscapeCommentCloseProgress,
-                        screenWidthDp = configuration.screenWidthDp,
-                        onDismiss = {
-                            commentActions.closeSubReply()
-                            landscapeCommentPanelVisible = false
-                        },
-                        onSwitchSide = { landscapeCommentPanelOnLeft = !landscapeCommentPanelOnLeft },
-                    )
-                }
-
             } else {
                     //  沉浸式布局：视频延伸到状态栏 + 内容区域
                     //  📐 [大屏适配] 仅 Expanded 使用分栏布局
@@ -3588,6 +3578,31 @@ internal fun VideoDetailScreenStateHolder(
                     }  // Phone layout
                 }  // Inline viewport
             }  // Inline playback
+        if (isFullscreenMode || pipPlayerOnlyLayer) {
+            val success = landscapeCommentContent
+            if (landscapeCommentPanelVisible && success != null) {
+                VideoDetailLandscapeCommentPanelHost(
+                    success = success,
+                    playerState = playerState,
+                    commentStateHandle = commentStateHandle,
+                    subReplyStateHandle = subReplyStateHandle,
+                    landscapeCommentListState = landscapeCommentListState,
+                    commentMemberDecorationsEnabled = detailSettingsState.commentMemberDecorationsEnabled,
+                    commentActions = commentActions,
+                    playbackActions = playbackActions,
+                    navigateToUserSpaceFromVideo = navigateToUserSpaceFromVideo,
+                    openCommentUrl = openCommentUrl,
+                    isOnLeft = landscapeCommentPanelOnLeft,
+                    closeProgress = landscapeCommentCloseProgress,
+                    screenWidthDp = configuration.screenWidthDp,
+                    onDismiss = {
+                        commentActions.closeSubReply()
+                        landscapeCommentPanelVisible = false
+                    },
+                    onSwitchSide = { landscapeCommentPanelOnLeft = !landscapeCommentPanelOnLeft },
+                )
+            }
+        }
     }
 
     val routeSheetOverlayContent: @Composable BoxScope.() -> Unit = {

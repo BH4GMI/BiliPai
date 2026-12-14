@@ -1348,7 +1348,7 @@ private fun LiveRoomScreen(
                     )
                 val useIndependentLiveDanmakuSurface = shouldUseIndependentDanmakuSurface(
                     useTextureVideoSurface = useTextureSurfaceForLivePlayer,
-                    anime4kActive = false,
+                    enhancementActive = false,
                     capturePlayerPage = livePageGlassSupported,
                     isInPipMode = liveDanmakuInPip,
                 )

@@ -1,6 +1,7 @@
 // 文件路径: feature/video/VideoPlayerSection.kt
 package com.android.purebilibili.feature.video.ui.section
 
+import com.android.purebilibili.feature.video.ui.components.LocalEnhancementSurface
 import com.android.purebilibili.feature.video.VideoDetailEntryCover
 import com.android.purebilibili.core.ui.transition.VideoSharedTransitionMotionSpec
 import com.android.purebilibili.core.ui.transition.VideoSharedTransitionVisualSpec
@@ -77,7 +78,7 @@ import com.android.purebilibili.feature.video.ui.components.resolveVideoViewport
 import com.android.purebilibili.feature.video.ui.components.schedulePlayerViewViewportRefresh
 import com.android.purebilibili.feature.video.ui.components.cancelPlayerViewViewportRefresh
 import com.android.purebilibili.feature.video.ui.components.shouldUseFillMaxPlayerViewport
-import com.android.purebilibili.feature.video.ui.components.toAnime4KDisplayScaleMode
+import com.android.purebilibili.feature.video.ui.components.toVideoEnhancementDisplayScaleMode
 import com.android.purebilibili.feature.video.ui.components.toDanmakuMaskScaleMode
 import com.android.purebilibili.feature.video.ui.components.toFullscreenAspectRatio
 import com.android.purebilibili.feature.video.ui.components.toVideoAspectRatio
@@ -247,14 +248,14 @@ import com.android.purebilibili.core.util.HapticType
 import com.android.purebilibili.core.util.Logger
 import com.android.purebilibili.core.util.applyPlayerRequestedOrientation
 import com.android.purebilibili.core.util.rememberHapticFeedback
-import com.android.purebilibili.plugin.sdk.Anime4KConfig
-import com.android.purebilibili.feature.anime4k.Anime4KBypassReason
-import com.android.purebilibili.feature.anime4k.ANIME4K_FIRST_FRAME_FALLBACK_TIMEOUT_MS
-import com.android.purebilibili.feature.anime4k.isAnime4KGles3Available
-import com.android.purebilibili.feature.anime4k.resolveInitialVideoEnhancementEnabled
-import com.android.purebilibili.feature.anime4k.resolveAnime4KOutputDecision
-import com.android.purebilibili.feature.anime4k.shouldFallbackAnime4KBeforeFirstFrame
-import com.android.purebilibili.feature.anime4k.gl.Anime4KGLSurfaceView
+import com.android.purebilibili.plugin.sdk.VideoEnhancementConfig
+import com.android.purebilibili.feature.enhancement.VideoEnhancementBypassReason
+import com.android.purebilibili.feature.enhancement.ENHANCEMENT_FIRST_FRAME_FALLBACK_TIMEOUT_MS
+import com.android.purebilibili.feature.enhancement.isVideoEnhancementGles3Available
+import com.android.purebilibili.feature.enhancement.resolveInitialVideoEnhancementEnabled
+import com.android.purebilibili.feature.enhancement.resolveVideoEnhancementOutputDecision
+import com.android.purebilibili.feature.enhancement.shouldFallbackEnhancementBeforeFirstFrame
+import com.android.purebilibili.feature.enhancement.gl.VideoEnhancementGLSurfaceView
 import com.android.purebilibili.plugin.sdk.VideoEnhancementPluginApi
 import com.android.purebilibili.core.subtitle.SUBTITLE_GAP_HOLD_MS
 import com.android.purebilibili.feature.video.screen.LocalLargeScreenInWindowFullscreenMotion
@@ -890,42 +891,42 @@ private fun VideoPlayerSectionContent(
     val navigationTransitionScope = LocalVideoDetailNavigationTransitionScope.current
     val cardMorphEnabled = LocalMiuixVideoCardTransitionState.current.enabled
     val registeredPlugins by PluginManager.pluginsFlow.collectAsStateWithLifecycle()
-    val anime4kPluginInfo = registeredPlugins.firstOrNull { it.plugin.id == BuiltinPluginIds.VIDEO_ENHANCEMENT }
-    val anime4kPlugin = PluginManager.getPlugin(VideoEnhancementPluginApi::class)
-    val anime4kConfig = if (anime4kPlugin == null) {
-        Anime4KConfig()
+    val enhancementPluginInfo = registeredPlugins.firstOrNull { it.plugin.id == BuiltinPluginIds.VIDEO_ENHANCEMENT }
+    val enhancementPlugin = PluginManager.getPlugin(VideoEnhancementPluginApi::class)
+    val enhancementConfig = if (enhancementPlugin == null) {
+        VideoEnhancementConfig()
     } else {
-        anime4kPlugin.configState.collectAsStateWithLifecycle().value
+        enhancementPlugin.configState.collectAsStateWithLifecycle().value
     }
     val videoInputFormat by playerState.videoInputFormat.collectAsStateWithLifecycle()
-    val anime4kRuntime = rememberVideoPlayerAnime4kRuntime(
+    val enhancementRuntime = rememberVideoPlayerEnhancementRuntime(
         context = context,
         bvid = bvid,
         player = playerState.player,
-        anime4kPluginInfo = anime4kPluginInfo,
-        anime4kConfig = anime4kConfig,
+        enhancementPluginInfo = enhancementPluginInfo,
+        enhancementConfig = enhancementConfig,
         videoInputFormat = videoInputFormat,
         isInPipMode = isInPipMode,
         isAudioOnly = isAudioOnly,
         lifecycleState = lifecycleState,
         hostLifecycleStarted = hostLifecycleStarted,
     )
-    val anime4kGlesAvailable = anime4kRuntime.glesAvailable
-    val anime4kPipelineFailedState = anime4kRuntime.pipelineFailedState
-    var anime4kPipelineFailed by anime4kPipelineFailedState
-    val anime4kInputSurfaceState = anime4kRuntime.inputSurfaceState
-    var anime4kInputSurface by anime4kInputSurfaceState
-    val anime4kDisplayedFirstFrameState = anime4kRuntime.displayedFirstFrameState
-    var anime4kDisplayedFirstFrame by anime4kDisplayedFirstFrameState
-    var anime4kSurfaceViewRef by anime4kRuntime.surfaceViewRefState
-    var videoEnhancementSessionOverride by anime4kRuntime.sessionOverrideState
-    val videoEnhancementEnabled = anime4kRuntime.videoEnhancementEnabled
-    val shouldUseAnime4kPipeline = anime4kRuntime.shouldUsePipeline
-    val anime4kBypassReason = anime4kRuntime.bypassReason
-    val latestAnime4kPipelineRequestedState = anime4kRuntime.latestPipelineRequestedState
+    val enhancementGlesAvailable = enhancementRuntime.glesAvailable
+    val enhancementPipelineFailedState = enhancementRuntime.pipelineFailedState
+    var enhancementPipelineFailed by enhancementPipelineFailedState
+    val enhancementInputSurfaceState = enhancementRuntime.inputSurfaceState
+    var enhancementInputSurface by enhancementInputSurfaceState
+    val enhancementDisplayedFirstFrameState = enhancementRuntime.displayedFirstFrameState
+    var enhancementDisplayedFirstFrame by enhancementDisplayedFirstFrameState
+    var enhancementSurfaceViewRef by enhancementRuntime.surfaceViewRefState
+    var videoEnhancementSessionOverride by enhancementRuntime.sessionOverrideState
+    val videoEnhancementEnabled = enhancementRuntime.videoEnhancementEnabled
+    val shouldUseEnhancementPipeline = enhancementRuntime.shouldUsePipeline
+    val enhancementBypassReason = enhancementRuntime.bypassReason
+    val latestEnhancementPipelineRequestedState = enhancementRuntime.latestPipelineRequestedState
     val latestFullscreenForOrientationRestore by rememberUpdatedState(isFullscreen)
-    val latestAnime4kDisplayedFirstFrameState = anime4kRuntime.latestDisplayedFirstFrameState
-    val videoOutputRouter = anime4kRuntime.videoOutputRouter
+    val latestEnhancementDisplayedFirstFrameState = enhancementRuntime.latestDisplayedFirstFrameState
+    val videoOutputRouter = enhancementRuntime.videoOutputRouter
     val configuration = LocalConfiguration.current
     val uiLayoutWidthDp = remember(configuration.screenWidthDp, viewportWidthDpOverride) {
         (viewportWidthDpOverride ?: configuration.screenWidthDp).coerceAtLeast(1)
@@ -1272,21 +1273,21 @@ private fun VideoPlayerSectionContent(
             retainBoundSurfaceForReturn = retainBoundSurfaceForReturn,
         )
     }
-    val anime4kSurfaceReady = shouldUseAnime4kPipeline && anime4kInputSurface != null
-    val anime4kFrameVisible = anime4kSurfaceReady && anime4kDisplayedFirstFrame
-    val shouldBindDirectPlayerView = shouldBindInlinePlayerView && !anime4kSurfaceReady
+    val enhancementSurfaceReady = shouldUseEnhancementPipeline && enhancementInputSurface != null
+    val enhancementFrameVisible = enhancementSurfaceReady && enhancementDisplayedFirstFrame
+    val shouldBindDirectPlayerView = shouldBindInlinePlayerView && !enhancementSurfaceReady
     VideoPlayerOutputBindingEffects(
         player = playerState.player,
         bvid = bvid,
         videoOutputRouter = videoOutputRouter,
         playerViewRef = playerViewRef,
-        anime4kSurfaceViewRef = anime4kSurfaceViewRef,
-        anime4kInputSurfaceState = anime4kInputSurfaceState,
-        anime4kDisplayedFirstFrameState = anime4kDisplayedFirstFrameState,
-        anime4kPipelineFailedState = anime4kPipelineFailedState,
-        anime4kSurfaceReady = anime4kSurfaceReady,
+        enhancementSurfaceViewRef = enhancementSurfaceViewRef,
+        enhancementInputSurfaceState = enhancementInputSurfaceState,
+        enhancementDisplayedFirstFrameState = enhancementDisplayedFirstFrameState,
+        enhancementPipelineFailedState = enhancementPipelineFailedState,
+        enhancementSurfaceReady = enhancementSurfaceReady,
         shouldBindInlinePlayerView = shouldBindInlinePlayerView,
-        shouldUseAnime4kPipeline = shouldUseAnime4kPipeline,
+        shouldUseEnhancementPipeline = shouldUseEnhancementPipeline,
     )
 
     // 进度手势相关状态
@@ -1736,7 +1737,7 @@ private fun VideoPlayerSectionContent(
         fullscreen = isFullscreen,
         portraitFullscreen = isPortraitFullscreen,
         hdr = navigationHdrSurfaceRequired,
-        anime4k = shouldUseAnime4kPipeline,
+        enhancement = shouldUseEnhancementPipeline,
         audioOnly = isAudioOnly,
         pip = isInPipMode,
         detailInline = !isFullscreen && !isPortraitFullscreen,
@@ -1915,8 +1916,8 @@ private fun VideoPlayerSectionContent(
             videoInputFormat = videoInputFormat,
             forceCoverDuringReturnAnimation = forceCoverDuringReturnAnimation,
             persistedRenderedFirstFrame = persistedRenderedFirstFrame,
-            shouldUseAnime4kPipeline = shouldUseAnime4kPipeline,
-            anime4kFrameVisible = anime4kFrameVisible,
+            shouldUseEnhancementPipeline = shouldUseEnhancementPipeline,
+            enhancementFrameVisible = enhancementFrameVisible,
             keepCoverForManualStart = manualStartState.keepCoverForManualStart,
             preserveCurrentFrameOnFullscreenChange = preserveCurrentFrameOnFullscreenChange,
             pageBackdropCapture = pageBackdropCapture,
@@ -1932,7 +1933,6 @@ private fun VideoPlayerSectionContent(
             effectiveFlippedHorizontal = effectiveFlippedHorizontal,
             effectiveFlippedVertical = effectiveFlippedVertical,
             liveBackPreview = liveBackPreview,
-            isFullscreen = isFullscreen,
             hasUsedLiveBackPreviewTexture = hasUsedLiveBackPreviewTexture,
             useTextureSurfaceForNavigation = useTextureSurfaceForNavigation,
             sharedSurfaceVisible = sharedSurfaceVisible,
@@ -1949,8 +1949,8 @@ private fun VideoPlayerSectionContent(
             actions = actions,
             danmakuManager = danmakuManager,
             danmakuRuntime = danmakuRuntime,
-            anime4kRuntime = anime4kRuntime,
-            anime4kConfig = anime4kConfig,
+            enhancementRuntime = enhancementRuntime,
+            enhancementConfig = enhancementConfig,
             manualStartState = manualStartState,
             revealState = revealState,
             sharedElementResult = sharedElementResult,
@@ -1978,8 +1978,8 @@ private fun VideoPlayerSectionContent(
             playerViewState = playerViewState,
             measuredPlayerViewportSize = measuredPlayerViewportSize,
             keepVideoPlaybackAwakeState = keepVideoPlaybackAwakeState,
-            anime4kFrameVisible = anime4kFrameVisible,
-            anime4kSurfaceReady = anime4kSurfaceReady,
+            enhancementFrameVisible = enhancementFrameVisible,
+            enhancementSurfaceReady = enhancementSurfaceReady,
             persistedRenderedFirstFrame = persistedRenderedFirstFrame,
             scaleProvider = { scale },
             panXProvider = { panX },
@@ -2159,7 +2159,9 @@ private fun VideoPlayerSectionContent(
             onCopyPlaybackReport = onCopyPlaybackReport,
         )
 
-        if (uiState is VideoPlaybackUiState.Success && !isInPipMode) {
+        if (uiState is VideoPlaybackUiState.Success && !isInPipMode) CompositionLocalProvider(
+            LocalEnhancementSurface provides enhancementSurfaceViewRef,
+        ) {
             VideoPlayerSectionSuccessOverlay(
                 state = state,
                 actions = actions,
@@ -2215,13 +2217,13 @@ private fun VideoPlayerSectionContent(
                     sharedSeekSessionState = sharedSeekSessionState,
                     commitExplicitSeek = ::commitExplicitSeek,
                     videoEnhancementEnabled = videoEnhancementEnabled,
-                    anime4kGlesAvailable = anime4kGlesAvailable,
-                    anime4kBypassReason = anime4kBypassReason,
-                    anime4kConfig = anime4kConfig,
-                    anime4kPluginInfo = anime4kPluginInfo,
-                    anime4kPlugin = anime4kPlugin,
-                    onAnime4kToggle = { enabled ->
-                        anime4kPipelineFailed = false
+                    enhancementGlesAvailable = enhancementGlesAvailable,
+                    enhancementBypassReason = enhancementBypassReason,
+                    enhancementConfig = enhancementConfig,
+                    enhancementPluginInfo = enhancementPluginInfo,
+                    enhancementPlugin = enhancementPlugin,
+                    onEnhancementToggle = { enabled ->
+                        enhancementPipelineFailed = false
                         videoEnhancementSessionOverride = enabled
                     },
                     showEndDrawer = showEndDrawer,
@@ -2596,8 +2598,8 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
     actions: VideoPlayerSectionActions,
     danmakuManager: com.android.purebilibili.feature.video.danmaku.DanmakuManager,
     danmakuRuntime: VideoPlayerDanmakuRuntime,
-    anime4kRuntime: VideoPlayerAnime4kRuntime,
-    anime4kConfig: Anime4KConfig,
+    enhancementRuntime: VideoPlayerEnhancementRuntime,
+    enhancementConfig: VideoEnhancementConfig,
     manualStartState: VideoPlayerManualStartState,
     revealState: VideoPlayerRevealAndSurfaceState,
     sharedElementResult: VideoPlayerRootSharedElementResult,
@@ -2625,8 +2627,8 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
     playerViewState: MutableState<PlayerView?>,
     measuredPlayerViewportSize: MutableState<IntSize>,
     keepVideoPlaybackAwakeState: State<Boolean>,
-    anime4kFrameVisible: Boolean,
-    anime4kSurfaceReady: Boolean,
+    enhancementFrameVisible: Boolean,
+    enhancementSurfaceReady: Boolean,
     persistedRenderedFirstFrame: Boolean,
     scaleProvider: () -> Float,
     panXProvider: () -> Float,
@@ -2657,7 +2659,7 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
     val isFullscreen = state.isFullscreen
     val isPortraitFullscreen = state.isPortraitFullscreen
     val isInPipMode = state.isInPipMode
-    val videoOutputRouter = anime4kRuntime.videoOutputRouter
+    val videoOutputRouter = enhancementRuntime.videoOutputRouter
     val landscapeFullscreenViewport = rememberLandscapeFullscreenViewport(
         enabled = isFullscreen && !isPortraitFullscreen && !isInPipMode,
     )
@@ -2667,9 +2669,9 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
         playerState = playerState,
         playerViewState = playerViewState,
         videoOutputRouter = videoOutputRouter,
-        anime4kInputSurfaceState = anime4kRuntime.inputSurfaceState,
+        enhancementInputSurfaceState = enhancementRuntime.inputSurfaceState,
         shouldBindInlinePlayerView = shouldBindInlinePlayerView,
-        shouldUseAnime4kPipeline = anime4kRuntime.shouldUsePipeline,
+        shouldUseEnhancementPipeline = enhancementRuntime.shouldUsePipeline,
         isFullscreen = isFullscreen,
         isInPipMode = isInPipMode,
         isPortraitFullscreen = isPortraitFullscreen,
@@ -2729,7 +2731,7 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
             hasCurrentOutputFrameState = revealState.hasCurrentOutputFrameState,
             outputHandoffFrame = revealState.outputHandoffFrameState.value,
             outputHandoffFrameState = revealState.outputHandoffFrameState,
-            shouldUseAnime4kPipeline = anime4kRuntime.shouldUsePipeline,
+            shouldUseEnhancementPipeline = enhancementRuntime.shouldUsePipeline,
             shouldBindDirectPlayerView = shouldBindDirectPlayerView,
             shouldBindInlinePlayerView = shouldBindInlinePlayerView,
             forceCoverDuringReturnAnimation = forceCoverDuringReturnAnimation,
@@ -2752,29 +2754,30 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
             measuredPlayerViewportSize = measuredPlayerViewportSize,
             landscapeFullscreenViewport = landscapeFullscreenViewport,
             keepVideoPlaybackAwakeState = keepVideoPlaybackAwakeState,
-            anime4kFrameVisible = anime4kFrameVisible,
+            enhancementFrameVisible = enhancementFrameVisible,
             keepCoverForManualStart = manualStartState.keepCoverForManualStart,
             scaleProvider = scaleProvider,
             panXProvider = panXProvider,
             panYProvider = panYProvider,
-            anime4kConfig = anime4kConfig,
-            currentAnime4kSurfaceViewRef = { anime4kRuntime.surfaceViewRefState.value },
-            onAnime4kSurfaceViewRefChange = { anime4kRuntime.surfaceViewRefState.value = it },
-            onAnime4kInputSurfaceChanged = { surface ->
-                anime4kRuntime.inputSurfaceState.value = surface
-                if (surface == null) anime4kRuntime.displayedFirstFrameState.value = false
+            enhancementConfig = enhancementConfig,
+            hdrOutput = enhancementRuntime.itmHdrRequested,
+            currentEnhancementSurfaceViewRef = { enhancementRuntime.surfaceViewRefState.value },
+            onEnhancementSurfaceViewRefChange = { enhancementRuntime.surfaceViewRefState.value = it },
+            onEnhancementInputSurfaceChanged = { surface ->
+                enhancementRuntime.inputSurfaceState.value = surface
+                if (surface == null) enhancementRuntime.displayedFirstFrameState.value = false
             },
-            onAnime4kFirstFrameRendered = { anime4kRuntime.displayedFirstFrameState.value = true },
-            onAnime4kPipelineFailed = {
-                anime4kRuntime.pipelineFailedState.value = true
-                anime4kRuntime.inputSurfaceState.value = null
+            onEnhancementFirstFrameRendered = { enhancementRuntime.displayedFirstFrameState.value = true },
+            onEnhancementPipelineFailed = {
+                enhancementRuntime.pipelineFailedState.value = true
+                enhancementRuntime.inputSurfaceState.value = null
             },
-            onReleaseAnime4kSurfaceView = { surfaceView ->
-                if (anime4kRuntime.surfaceViewRefState.value === surfaceView) {
+            onReleaseEnhancementSurfaceView = { surfaceView ->
+                if (enhancementRuntime.surfaceViewRefState.value === surfaceView) {
                     videoOutputRouter.update(playerViewState.value, null, shouldBindInlinePlayerView, false)
-                    anime4kRuntime.surfaceViewRefState.value = null
-                    anime4kRuntime.inputSurfaceState.value = null
-                    anime4kRuntime.displayedFirstFrameState.value = false
+                    enhancementRuntime.surfaceViewRefState.value = null
+                    enhancementRuntime.inputSurfaceState.value = null
+                    enhancementRuntime.displayedFirstFrameState.value = false
                 }
             },
         ),
@@ -2787,10 +2790,10 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
         player = playerState.player,
         currentPlaybackIdentity = currentPlaybackIdentity,
         playerViewState = playerViewState,
-        anime4kSurfaceReady = anime4kSurfaceReady,
-        anime4kDisplayedFirstFrameState = anime4kRuntime.displayedFirstFrameState,
-        latestAnime4kPipelineRequestedState = anime4kRuntime.latestPipelineRequestedState,
-        latestAnime4kDisplayedFirstFrameState = anime4kRuntime.latestDisplayedFirstFrameState,
+        enhancementSurfaceReady = enhancementSurfaceReady,
+        enhancementDisplayedFirstFrameState = enhancementRuntime.displayedFirstFrameState,
+        latestEnhancementPipelineRequestedState = enhancementRuntime.latestPipelineRequestedState,
+        latestEnhancementDisplayedFirstFrameState = enhancementRuntime.latestDisplayedFirstFrameState,
         hasCurrentOutputFrameState = revealState.hasCurrentOutputFrameState,
         outputHandoffFrameState = revealState.outputHandoffFrameState,
         isFirstFrameRenderedState = revealState.isFirstFrameRenderedState,
@@ -2869,11 +2872,12 @@ private fun BoxScope.VideoPlayerOutputAndCoverStage(
         playerInViewport = playerInViewport,
         forceCoverDuringReturnAnimation = forceCoverDuringReturnAnimation,
         requiresHdrSurface = revealState.requiresHdrSurface,
+        npuHdrOutput = enhancementRuntime.itmHdrRequested,
         controlsVisible = showControlsState,
         observedIsPlaying = observedIsPlaying,
         videoSurfaceView = playerViewState.value?.videoSurfaceView,
         useTextureSurface = revealState.useTextureSurface,
-        shouldUseAnime4kPipeline = anime4kRuntime.shouldUsePipeline,
+        shouldUseEnhancementPipeline = enhancementRuntime.shouldUsePipeline,
         currentAspectRatio = currentAspectRatio,
         videoSizeState = videoSizeState,
         playerContentModifier = playerContentModifier,
@@ -3012,52 +3016,60 @@ private fun BoxScope.VideoPlayerBackAndSnackbarChrome(
 }
 
 @Stable
-private class VideoPlayerAnime4kRuntime(
+private class VideoPlayerEnhancementRuntime(
     val glesAvailable: Boolean,
     val pipelineFailedState: MutableState<Boolean>,
     val inputSurfaceState: MutableState<Surface?>,
     val displayedFirstFrameState: MutableState<Boolean>,
-    val surfaceViewRefState: MutableState<Anime4KGLSurfaceView?>,
+    val surfaceViewRefState: MutableState<VideoEnhancementGLSurfaceView?>,
     val sessionOverrideState: MutableState<Boolean?>,
     val videoEnhancementEnabled: Boolean,
+    val itmHdrRequested: Boolean,
     val shouldUsePipeline: Boolean,
-    val bypassReason: Anime4KBypassReason,
+    val bypassReason: VideoEnhancementBypassReason,
     val latestPipelineRequestedState: State<Boolean>,
     val latestDisplayedFirstFrameState: State<Boolean>,
     val videoOutputRouter: VideoOutputRouter,
 )
 
 @Composable
-private fun rememberVideoPlayerAnime4kRuntime(
+private fun rememberVideoPlayerEnhancementRuntime(
     context: Context,
     bvid: String,
     player: Player,
-    anime4kPluginInfo: com.android.purebilibili.core.plugin.PluginInfo?,
-    anime4kConfig: com.android.purebilibili.plugin.sdk.Anime4KConfig,
+    enhancementPluginInfo: com.android.purebilibili.core.plugin.PluginInfo?,
+    enhancementConfig: com.android.purebilibili.plugin.sdk.VideoEnhancementConfig,
     videoInputFormat: androidx.media3.common.Format?,
     isInPipMode: Boolean,
     isAudioOnly: Boolean,
     lifecycleState: androidx.lifecycle.Lifecycle.State,
     hostLifecycleStarted: Boolean,
-): VideoPlayerAnime4kRuntime {
-    val glesAvailable = remember(context) { isAnime4KGles3Available(context) }
+): VideoPlayerEnhancementRuntime {
+    val glesAvailable = remember(context) { isVideoEnhancementGles3Available(context) }
     val pipelineFailedState = remember(player) { mutableStateOf(false) }
     var pipelineFailed by pipelineFailedState
     val inputSurfaceState = remember(player) { mutableStateOf<Surface?>(null) }
-    val displayedFirstFrameState = remember(bvid, player) { mutableStateOf(false) }
-    val surfaceViewRefState = remember(player) { mutableStateOf<Anime4KGLSurfaceView?>(null) }
+    val displayedFirstFrameState = remember(player) { mutableStateOf(false) }
+    val surfaceViewRefState = remember(player) { mutableStateOf<VideoEnhancementGLSurfaceView?>(null) }
     val sessionOverrideState = remember(bvid, player) { mutableStateOf<Boolean?>(null) }
     val sessionRequested = sessionOverrideState.value
         ?: resolveInitialVideoEnhancementEnabled(
-            pluginEnabled = anime4kPluginInfo?.enabled == true,
-            config = anime4kConfig,
+            pluginEnabled = enhancementPluginInfo?.enabled == true,
+            config = enhancementConfig,
         )
-    val videoEnhancementEnabled = anime4kPluginInfo?.enabled == true && sessionRequested
-    LaunchedEffect(anime4kConfig.algorithm) {
+    val videoEnhancementEnabled = enhancementPluginInfo?.enabled == true && sessionRequested
+    LaunchedEffect(enhancementConfig.algorithm) {
         pipelineFailed = false
     }
+    val itmHdrAvailable = remember(context) { com.android.purebilibili.feature.enhancement.npu.NpuEnhancementNative.itmAvailable(context) }
+    val itmHdrEnabled by remember(context) { SettingsManager.getItmHdrEnabled(context) }
+        .collectAsStateWithLifecycle(initialValue = false)
+    val itmHdrConfig by remember(context) { SettingsManager.getItmHdrConfig(context) }
+        .collectAsStateWithLifecycle(initialValue = com.android.purebilibili.feature.enhancement.gl.ItmHdrConfig())
+    val itmHdrRequested = itmHdrAvailable && itmHdrEnabled
     val outputDecision = remember(
         videoEnhancementEnabled,
+        itmHdrRequested,
         glesAvailable,
         pipelineFailed,
         videoInputFormat,
@@ -3065,8 +3077,8 @@ private fun rememberVideoPlayerAnime4kRuntime(
         isAudioOnly,
         lifecycleState,
     ) {
-        resolveAnime4KOutputDecision(
-            pluginEnabled = videoEnhancementEnabled,
+        resolveVideoEnhancementOutputDecision(
+            pluginEnabled = videoEnhancementEnabled || itmHdrRequested,
             glAvailable = glesAvailable && !pipelineFailed,
             colorTransfer = videoInputFormat?.colorInfo?.colorTransfer ?: 0,
             sampleMimeType = videoInputFormat?.sampleMimeType,
@@ -3076,6 +3088,15 @@ private fun rememberVideoPlayerAnime4kRuntime(
         )
     }
     val shouldUsePipeline = outputDecision.shouldUsePipeline
+    // 播放前的一次性判定结果，便于对照「设置开了但画面没变」是哪一层挡下的。
+    LaunchedEffect(bvid, shouldUsePipeline, videoEnhancementEnabled, itmHdrRequested, outputDecision.bypassReason, videoInputFormat) {
+        android.util.Log.i(
+            "PlayerEnhance",
+            "pipeline=$shouldUsePipeline plugin=$videoEnhancementEnabled " +
+                "itmHdr=$itmHdrRequested algo=${enhancementConfig.algorithm} " +
+                "bypass=${outputDecision.bypassReason} gl=$glesAvailable failed=$pipelineFailed",
+        )
+    }
     val latestPipelineRequestedState = rememberUpdatedState(shouldUsePipeline)
     val latestDisplayedFirstFrameState = rememberUpdatedState(displayedFirstFrameState.value)
     val videoOutputRouter = remember(player) { VideoOutputRouter(player) }
@@ -3083,6 +3104,30 @@ private fun rememberVideoPlayerAnime4kRuntime(
         onDispose { videoOutputRouter.release() }
     }
     val surfaceViewRef = surfaceViewRefState.value
+    DisposableEffect(surfaceViewRef, player, shouldUsePipeline, bvid, videoEnhancementEnabled, itmHdrRequested) {
+        if (surfaceViewRef == null || !shouldUsePipeline) return@DisposableEffect onDispose {}
+        val listener = object : Player.Listener {
+            fun sync() {
+                surfaceViewRef.updatePlaybackEffects(
+                    videoInputFormat?.frameRate?.takeIf { it > 0f } ?: 0f, player.isPlaying,
+                    player.playbackParameters.speed, videoEnhancementEnabled, itmHdrRequested,
+                )
+            }
+            override fun onIsPlayingChanged(isPlaying: Boolean) = sync()
+            override fun onPlaybackParametersChanged(playbackParameters: androidx.media3.common.PlaybackParameters) = sync()
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int,
+            ) = sync()
+        }
+        player.addListener(listener)
+        listener.sync()
+        onDispose {
+            player.removeListener(listener)
+        }
+    }
+    LaunchedEffect(surfaceViewRef, itmHdrConfig) {
+        surfaceViewRef?.updateItmHdrConfig(itmHdrConfig)
+    }
     LaunchedEffect(hostLifecycleStarted, shouldUsePipeline, surfaceViewRef) {
         val surfaceView = surfaceViewRef ?: return@LaunchedEffect
         if (shouldUsePipeline && hostLifecycleStarted) {
@@ -3091,7 +3136,7 @@ private fun rememberVideoPlayerAnime4kRuntime(
             surfaceView.onPause()
         }
     }
-    return VideoPlayerAnime4kRuntime(
+    return VideoPlayerEnhancementRuntime(
         glesAvailable = glesAvailable,
         pipelineFailedState = pipelineFailedState,
         inputSurfaceState = inputSurfaceState,
@@ -3099,6 +3144,7 @@ private fun rememberVideoPlayerAnime4kRuntime(
         surfaceViewRefState = surfaceViewRefState,
         sessionOverrideState = sessionOverrideState,
         videoEnhancementEnabled = videoEnhancementEnabled,
+        itmHdrRequested = itmHdrRequested,
         shouldUsePipeline = shouldUsePipeline,
         bypassReason = outputDecision.bypassReason,
         latestPipelineRequestedState = latestPipelineRequestedState,
@@ -3291,8 +3337,8 @@ private fun rememberVideoPlayerRevealAndSurfaceState(
     videoInputFormat: androidx.media3.common.Format?,
     forceCoverDuringReturnAnimation: Boolean,
     persistedRenderedFirstFrame: Boolean,
-    shouldUseAnime4kPipeline: Boolean,
-    anime4kFrameVisible: Boolean,
+    shouldUseEnhancementPipeline: Boolean,
+    enhancementFrameVisible: Boolean,
     keepCoverForManualStart: Boolean,
     preserveCurrentFrameOnFullscreenChange: Boolean,
     pageBackdropCapture: PlayerPageBackdropCapture,
@@ -3308,7 +3354,6 @@ private fun rememberVideoPlayerRevealAndSurfaceState(
     effectiveFlippedHorizontal: Boolean,
     effectiveFlippedVertical: Boolean,
     liveBackPreview: Boolean,
-    isFullscreen: Boolean,
     hasUsedLiveBackPreviewTexture: Boolean,
     useTextureSurfaceForNavigation: Boolean,
     sharedSurfaceVisible: Boolean,
@@ -3326,8 +3371,8 @@ private fun rememberVideoPlayerRevealAndSurfaceState(
         player,
         forceCoverDuringReturnAnimation,
         persistedRenderedFirstFrame,
-        shouldUseAnime4kPipeline,
-        anime4kFrameVisible,
+        shouldUseEnhancementPipeline,
+        enhancementFrameVisible,
         keepCoverForManualStart,
         preserveCurrentFrameOnFullscreenChange,
         hasCurrentOutputFrame,
@@ -3336,7 +3381,7 @@ private fun rememberVideoPlayerRevealAndSurfaceState(
             forceCoverDuringReturnAnimation = forceCoverDuringReturnAnimation,
             shouldKeepCoverForManualStart = keepCoverForManualStart,
             hasPersistedRenderedFirstFrame = persistedRenderedFirstFrame &&
-                (!shouldUseAnime4kPipeline || anime4kFrameVisible),
+                (!shouldUseEnhancementPipeline || enhancementFrameVisible),
             preserveCurrentFrameOnFullscreenChange = preserveCurrentFrameOnFullscreenChange,
             hasCurrentOutputFrame = hasCurrentOutputFrame,
         )
@@ -3396,13 +3441,13 @@ private fun rememberVideoPlayerRevealAndSurfaceState(
         retainedGlassTexture = hasUsedPageGlassTexture,
         hdr = requiresHdrSurface,
         // 平板分栏和同窗全屏共用同一纹理输出，避免独立 SurfaceView 留在旧分栏位置。
-        inWindowFullscreenHost = !shouldUseAnime4kPipeline &&
+        inWindowFullscreenHost = !shouldUseEnhancementPipeline &&
             LocalLargeScreenInWindowFullscreenMotion.current != null,
         existingTextureRequest = shouldUseTextureSurfaceForFlip(
             isFlippedHorizontal = effectiveFlippedHorizontal,
             isFlippedVertical = effectiveFlippedVertical,
-            liveBackPreview = liveBackPreview || (!isFullscreen && hasUsedLiveBackPreviewTexture),
-            navigationTransformEnabled = useTextureSurfaceForNavigation && !isFullscreen,
+            liveBackPreview = liveBackPreview || hasUsedLiveBackPreviewTexture,
+            navigationTransformEnabled = useTextureSurfaceForNavigation,
             requiresHdrSurfaceOutput = requiresHdrSurface,
         ),
     )
@@ -3412,7 +3457,7 @@ private fun rememberVideoPlayerRevealAndSurfaceState(
     val effectiveSharedSurfaceVisible = sharedSurfaceVisible || (
         sharedTextureSurfaceVisible &&
             useTextureSurface &&
-            !shouldUseAnime4kPipeline &&
+            !shouldUseEnhancementPipeline &&
             isFirstFrameRenderedState.value
         )
     return VideoPlayerRevealAndSurfaceState(
@@ -4257,11 +4302,13 @@ private fun VideoPlayerDanmakuOverlay(
     playerInViewport: Boolean,
     forceCoverDuringReturnAnimation: Boolean,
     requiresHdrSurface: Boolean,
+    /** NPU HDR 把 SDR 映射成 PQ，窗口同样需要申请 HDR headroom，否则会按 SDR 显示而发灰。 */
+    npuHdrOutput: Boolean,
     controlsVisible: State<Boolean>,
     observedIsPlaying: Boolean,
     videoSurfaceView: View?,
     useTextureSurface: Boolean,
-    shouldUseAnime4kPipeline: Boolean,
+    shouldUseEnhancementPipeline: Boolean,
     currentAspectRatio: VideoAspectRatio,
     videoSizeState: Pair<Int, Int>,
     playerContentModifier: Modifier,
@@ -4284,7 +4331,7 @@ private fun VideoPlayerDanmakuOverlay(
             hostLifecycleStarted = hostLifecycleStarted,
         )
     val hdrPresentation = rememberVideoHdrPresentationEffect(
-        requiresHdrSurface = requiresHdrSurface,
+        requiresHdrSurface = requiresHdrSurface || npuHdrOutput,
         controlsVisible = controlsVisible,
         shouldShowDanmakuLayer = shouldShowDanmakuLayer,
     )
@@ -4317,7 +4364,7 @@ private fun VideoPlayerDanmakuOverlay(
             observedIsPlaying = observedIsPlaying,
             videoSurfaceView = videoSurfaceView,
             useTextureVideoSurface = useTextureSurface,
-            anime4kActive = shouldUseAnime4kPipeline,
+            enhancementActive = shouldUseEnhancementPipeline,
             currentAspectRatio = currentAspectRatio,
             videoSizeState = videoSizeState,
             playerContentModifier = playerContentModifier,
@@ -5480,42 +5527,42 @@ private fun VideoPlayerOutputBindingEffects(
     bvid: String,
     videoOutputRouter: VideoOutputRouter,
     playerViewRef: PlayerView?,
-    anime4kSurfaceViewRef: Anime4KGLSurfaceView?,
-    anime4kInputSurfaceState: MutableState<Surface?>,
-    anime4kDisplayedFirstFrameState: State<Boolean>,
-    anime4kPipelineFailedState: MutableState<Boolean>,
-    anime4kSurfaceReady: Boolean,
+    enhancementSurfaceViewRef: VideoEnhancementGLSurfaceView?,
+    enhancementInputSurfaceState: MutableState<Surface?>,
+    enhancementDisplayedFirstFrameState: State<Boolean>,
+    enhancementPipelineFailedState: MutableState<Boolean>,
+    enhancementSurfaceReady: Boolean,
     shouldBindInlinePlayerView: Boolean,
-    shouldUseAnime4kPipeline: Boolean,
+    shouldUseEnhancementPipeline: Boolean,
 ) {
-    var anime4kInputSurface by anime4kInputSurfaceState
-    val anime4kDisplayedFirstFrame by anime4kDisplayedFirstFrameState
-    var anime4kPipelineFailed by anime4kPipelineFailedState
+    var enhancementInputSurface by enhancementInputSurfaceState
+    val enhancementDisplayedFirstFrame by enhancementDisplayedFirstFrameState
+    var enhancementPipelineFailed by enhancementPipelineFailedState
     com.android.purebilibili.core.ui.performance.VideoSurfaceFrameRateEffect(
         player = player,
-        surfaceView = anime4kSurfaceViewRef,
-        active = anime4kSurfaceReady && shouldBindInlinePlayerView,
+        surfaceView = enhancementSurfaceViewRef,
+        active = enhancementSurfaceReady && shouldBindInlinePlayerView,
     )
     // In-page collection switches replace the player/router while reusing the same PlayerView.
     // Key the effect by the router so the new player always receives the existing video surface.
     LaunchedEffect(
         videoOutputRouter,
         playerViewRef,
-        anime4kInputSurface,
+        enhancementInputSurface,
         shouldBindInlinePlayerView,
-        shouldUseAnime4kPipeline
+        shouldUseEnhancementPipeline
     ) {
         videoOutputRouter.update(
             playerView = playerViewRef,
-            inputSurface = anime4kInputSurface,
+            inputSurface = enhancementInputSurface,
             shouldBindDirectPlayerView = shouldBindInlinePlayerView,
-            shouldUseAnime4K = shouldUseAnime4kPipeline
+            shouldUseEnhancement = shouldUseEnhancementPipeline
         )
     }
-    LaunchedEffect(player, anime4kSurfaceReady, shouldUseAnime4kPipeline) {
-        if (!anime4kSurfaceReady || !shouldUseAnime4kPipeline) return@LaunchedEffect
+    LaunchedEffect(player, enhancementSurfaceReady, shouldUseEnhancementPipeline) {
+        if (!enhancementSurfaceReady || !shouldUseEnhancementPipeline) return@LaunchedEffect
         var playbackIntentStartedAtMs: Long? = null
-        while (isActive && shouldUseAnime4kPipeline && !anime4kDisplayedFirstFrame) {
+        while (isActive && shouldUseEnhancementPipeline && !enhancementDisplayedFirstFrame) {
             delay(120L)
             val hasPlaybackIntent = player.playWhenReady && player.mediaItemCount > 0
             if (!hasPlaybackIntent) {
@@ -5528,10 +5575,10 @@ private fun VideoPlayerOutputBindingEffects(
             }
             val elapsedMs = nowMs - startedAtMs
             if (
-                shouldFallbackAnime4KBeforeFirstFrame(
-                    pipelineRequested = shouldUseAnime4kPipeline,
-                    inputSurfaceReady = anime4kInputSurface != null,
-                    displayedFirstFrame = anime4kDisplayedFirstFrame,
+                shouldFallbackEnhancementBeforeFirstFrame(
+                    pipelineRequested = shouldUseEnhancementPipeline,
+                    inputSurfaceReady = enhancementInputSurface != null,
+                    displayedFirstFrame = enhancementDisplayedFirstFrame,
                     playWhenReady = player.playWhenReady,
                     mediaItemCount = player.mediaItemCount,
                     elapsedMs = elapsedMs,
@@ -5539,11 +5586,11 @@ private fun VideoPlayerOutputBindingEffects(
             ) {
                 Logger.w(
                     "VideoPlayerSection",
-                    "Anime4K first frame timed out after ${ANIME4K_FIRST_FRAME_FALLBACK_TIMEOUT_MS}ms; " +
+                    "Enhancement first frame timed out after ${ENHANCEMENT_FIRST_FRAME_FALLBACK_TIMEOUT_MS}ms; " +
                         "falling back to direct PlayerView output for bvid=$bvid"
                 )
-                anime4kPipelineFailed = true
-                anime4kInputSurface = null
+                enhancementPipelineFailed = true
+                enhancementInputSurface = null
                 break
             }
         }
@@ -5555,10 +5602,10 @@ private fun VideoPlayerOutputFrameEffects(
     player: Player,
     currentPlaybackIdentity: String,
     playerViewState: State<PlayerView?>,
-    anime4kSurfaceReady: Boolean,
-    anime4kDisplayedFirstFrameState: State<Boolean>,
-    latestAnime4kPipelineRequestedState: State<Boolean>,
-    latestAnime4kDisplayedFirstFrameState: State<Boolean>,
+    enhancementSurfaceReady: Boolean,
+    enhancementDisplayedFirstFrameState: State<Boolean>,
+    latestEnhancementPipelineRequestedState: State<Boolean>,
+    latestEnhancementDisplayedFirstFrameState: State<Boolean>,
     hasCurrentOutputFrameState: MutableState<Boolean>,
     outputHandoffFrameState: MutableState<ImageBitmap?>,
     isFirstFrameRenderedState: MutableState<Boolean>,
@@ -5568,10 +5615,10 @@ private fun VideoPlayerOutputFrameEffects(
     coverBootstrapState: VideoPlayerCoverBootstrapState,
     persistedRenderedFirstFrame: Boolean,
 ) {
-    val anime4kDisplayedFirstFrame by anime4kDisplayedFirstFrameState
+    val enhancementDisplayedFirstFrame by enhancementDisplayedFirstFrameState
     val playerViewRef by playerViewState
-    val latestAnime4kPipelineRequested by latestAnime4kPipelineRequestedState
-    val latestAnime4kDisplayedFirstFrame by latestAnime4kDisplayedFirstFrameState
+    val latestEnhancementPipelineRequested by latestEnhancementPipelineRequestedState
+    val latestEnhancementDisplayedFirstFrame by latestEnhancementDisplayedFirstFrameState
     var hasCurrentOutputFrame by hasCurrentOutputFrameState
     var outputHandoffFrame by outputHandoffFrameState
     var isFirstFrameRendered by isFirstFrameRenderedState
@@ -5579,17 +5626,10 @@ private fun VideoPlayerOutputFrameEffects(
     var hasRenderedFirstFrameSinceForegroundRecovery by hasRenderedFirstFrameSinceForegroundRecoveryState
     val foregroundRecoveryStartedAtMs by foregroundRecoveryStartedAtMsState
 
-    LaunchedEffect(anime4kSurfaceReady, anime4kDisplayedFirstFrame) {
-        if (anime4kSurfaceReady && anime4kDisplayedFirstFrame) {
-            hasCurrentOutputFrame = true
-            isFirstFrameRendered = true
-        }
-    }
-
     DisposableEffect(player, currentPlaybackIdentity) {
         val listener = object : Player.Listener {
             override fun onRenderedFirstFrame() {
-                if (!latestAnime4kPipelineRequested || latestAnime4kDisplayedFirstFrame) {
+                if (!latestEnhancementPipelineRequested || latestEnhancementDisplayedFirstFrame) {
                     // 已解绑的输出或后台事件不能提前撤掉当前宿主的交接帧。
                     hasCurrentOutputFrame = playerViewRef?.isAttachedToWindow == true
                     isFirstFrameRendered = true
@@ -5623,13 +5663,19 @@ private fun VideoPlayerOutputFrameEffects(
     // A persisted render event recovers callbacks missed while this section was absent.
     // Reset and bootstrap share one effect so they cannot overwrite each other. In
     // particular, fullscreen frame preservation must survive an empty debug marker.
+    // 增强管线已出画时也必须算首帧：原生只会回调一次 onFirstFrameRendered，
+    // 身份切换或 persistedRenderedFirstFrame 为 false 时绝不能把已出画的状态覆写回去。
     LaunchedEffect(
         currentPlaybackIdentity,
         player,
         coverBootstrapState,
         persistedRenderedFirstFrame,
+        enhancementSurfaceReady,
+        enhancementDisplayedFirstFrame,
     ) {
-        if (coverBootstrapState.isFirstFrameRendered) {
+        val enhancementReady = enhancementSurfaceReady && enhancementDisplayedFirstFrame
+        if (enhancementReady) hasCurrentOutputFrame = true
+        if (coverBootstrapState.isFirstFrameRendered || enhancementReady) {
             isFirstFrameRendered = true
         } else if (!persistedRenderedFirstFrame) {
             isFirstFrameRendered = false
@@ -5680,7 +5726,7 @@ internal fun VideoPlayerNativeOutput(
     effectiveSharedSurfaceVisible: Boolean,
     miniPlayerPreviewCoversVideo: Boolean,
     handingOffToMiniPlayer: Boolean,
-    anime4kFrameVisible: Boolean,
+    enhancementFrameVisible: Boolean,
     keepCoverForManualStart: Boolean,
     modifier: Modifier,
 ) {
@@ -5728,7 +5774,7 @@ internal fun VideoPlayerNativeOutput(
             // Keep the decoder output attached so cancelling the gesture reveals a live frame.
             playerView.alpha = if (effectiveSharedSurfaceVisible) 1f else 0f
             playerView.videoSurfaceView?.alpha = if (miniPlayerPreviewCoversVideo || !effectiveSharedSurfaceVisible) 0f else 1f
-            playerView.visibility = if (effectiveSharedSurfaceVisible && !handingOffToMiniPlayer && !anime4kFrameVisible && shouldShowInlinePlayerView(
+            playerView.visibility = if (effectiveSharedSurfaceVisible && !handingOffToMiniPlayer && !enhancementFrameVisible && shouldShowInlinePlayerView(
                     isPortraitFullscreen = isPortraitFullscreen,
                     forceCoverDuringReturnAnimation = forceCoverDuringReturnAnimation,
                     shouldKeepCoverForManualStart = keepCoverForManualStart
@@ -5739,12 +5785,11 @@ internal fun VideoPlayerNativeOutput(
                 View.INVISIBLE
             }
         },
-        // 移动到横屏/内联宿主时保留同一 PlayerView 与播放绑定。
-        // SDR 在重挂载前保留限尺寸的交接帧，直到实际出画后的绘制边界再撤掉。
-        // 不清空播放绑定；HDR 不进行纹理截图或输出面降级。
+        // 仅暂停且跨宿主迁移的 SDR 画面需要静态交接。播放中不得同步读回纹理。
         onReset = { view ->
             cancelPlayerViewViewportRefresh(view)
             measuredPlayerViewportSize.value = IntSize.Zero
+            if (playerState.player.playWhenReady) return@AndroidView
             val texture = view.videoSurfaceView as? TextureView
             if (hasCurrentOutputFrame && texture?.isAvailable == true &&
                 texture.width > 0 && texture.height > 0

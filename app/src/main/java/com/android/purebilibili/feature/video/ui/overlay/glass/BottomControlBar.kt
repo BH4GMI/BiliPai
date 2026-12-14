@@ -108,11 +108,7 @@ import com.android.purebilibili.feature.video.subtitle.SubtitleTrackOption
 import com.android.purebilibili.feature.video.subtitle.resolveSubtitleDisplayOptions
 import com.android.purebilibili.feature.video.playback.policy.resolveDisplayedPlaybackTransitionPosition
 import com.android.purebilibili.core.store.PlayerProgressPlacement
-import com.android.purebilibili.plugin.sdk.Anime4KPreset
-import com.android.purebilibili.plugin.sdk.DEFAULT_FSR_SHARPNESS
-import com.android.purebilibili.feature.anime4k.FSR_SHARPNESS_SLIDER_STEPS
 import com.android.purebilibili.plugin.sdk.VideoEnhancementAlgorithm
-import com.android.purebilibili.feature.anime4k.resolveAnime4KPresetLabel
 import kotlin.math.roundToInt
 import com.android.purebilibili.core.ui.AppShapes
 import com.android.purebilibili.core.ui.ContainerLevel
@@ -328,7 +324,7 @@ internal fun shouldShowMoreActionsButtonInControlBar(
     showPlaybackOrderLabel: Boolean,
     showAudioQualityButton: Boolean,
     showPortraitSwitchButton: Boolean,
-    showAnime4KToggle: Boolean = false
+    showEnhancementToggle: Boolean = false
 ): Boolean {
     return isFullscreen && (
         showEpisodeInMoreActions ||
@@ -336,7 +332,7 @@ internal fun shouldShowMoreActionsButtonInControlBar(
             showPlaybackOrderLabel ||
             showAudioQualityButton ||
             showPortraitSwitchButton ||
-            showAnime4KToggle
+            showEnhancementToggle
         )
 }
 
@@ -458,15 +454,11 @@ fun BottomControlBar(
     isLoggedIn: Boolean = true,
     subtitleControlState: SubtitleControlUiState = SubtitleControlUiState(),
     subtitleControlCallbacks: SubtitleControlCallbacks = SubtitleControlCallbacks(),
-    anime4kEnabled: Boolean = false,
-    anime4kAvailable: Boolean = false,
-    videoEnhancementAlgorithm: VideoEnhancementAlgorithm = VideoEnhancementAlgorithm.ANIME4K,
-    anime4kPreset: Anime4KPreset = Anime4KPreset.FAST,
-    fsrSharpness: Float = DEFAULT_FSR_SHARPNESS,
-    onAnime4kToggle: (Boolean) -> Unit = {},
+    enhancementEnabled: Boolean = false,
+    enhancementAvailable: Boolean = false,
+    videoEnhancementAlgorithm: VideoEnhancementAlgorithm = VideoEnhancementAlgorithm.CUNNY_2X8,
+    onEnhancementToggle: (Boolean) -> Unit = {},
     onVideoEnhancementAlgorithmChange: (VideoEnhancementAlgorithm) -> Unit = {},
-    onAnime4kPresetChange: (Anime4KPreset) -> Unit = {},
-    onFsrSharpnessChange: (Float) -> Unit = {},
 
     // Quality
     currentAudioQualityLabel: String = stringResource(R.string.w9v_audio_quality_short),
@@ -718,7 +710,7 @@ fun BottomControlBar(
         showNextEpisodeButton,
         showPlaybackOrderLabel,
         showPortraitSwitchButton,
-        anime4kAvailable
+        enhancementAvailable
     ) {
         shouldShowMoreActionsButtonInControlBar(
             isFullscreen = isFullscreen,
@@ -727,7 +719,7 @@ fun BottomControlBar(
             showPlaybackOrderLabel = showPlaybackOrderLabel,
             showAudioQualityButton = isFullscreen,
             showPortraitSwitchButton = showPortraitSwitchButton,
-            showAnime4KToggle = anime4kAvailable
+            showEnhancementToggle = enhancementAvailable
         )
     }
     val shouldConsumeFloatingPanelBackground = remember(showSubtitlePanel, showMoreActionsPanel) {
@@ -1281,10 +1273,10 @@ fun BottomControlBar(
                                     onClick = openAudioMenu,
                                     modifier = Modifier.appGlassMenuSource(audioSource, onOpen = openAudioMenu),
                                 )
-                                if (anime4kAvailable) {
+                                if (enhancementAvailable) {
                                     LandscapeDockTextAction(
                                         text = stringResource(R.string.w9v_entry_enhancement),
-                                        selected = anime4kEnabled,
+                                        selected = enhancementEnabled,
                                         fontSp = layoutPolicy.actionTextFontSp,
                                         onClick = {
                                             showSubtitlePanel = false
@@ -1391,8 +1383,8 @@ fun BottomControlBar(
                                                     onAudioQualityClick()
                                                 }
                                             ) else null,
-                                            if (anime4kAvailable && !showDirectTools) {
-                                                AppWindowAction(label = stringResource(R.string.w9v_entry_enhancement), selected = anime4kEnabled, onClick = {
+                                            if (enhancementAvailable && !showDirectTools) {
+                                                AppWindowAction(label = stringResource(R.string.w9v_entry_enhancement), selected = enhancementEnabled, onClick = {
                                                         showMoreActionsPanel = false
                                                         showVideoEnhancementPanel = true
                                                     })
@@ -1855,8 +1847,8 @@ fun BottomControlBar(
                                                         onAudioQualityClick()
                                                     }
                                                 ) else null,
-                                                if (anime4kAvailable && !showDirectTools) {
-                                                    AppWindowAction(label = stringResource(R.string.w9v_entry_enhancement), selected = anime4kEnabled, onClick = {
+                                                if (enhancementAvailable && !showDirectTools) {
+                                                    AppWindowAction(label = stringResource(R.string.w9v_entry_enhancement), selected = enhancementEnabled, onClick = {
                                                             showMoreActionsPanel = false
                                                             showVideoEnhancementPanel = true
                                                         })
@@ -2069,7 +2061,7 @@ fun BottomControlBar(
         }
     }
 
-    if (showVideoEnhancementPanel && anime4kAvailable) {
+    if (showVideoEnhancementPanel && enhancementAvailable) {
         FloatingControlPanelDialog(
             onDismissRequest = { showVideoEnhancementPanel = false },
             panelModifier = Modifier
@@ -2079,16 +2071,12 @@ fun BottomControlBar(
                 )
         ) {
             VideoEnhancementSettingsPanel(
-                enabled = anime4kEnabled,
+                enabled = enhancementEnabled,
                 algorithm = videoEnhancementAlgorithm,
-                preset = anime4kPreset,
-                fsrSharpness = fsrSharpness,
                 minWidthDp = maxOf(220, floatingPanelMinWidthDp),
                 maxHeightDp = videoEnhancementPanelMaxHeightDp,
-                onCheckedChange = onAnime4kToggle,
-                onAlgorithmChange = onVideoEnhancementAlgorithmChange,
-                onPresetChange = onAnime4kPresetChange,
-                onFsrSharpnessChange = onFsrSharpnessChange
+                onCheckedChange = onEnhancementToggle,
+                onAlgorithmChange = onVideoEnhancementAlgorithmChange
             )
         }
     }
@@ -2358,14 +2346,10 @@ private fun MoreActionTextButton(
 private fun VideoEnhancementSettingsPanel(
     enabled: Boolean,
     algorithm: VideoEnhancementAlgorithm,
-    preset: Anime4KPreset,
-    fsrSharpness: Float,
     minWidthDp: Int,
     maxHeightDp: Int,
     onCheckedChange: (Boolean) -> Unit,
-    onAlgorithmChange: (VideoEnhancementAlgorithm) -> Unit,
-    onPresetChange: (Anime4KPreset) -> Unit,
-    onFsrSharpnessChange: (Float) -> Unit
+    onAlgorithmChange: (VideoEnhancementAlgorithm) -> Unit
 ) {
     AppSurface(
         color = Color.Black.copy(alpha = 0.82f),
@@ -2424,67 +2408,14 @@ private fun VideoEnhancementSettingsPanel(
                 VideoEnhancementAlgorithm.entries.forEach { option ->
                     VideoEnhancementChoice(
                         label = when (option) {
-                            VideoEnhancementAlgorithm.ANIME4K -> stringResource(R.string.w9v_anime4k_multiline)
-                            VideoEnhancementAlgorithm.FSR_1_0 -> stringResource(R.string.w9v_fsr_multiline)
+                            VideoEnhancementAlgorithm.CUNNY_2X8 -> stringResource(R.string.cunny_label)
+                            VideoEnhancementAlgorithm.RAVU_ZOOM_R2 -> stringResource(R.string.ravu_label)
                         },
                         selected = algorithm == option,
                         modifier = Modifier.weight(1f),
                         onClick = { onAlgorithmChange(option) }
                     )
                 }
-            }
-
-            if (algorithm == VideoEnhancementAlgorithm.ANIME4K) {
-                AppHorizontalDivider(color = Color.White.copy(alpha = 0.10f))
-                AppText(
-                    text = stringResource(R.string.w9v_anime4k_model),
-                    color = Color.White.copy(alpha = 0.72f),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    listOf(Anime4KPreset.FAST, Anime4KPreset.QUALITY).forEach { option ->
-                        VideoEnhancementChoice(
-                            label = resolveAnime4KPresetLabel(option),
-                            selected = preset == option,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onPresetChange(option) }
-                        )
-                    }
-                }
-            } else {
-                AppHorizontalDivider(color = Color.White.copy(alpha = 0.10f))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AppText(
-                        text = stringResource(R.string.w9v_fsr_sharpening),
-                        color = Color.White.copy(alpha = 0.72f),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                    AppText(
-                        text = "${(fsrSharpness.coerceIn(0f, 1f) * 100).roundToInt()}%",
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-                AppSlider(
-                    value = fsrSharpness.coerceIn(0f, 1f),
-                    onValueChange = onFsrSharpnessChange,
-                    valueRange = 0f..1f,
-                    steps = FSR_SHARPNESS_SLIDER_STEPS,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
 
             AppText(

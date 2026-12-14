@@ -5311,7 +5311,66 @@ private val KEY_APP_FONT_WEIGHT = intPreferencesKey("app_font_weight")
         }
     }
     
-    // --- 🚀 自动最高画质 (开启后忽略上方设置，始终选择最高可用画质) ---
+    internal val KEY_ITM_HDR_ENABLED = booleanPreferencesKey("itm_hdr_enabled")
+    internal val KEY_ITM_HDR_RESOLUTION_MODE = stringPreferencesKey("itm_hdr_resolution_mode")
+    internal val KEY_ITM_HDR_STRENGTH = floatPreferencesKey("itm_hdr_strength")
+    internal val KEY_ITM_HDR_LOCAL_STRENGTH = floatPreferencesKey("itm_hdr_local_strength")
+    internal val KEY_ITM_HDR_SATURATION = floatPreferencesKey("itm_hdr_saturation")
+    internal val KEY_ITM_HDR_HIGHLIGHT_BOOST = floatPreferencesKey("itm_hdr_highlight_boost")
+
+    fun getItmHdrEnabled(context: Context): Flow<Boolean> =
+        context.settingsDataStore.data.map { it[KEY_ITM_HDR_ENABLED] ?: false }.distinctUntilChanged()
+
+    suspend fun setItmHdrEnabled(context: Context, enabled: Boolean) {
+        context.settingsDataStore.edit { it[KEY_ITM_HDR_ENABLED] = enabled }
+    }
+
+    internal fun getItmHdrConfig(context: Context): Flow<com.android.purebilibili.feature.enhancement.gl.ItmHdrConfig> =
+        context.settingsDataStore.data.map { prefs ->
+            com.android.purebilibili.feature.enhancement.gl.ItmHdrConfig(
+                resolutionMode = com.android.purebilibili.feature.enhancement.gl.ItmHdrResolutionMode.fromId(
+                    prefs[KEY_ITM_HDR_RESOLUTION_MODE],
+                ),
+                strength = (prefs[KEY_ITM_HDR_STRENGTH] ?: 1.0f).coerceIn(0f, 1.5f),
+                localStrength = (prefs[KEY_ITM_HDR_LOCAL_STRENGTH] ?: 1.0f).coerceIn(0f, 2.0f),
+                saturation = (prefs[KEY_ITM_HDR_SATURATION] ?: 1.0f).coerceIn(0.7f, 1.4f),
+                highlightBoost = (prefs[KEY_ITM_HDR_HIGHLIGHT_BOOST] ?: 0.0f).coerceIn(-0.15f, 0.25f),
+            )
+        }.distinctUntilChanged()
+
+    internal suspend fun setItmHdrResolutionMode(
+        context: Context,
+        mode: com.android.purebilibili.feature.enhancement.gl.ItmHdrResolutionMode,
+    ) {
+        context.settingsDataStore.edit { it[KEY_ITM_HDR_RESOLUTION_MODE] = mode.id }
+    }
+
+    suspend fun setItmHdrStrength(context: Context, value: Float) {
+        context.settingsDataStore.edit { it[KEY_ITM_HDR_STRENGTH] = value.coerceIn(0f, 1.5f) }
+    }
+
+    suspend fun setItmHdrLocalStrength(context: Context, value: Float) {
+        context.settingsDataStore.edit { it[KEY_ITM_HDR_LOCAL_STRENGTH] = value.coerceIn(0f, 2.0f) }
+    }
+
+    suspend fun setItmHdrSaturation(context: Context, value: Float) {
+        context.settingsDataStore.edit { it[KEY_ITM_HDR_SATURATION] = value.coerceIn(0.7f, 1.4f) }
+    }
+
+    suspend fun setItmHdrHighlightBoost(context: Context, value: Float) {
+        context.settingsDataStore.edit { it[KEY_ITM_HDR_HIGHLIGHT_BOOST] = value.coerceIn(-0.15f, 0.25f) }
+    }
+
+    suspend fun resetItmHdrTuning(context: Context) {
+        context.settingsDataStore.edit { prefs ->
+            prefs[KEY_ITM_HDR_RESOLUTION_MODE] = com.android.purebilibili.feature.enhancement.gl.ItmHdrResolutionMode.AUTO.id
+            prefs[KEY_ITM_HDR_STRENGTH] = 1.0f
+            prefs[KEY_ITM_HDR_LOCAL_STRENGTH] = 1.0f
+            prefs[KEY_ITM_HDR_SATURATION] = 1.0f
+            prefs[KEY_ITM_HDR_HIGHLIGHT_BOOST] = 0.0f
+        }
+    }
+
     internal val KEY_AUTO_HIGHEST_QUALITY = booleanPreferencesKey("auto_highest_quality")
     
     fun getAutoHighestQuality(context: Context): Flow<Boolean> = context.settingsDataStore.data
